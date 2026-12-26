@@ -1,3 +1,4 @@
+import { requestT } from "@/lib/request-locale";
 import { z } from "zod";
 import { isErrorResponse, requirePrepAuthority } from "@/lib/campaign-api";
 import { listMembers } from "@/lib/db/campaigns";
@@ -23,7 +24,7 @@ async function load(request: Request, params: Params["params"]) {
   }
   const upload = getCampaignUpload(campaignId, uploadId);
   if (!upload) {
-    return Response.json({ error: "That upload is gone." }, { status: 404 });
+    return Response.json({ error: requestT(request)("That upload is gone.") }, { status: 404 });
   }
   return { ...context, upload };
 }
@@ -47,7 +48,7 @@ export async function POST(request: Request, { params }: Params) {
   let upload = loaded.upload;
   const parsed = actionSchema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) {
-    return Response.json({ error: "Say finish, cancel, retry or write." }, { status: 400 });
+    return Response.json({ error: requestT(request)("Say finish, cancel, retry or write.") }, { status: 400 });
   }
   const action = parsed.data.action;
   if (action === "finish") {
@@ -57,10 +58,10 @@ export async function POST(request: Request, { params }: Params) {
     const file = upload.files[0];
     const have = await storedBytes(upload.id, file.stored);
     if (upload.kind === "upload" && have < file.bytes) {
-      return Response.json({ error: "Some of the file has not arrived yet.", received: have }, { status: 409 });
+      return Response.json({ error: requestT(request)("Some of the file has not arrived yet."), received: have }, { status: 409 });
     }
     if (upload.kind === "record" && have < 16_000) {
-      return Response.json({ error: "Nothing was recorded. Check the microphone and try again." }, { status: 400 });
+      return Response.json({ error: requestT(request)("Nothing was recorded. Check the microphone and try again.") }, { status: 400 });
     }
     upload = updateUpload(upload.id, { status: "queued", files: [{ ...file, bytes: have }] }) ?? upload;
     kickUploadJobs();
@@ -68,7 +69,7 @@ export async function POST(request: Request, { params }: Params) {
   }
   if (action === "cancel") {
     if (upload.status === "done" || upload.stage === "finishing") {
-      return Response.json({ error: "That session is already going into the story. Edit or delete its beats in the chronicle instead." }, { status: 409 });
+      return Response.json({ error: requestT(request)("That session is already going into the story. Edit or delete its beats in the chronicle instead.") }, { status: 409 });
     }
     upload = updateUpload(upload.id, { status: "cancelled", finishedAt: new Date().toISOString() }) ?? upload;
     if (uploadJobRunning(upload.id)) {
@@ -121,7 +122,7 @@ export async function PATCH(request: Request, { params }: Params) {
   let upload = loaded.upload;
   const parsed = patchSchema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) {
-    return Response.json({ error: "That change could not be read." }, { status: 400 });
+    return Response.json({ error: requestT(request)("That change could not be read.") }, { status: 400 });
   }
   const body = parsed.data;
   const members = new Set(listMembers(campaign.id).map((member) => member.userId));
@@ -132,7 +133,7 @@ export async function PATCH(request: Request, { params }: Params) {
     for (const [track, choice] of Object.entries(body.tracks)) {
       if (!known.has(track)) continue;
       if (choice.kind === "member" && !members.has(choice.userId)) {
-        return Response.json({ error: "That person is not at this table." }, { status: 400 });
+        return Response.json({ error: requestT(request)("That person is not at this table.") }, { status: 400 });
       }
       const picked: SpeakerChoice =
         choice.kind === "member" ? (allowed.find((option) => option.kind === "member" && option.userId === choice.userId) ?? choice) : choice;
@@ -147,7 +148,7 @@ export async function PATCH(request: Request, { params }: Params) {
     const allowed = speakerOptions(campaign);
     for (const [number, choice] of Object.entries(body.voices)) {
       if (choice?.kind === "member" && !members.has(choice.userId)) {
-        return Response.json({ error: "That person is not at this table." }, { status: 400 });
+        return Response.json({ error: requestT(request)("That person is not at this table.") }, { status: 400 });
       }
       const picked: SpeakerChoice | null =
         choice?.kind === "member" ? (allowed.find((option) => option.kind === "member" && option.userId === choice.userId) ?? choice) : choice;

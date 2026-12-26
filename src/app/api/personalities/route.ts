@@ -1,3 +1,4 @@
+import { requestT } from "@/lib/request-locale";
 import { z } from "zod";
 import { currentUser, unauthorized } from "@/lib/auth";
 import { insertPersonality, listPersonalities } from "@/lib/dm/personalities";
@@ -25,7 +26,7 @@ export async function POST(request: Request) {
   }
   const parsed = bodySchema.safeParse(await request.json().catch(() => ({})));
   if (!parsed.success) {
-    return Response.json({ error: "Invalid personality." }, { status: 400 });
+    return Response.json({ error: requestT(request)("Invalid personality.") }, { status: 400 });
   }
   return Response.json({ personality: insertPersonality(user.id, { ...parsed.data, gm: { strictness: parsed.data.gm.strictness, tone: parsed.data.gm.tone as never } }) });
 }

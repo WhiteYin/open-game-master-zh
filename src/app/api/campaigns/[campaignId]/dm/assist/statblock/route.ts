@@ -1,3 +1,4 @@
+import { requestT } from "@/lib/request-locale";
 import { z } from "zod";
 import { isErrorResponse, requireDm } from "@/lib/campaign-api";
 import { quickStatblock, searchStatblocks } from "@/lib/dm/assist";
@@ -26,14 +27,14 @@ export async function POST(
   }
   const parsed = statblockSchema.safeParse(await request.json().catch(() => ({})));
   if (!parsed.success) {
-    return Response.json({ error: "Invalid lookup." }, { status: 400 });
+    return Response.json({ error: requestT(request)("Invalid lookup.") }, { status: 400 });
   }
   const { query, ref, cr } = parsed.data;
 
   if (ref || cr !== undefined) {
     const statblock = quickStatblock(context.campaign, { ref, cr });
     if (!statblock) {
-      return Response.json({ error: "No monster by that name." }, { status: 404 });
+      return Response.json({ error: requestT(request)("No monster by that name.") }, { status: 404 });
     }
     return Response.json({ statblock });
   }

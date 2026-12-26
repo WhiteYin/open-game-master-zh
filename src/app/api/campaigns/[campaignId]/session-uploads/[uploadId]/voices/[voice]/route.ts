@@ -1,3 +1,4 @@
+import { requestT } from "@/lib/request-locale";
 import { isErrorResponse, requirePrepAuthority } from "@/lib/campaign-api";
 import { getCampaignUpload } from "@/lib/db/session-uploads";
 import { readVoiceSample } from "@/lib/speaker-separation/voices";
@@ -20,11 +21,11 @@ export async function GET(request: Request, { params }: Params) {
   const upload = getCampaignUpload(campaignId, uploadId);
   const number = Number(voice);
   if (!upload || !/^[1-9]\d?$/.test(voice)) {
-    return Response.json({ error: "That voice is gone." }, { status: 404 });
+    return Response.json({ error: requestT(request)("That voice is gone.") }, { status: 404 });
   }
   const bytes = await readVoiceSample(upload.id, number);
   if (!bytes) {
-    return Response.json({ error: "That voice's sample is gone: every voice was named, or it was too short to keep." }, { status: 404 });
+    return Response.json({ error: requestT(request)("That voice's sample is gone: every voice was named, or it was too short to keep.") }, { status: 404 });
   }
   return new Response(new Uint8Array(bytes), {
     headers: { "Content-Type": "audio/wav", "Cache-Control": "private, no-store", "Content-Length": String(bytes.byteLength) },

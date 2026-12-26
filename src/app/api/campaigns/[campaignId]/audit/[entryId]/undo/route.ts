@@ -1,3 +1,4 @@
+import { requestT } from "@/lib/request-locale";
 import { isErrorResponse, requireStoryAuthority } from "@/lib/campaign-api";
 import { correctionsField } from "@/lib/correction-reasons";
 import { campaignSeats } from "@/lib/db/campaigns";
@@ -26,18 +27,18 @@ export async function POST(
 
   const entry = getAuditEntry(entryId);
   if (!entry || entry.campaignId !== campaignId) {
-    return Response.json({ error: "Audit entry not found." }, { status: 404 });
+    return Response.json({ error: requestT(request)("Audit entry not found.") }, { status: 404 });
   }
   if (entry.revertedAt) {
-    return Response.json({ error: "That change was already undone." }, { status: 400 });
+    return Response.json({ error: requestT(request)("That change was already undone.") }, { status: 400 });
   }
   if (!entry.undoable) {
-    return Response.json({ error: "That change predates undo support." }, { status: 400 });
+    return Response.json({ error: requestT(request)("That change predates undo support.") }, { status: 400 });
   }
 
   const parsed = undoSchema.safeParse(await request.json().catch(() => ({})));
   if (!parsed.success) {
-    return Response.json({ error: "Send confirm as true or false." }, { status: 400 });
+    return Response.json({ error: requestT(request)("Send confirm as true or false.") }, { status: 400 });
   }
   const confirm = parsed.data.confirm === true;
   const warnings = undoConflictWarnings(entry);

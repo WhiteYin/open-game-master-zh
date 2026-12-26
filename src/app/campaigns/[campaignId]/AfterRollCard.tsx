@@ -191,7 +191,7 @@ export function AfterRollCard({
       <CheckFrame className="mb-2 animate-fade-up px-3 py-2.5">
         <p className="text-sm">
           {character?.name ?? t("An ally")} {t("rolled")} <strong>{thrown.outcome.total}</strong>
-          {thrown.outcome.natural !== undefined ? ` ${t("(the die shows {value})", { value: thrown.outcome.natural })}` : ""} {standing}.
+          {thrown.outcome.natural !== undefined ? ` ${t("(the die shows {value})", { value: thrown.outcome.natural })}` : ""} {standing}{t.locale === "zh" ? "。" : "."}
         </p>
         {reason ? <p className="check-dim mt-0.5 text-xs">{reason}</p> : null}
         <div className="mt-2 flex flex-wrap items-center gap-2" role="group" aria-label={helpLabel}>
@@ -226,7 +226,7 @@ export function AfterRollCard({
     return (
       <CheckFrame className="mb-2 flex animate-fade-up items-center justify-between gap-2 px-3 py-2 text-xs">
         <span className="min-w-0" role="status">
-          {character?.name ?? t("A player")} {t("rolled")} {thrown.outcome.total} {deciding}.
+          {character?.name ?? t("A player")} {t("rolled")} {thrown.outcome.total} {deciding}{t.locale === "zh" ? "。" : "."}
           {left !== null ? <span className="check-dim"> {t("The roll stands in {left}s.", { left })}</span> : null}
         </span>
         {steersStory && stale ? (
@@ -263,7 +263,7 @@ export function AfterRollCard({
       ) : null}
       <p className="mt-1 text-sm">
         {character?.name ? `${character.name} ${t("rolled")}` : t("You rolled")} <strong>{thrown.outcome.total}</strong>
-        {thrown.outcome.natural !== undefined ? ` ${t("(the die shows {value})", { value: thrown.outcome.natural })}` : ""}.{" "}
+        {thrown.outcome.natural !== undefined ? ` ${t("(the die shows {value})", { value: thrown.outcome.natural })}` : ""}{t.locale === "zh" ? "。" : ". "}
         {thrown.choosing
           ? t("Choose which die counts.")
           : thrown.kept
@@ -279,7 +279,7 @@ export function AfterRollCard({
                   ? t("The attack hits. You can deal its lightning and thunder at their maximum.")
                   : hits
                     ? t("The attack hits. Someone may still add to its damage.")
-                    : t("As it stands, the attack misses.{still}", { still: own.length ? ` ${t("You can still change that.")}` : "" })
+                    : t("As it stands, the attack misses.{still}", { still: own.length ? `${t.locale === "zh" ? "" : " "}${t("You can still change that.")}` : "" })
               : own.length
                 ? t("Before the game says what happens, you can still change it.")
                 : t("Before the game says what happens, someone may still help.")}

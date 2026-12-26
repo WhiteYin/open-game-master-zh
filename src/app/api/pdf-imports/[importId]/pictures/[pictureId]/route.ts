@@ -1,3 +1,4 @@
+import { requestT } from "@/lib/request-locale";
 import { readFileSync } from "node:fs";
 import { currentUser, unauthorized } from "@/lib/auth";
 import { getPdfImportForUser } from "@/lib/db/pdf-imports";
@@ -15,7 +16,7 @@ export async function GET(_request: Request, { params }: { params: Promise<{ imp
   const { importId, pictureId } = await params;
   const item = getPdfImportForUser(importId, user.id);
   const found = item ? pictureFile(item.id, pictureId) : null;
-  if (!found) return Response.json({ error: "Not found." }, { status: 404 });
+  if (!found) return Response.json({ error: requestT(_request)("Not found.") }, { status: 404 });
   return new Response(readFileSync(found.file), {
     // The type is the one its bytes were sniffed as when it arrived; a
     // browser is told not to guess another, and nothing in it may run.

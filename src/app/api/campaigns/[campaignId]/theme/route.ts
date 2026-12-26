@@ -30,7 +30,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ cam
   const own = takeThemeIntoCampaign(theme, campaignId);
   const gameSettings = updateGameSettings(campaignId, { appearanceTheme: customThemeChoice(own.id) });
   if (!gameSettings) {
-    return Response.json({ error: "Campaign not found." }, { status: 404 });
+    return Response.json({ error: requestT(request)("Campaign not found.") }, { status: 404 });
   }
   const customTheme = campaignThemeLook({ id: campaignId, gameSettings });
   publishPersisted(campaignId, "campaign_updated", { gameSettings, customTheme });

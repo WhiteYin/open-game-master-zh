@@ -1,3 +1,4 @@
+import { requestT } from "@/lib/request-locale";
 import { z } from "zod";
 import { isErrorResponse, requireAdmin } from "@/lib/admin-api";
 import { speedStatus } from "@/lib/speed-status";
@@ -261,7 +262,7 @@ export async function PATCH(request: Request) {
   const parsed = patchSchema.safeParse(raw);
   if (!parsed.success) {
     return Response.json(
-      { error: parsed.error.issues[0]?.message || "Invalid settings." },
+      { error: parsed.error.issues[0]?.message || requestT(request)("Invalid settings.") },
       { status: 400 },
     );
   }

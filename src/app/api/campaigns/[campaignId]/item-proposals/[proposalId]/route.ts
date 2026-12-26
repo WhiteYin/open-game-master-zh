@@ -88,7 +88,7 @@ export async function POST(
   }
   const parsed = bodySchema.safeParse(await request.json().catch(() => ({})));
   if (!parsed.success) {
-    return Response.json({ error: "Invalid action." }, { status: 400 });
+    return Response.json({ error: requestT(request)("Invalid action.") }, { status: 400 });
   }
   // Settling an offer moves sheets and tells the table: play, which waits
   // out a break.
@@ -103,7 +103,7 @@ export async function POST(
     return Response.json({ error: requestT(request)("Offer not found.") }, { status: 404 });
   }
   if (proposal.status !== "pending") {
-    return Response.json({ error: "The offer was already resolved." }, { status: 400 });
+    return Response.json({ error: requestT(request)("The offer was already resolved.") }, { status: 400 });
   }
   const actorIsOwner = proposal.userId === context.user.id;
   // A pact's approach (issue 503 Phase 7) is its player's alone to answer,
@@ -116,15 +116,15 @@ export async function POST(
       return Response.json({ error: requestT(request)("Offer not found.") }, { status: 404 });
     }
     if (!canResolveApproach(action, actorIsOwner, runs)) {
-      return Response.json({ error: action === "cancel" ? "Only whoever runs the story can withdraw this." : "Only that character's player can answer this." }, { status: 403 });
+      return Response.json({ error: action === "cancel" ? requestT(request)("Only whoever runs the story can withdraw this.") : requestT(request)("Only that character's player can answer this.") }, { status: 403 });
     }
     const choice = action === "decline" ? "refuse" : parsed.data.choice;
     if (action === "approve" && !isApproachChoice(choice)) {
-      return Response.json({ error: "Choose an answer: join, play_along, report or refuse." }, { status: 400 });
+      return Response.json({ error: requestT(request)("Choose an answer: join, play_along, report or refuse.") }, { status: 400 });
     }
     const resolved = resolveItemProposal(proposalId, action === "cancel" ? "cancelled" : action === "approve" ? "approved" : "declined");
     if (!resolved) {
-      return Response.json({ error: "The offer was already resolved." }, { status: 400 });
+      return Response.json({ error: requestT(request)("The offer was already resolved.") }, { status: 400 });
     }
     const outcome = action === "cancel" ? "withdrawn" : answerApproach(context.campaign, resolved, isApproachChoice(choice) ? choice : "refuse");
     const settled = resolveOutcome(resolved, outcome) ?? resolved;
@@ -136,7 +136,7 @@ export async function POST(
   if (proposal.toolName === ADVANCE_TOOL) {
     if (!canResolveAdvance(action, actorIsOwner, steersStory(context))) {
       return Response.json(
-        { error: action === "cancel" ? "Only the lead can withdraw an advance." : "Only that character's player can answer this." },
+        { error: action === "cancel" ? requestT(request)("Only the lead can withdraw an advance.") : requestT(request)("Only that character's player can answer this.") },
         { status: 403 },
       );
     }
@@ -146,14 +146,14 @@ export async function POST(
     const status = romanceOff ? "cancelled" : action === "approve" ? "approved" : action === "decline" ? "declined" : "cancelled";
     const resolved = resolveItemProposal(proposalId, status);
     if (!resolved) {
-      return Response.json({ error: "The offer was already resolved." }, { status: 400 });
+      return Response.json({ error: requestT(request)("The offer was already resolved.") }, { status: 400 });
     }
     const outcome = settleNpcAdvance(context.campaign, resolved, status);
     const settled = outcome ? (resolveOutcome(resolved, outcome) ?? resolved) : resolved;
     publishPersisted(campaignId, "item_proposal_resolved", { proposal: publicItemProposal(settled) });
     announceAdvanceSettled(campaignId, settled, status);
     if (romanceOff) {
-      return Response.json({ error: "Romance is off at this table now, so the advance was withdrawn." }, { status: 409 });
+      return Response.json({ error: requestT(request)("Romance is off at this table now, so the advance was withdrawn.") }, { status: 409 });
     }
     return Response.json({ proposal: publicItemProposal(settled) });
   }
@@ -178,10 +178,10 @@ export async function POST(
       who.withdrawnBy = getSheetById(proposal.characterId)?.name ?? "The offerer";
     }
     if (!canResolveTrade(action, actorIsOwner, actorIsCounterparty, steersStory(context))) {
-      return Response.json({ error: "Only the other side, the offerer or the lead can do that." }, { status: 403 });
+      return Response.json({ error: requestT(request)("Only the other side, the offerer or the lead can do that.") }, { status: 403 });
     }
   } else if (!canResolveProposal(action, actorIsOwner, steersStory(context))) {
-    return Response.json({ error: "Only the offer's player or the lead can do that." }, {
+    return Response.json({ error: requestT(request)("Only the offer's player or the lead can do that.") }, {
       status: 403,
     });
   }
@@ -196,7 +196,7 @@ export async function POST(
         publishPersisted(campaignId, "item_proposal_resolved", { proposal: publicItemProposal(declined) });
         announceSettled(campaignId, declined, "failed", who, String(applied.error));
       }
-      return Response.json({ error: `The trade could not go through: ${applied.error}` }, { status: 409 });
+      return Response.json({ error: requestT(request)("The trade could not go through: {error}", { error: String(applied.error) }) }, { status: 409 });
     }
   } else if (action === "approve") {
     // Fresh sheets: the offer may be hours old and the sheet has moved on.
@@ -228,7 +228,7 @@ export async function POST(
         announceSettled(campaignId, declined, "failed", who, why);
       }
       return Response.json(
-        { error: `The offer could not be applied: ${why}` },
+        { error: requestT(request)("The offer could not be applied: {why}", { why: String(why) }) },
         { status: 409 },
       );
     }
@@ -250,7 +250,7 @@ export async function POST(
   const status = action === "approve" ? "approved" : action === "decline" ? "declined" : "cancelled";
   const resolved = resolveItemProposal(proposalId, status, outcome);
   if (!resolved) {
-    return Response.json({ error: "The offer was already resolved." }, { status: 400 });
+    return Response.json({ error: requestT(request)("The offer was already resolved.") }, { status: 400 });
   }
   publishPersisted(campaignId, "item_proposal_resolved", {
     proposal: publicItemProposal(resolved),

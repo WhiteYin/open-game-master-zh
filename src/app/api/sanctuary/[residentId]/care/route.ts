@@ -1,3 +1,4 @@
+import { requestT } from "@/lib/request-locale";
 import { z } from "zod";
 import { currentUser, unauthorized } from "@/lib/auth";
 import { areFriends } from "@/lib/db/friends";
@@ -22,19 +23,19 @@ export async function POST(request: Request, { params }: { params: Promise<{ res
   }
   const parsed = careSchema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) {
-    return Response.json({ error: "Send an action: pet, treat, groom or play." }, { status: 400 });
+    return Response.json({ error: requestT(request)("Send an action: pet, treat, groom or play.") }, { status: 400 });
   }
   const { residentId } = await params;
   const resident = getResident(residentId);
   if (!resident) {
-    return Response.json({ error: "That creature is not in this sanctuary." }, { status: 404 });
+    return Response.json({ error: requestT(request)("That creature is not in this sanctuary.") }, { status: 404 });
   }
   if (resident.ownerId === user.id) {
     const outcome = careFor(residentId, user.id);
-    return outcome ? Response.json(outcome) : Response.json({ error: "That creature is not in this sanctuary." }, { status: 404 });
+    return outcome ? Response.json(outcome) : Response.json({ error: requestT(request)("That creature is not in this sanctuary.") }, { status: 404 });
   }
   if (!areFriends(user.id, resident.ownerId)) {
-    return Response.json({ error: "That creature is not in this sanctuary." }, { status: 404 });
+    return Response.json({ error: requestT(request)("That creature is not in this sanctuary.") }, { status: 404 });
   }
   if (noteVisit(residentId, user.id, parsed.data.action)) {
     notifyUsers([resident.ownerId], { kind: "sanctuary_visit", body: `${user.username} visited ${resident.name} in your sanctuary.` });

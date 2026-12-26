@@ -1,3 +1,4 @@
+import { requestT } from "@/lib/request-locale";
 import { currentUser, unauthorized } from "@/lib/auth";
 import { createHomebrew, listHomebrew, markHomebrewEditor } from "@/lib/db/homebrew";
 import { shelfOwnerFor } from "@/lib/db/workshop-coauthors";
@@ -65,7 +66,7 @@ export async function POST(request: Request) {
     const kind = (raw as { kind?: unknown })?.kind;
     const problems = HOMEBREW_KINDS.includes(kind as HomebrewKind) ? homebrewLimitProblems(kind as HomebrewKind, (raw as { data?: unknown }).data) : [];
     const over = problems[0];
-    return Response.json(over ? { error: over.text, field: over.field } : { error: "Invalid homebrew entry." }, { status: 400 });
+    return Response.json(over ? { error: over.text, field: over.field } : { error: requestT(request)("Invalid homebrew entry.") }, { status: 400 });
   }
   const published = serverPublishedNameProblem(parsed.data.kind, parsed.data.name);
   if (published) {

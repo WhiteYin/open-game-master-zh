@@ -183,7 +183,7 @@ export function gearCards(sheet: CharacterSheet, turn: HandTurn, context: HandGe
   const standing = standingGate(sheet, turn, "action", t);
   const free = standingGate(sheet, turn, "free", t);
   const interaction = interactionCost(sheet, turn, t);
-  const touch = { cost: interaction.cost, resource: interaction.cost === "free" ? "Interaction" : "", interaction: true };
+  const touch = { cost: interaction.cost, resource: interaction.cost === "free" ? t("Interaction", { context: "table.hand.object" }) : "", interaction: true };
   const cards: HandCard[] = [];
   const equipment = sheet.equipment;
   const explicit = wearingIsExplicit(equipment);

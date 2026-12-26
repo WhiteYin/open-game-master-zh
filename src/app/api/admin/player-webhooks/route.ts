@@ -1,3 +1,4 @@
+import { requestT } from "@/lib/request-locale";
 import { z } from "zod";
 import { isErrorResponse, requireAdmin } from "@/lib/admin-api";
 import {
@@ -40,7 +41,7 @@ export async function PUT(request: Request) {
   }
   const parsed = putSchema.safeParse(await request.json().catch(() => ({})));
   if (!parsed.success) {
-    return Response.json({ error: parsed.error.issues[0]?.message || "Invalid input." }, { status: 400 });
+    return Response.json({ error: parsed.error.issues[0]?.message || requestT(request)("Invalid input.") }, { status: 400 });
   }
   try {
     if (parsed.data.origins !== undefined) {
@@ -51,6 +52,6 @@ export async function PUT(request: Request) {
     if (parsed.data.pollLinks !== undefined) setPollLinksAllowed(parsed.data.pollLinks);
     return Response.json({ origins: adminReceiverOrigins(), envOrigins: envReceiverOrigins(), pollLinks: pollLinksAllowed() });
   } catch (error) {
-    return Response.json({ error: error instanceof Error ? error.message : "Invalid input." }, { status: 400 });
+    return Response.json({ error: error instanceof Error ? error.message : requestT(request)("Invalid input.") }, { status: 400 });
   }
 }

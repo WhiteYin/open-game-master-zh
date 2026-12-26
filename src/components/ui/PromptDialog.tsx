@@ -1,5 +1,6 @@
 "use client";
 
+import { useT } from "@/lib/locale";
 import { useState, type ReactNode } from "react";
 import { Dialog } from "@/components/ui/Dialog";
 import { ui } from "@/lib/ui";
@@ -38,6 +39,7 @@ function PromptForm({
   onSubmit,
   onClose,
 }: PromptProps) {
+  const uiText = useT();
   const [value, setValue] = useState(defaultValue);
   const trimmed = value.trim();
   const canSubmit = allowEmpty || trimmed.length > 0;
@@ -69,7 +71,7 @@ function PromptForm({
       {extra}
       <div className="flex justify-end gap-2">
         <button type="button" onClick={onClose} className={ui.btnSecondary}>
-          Cancel
+          {uiText("Cancel")}
         </button>
         <button type="submit" disabled={!canSubmit} className={ui.btnPrimary}>
           {submitLabel}

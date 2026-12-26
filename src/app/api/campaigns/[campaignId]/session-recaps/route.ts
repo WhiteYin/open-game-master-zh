@@ -1,3 +1,4 @@
+import { requestT } from "@/lib/request-locale";
 import { z } from "zod";
 import { isErrorResponse, requireMember, steersStory } from "@/lib/campaign-api";
 import { queueBackfill } from "@/lib/dm/session-recap";
@@ -30,13 +31,13 @@ export async function POST(request: Request, { params }: { params: Promise<{ cam
   }
   const parsed = bodySchema.safeParse(await request.json().catch(() => ({})));
   if (!parsed.success) {
-    return Response.json({ error: "Say what to do with the earlier sessions." }, { status: 400 });
+    return Response.json({ error: requestT(request)("Say what to do with the earlier sessions.") }, { status: 400 });
   }
   if (!steersStory(context)) {
-    return Response.json({ error: "Only whoever runs the story can write recaps for earlier sessions." }, { status: 403 });
+    return Response.json({ error: requestT(request)("Only whoever runs the story can write recaps for earlier sessions.") }, { status: 403 });
   }
   if (isWorkshop(context.campaign) || isPlaytest(context.campaign)) {
-    return Response.json({ error: "Only a campaign has sessions." }, { status: 400 });
+    return Response.json({ error: requestT(request)("Only a campaign has sessions.") }, { status: 400 });
   }
   return Response.json({ ok: true, queued: queueBackfill(campaignId) });
 }

@@ -37,15 +37,15 @@ import { checklistSpell } from "@/lib/srd/spell-lists";
 import type { CombatRiders } from "@/lib/srd/feature-effects";
 import { costGate, standingGate, type Gate, type HandCard, type HandCost, type HandOptions, type HandTurn, type SpellFact } from "@/lib/battlemap/hand-core";
 import { castingCost, factFor, spellCard } from "@/lib/battlemap/hand-spells";
-import { translate } from "@/lib/messages-logic";
+import { contentName } from "@/lib/content/names";
+import { beadWords, chargeWords, itemBarrierWords } from "@/lib/battlemap/hand-item-words";
+import { englishHand as enT, type HandTranslator as T } from "@/lib/battlemap/hand-core";
 import { pluralOf } from "@/lib/messages-logic";
 
 // The card's own words (table.hand.items.*) read with the hand's translator,
 // as the rest of the hand's builders do (t-last, the dictionary's English by
 // default). The item's and the spell's own names stay as the sheet carries
 // them — the spell's name renders through the names tables on its card.
-type T = (key: string, vars?: Record<string, string | number>) => string;
-const enT: T = (key, vars) => translate("en", key, vars);
 
 export type ItemCastRow = { item: EquipmentItem; entry: ItemSpell; scroll: boolean };
 
@@ -135,7 +135,10 @@ function paying(sheet: CharacterSheet, { item, entry, scroll }: ItemCastRow, fac
   const risk = entry.charges && rule?.overuseRisk && left ? t(" Used again before dawn: a {risk}% chance it tears and casts nothing.", { risk: rule.overuseRisk }) : "";
   const check = entry.check ? t(" A DC {dc} {ability} check first: a failure casts nothing.", { dc: entry.check.dc, ability: t(WORD_KEY[entry.check.ability]) }) : "";
   const higher = entry.perCharge ? t(" More charges cast it higher: say so in your own words.") : "";
-  const spends = entry.usesUp ? t("using it destroys it") : entry.charges ? tp("{count} charge", "{count} charges", { count: entry.charges }) : t("at will");
+  const spends = entry.usesUp ? t("using it destroys it")
+    : !entry.charges ? t("at will")
+    : t.locale === "zh" ? tp("Costs {count} charge", "Costs {count} charges", { count: entry.charges })
+    : tp("{count} charge", "{count} charges", { count: entry.charges });
   return t("No slot: {spends}.{risk}{check}{higher}", { spends, risk, check, higher });
 }
 
@@ -148,34 +151,39 @@ export function itemCastHeld({ entry, scroll }: Pick<ItemCastRow, "entry" | "scr
 
 function gatesFor(sheet: CharacterSheet, turn: HandTurn, row: ItemCastRow, fact: SpellFact, cost: HandCost, done: boolean, factsOf: ScrollFactsOf, t: T): Gate[] {
   const { item, entry, scroll } = row;
+  const shownItem = contentName("items", item.name, t.locale ?? "en");
+  const spell = contentName("spells", entry.spell, t.locale ?? "en");
   const paid = done || new Set(turn.marks ?? []).has(spellDrawnMark(entry.spell));
   const held = castingOf(sheet);
   const casting: Gate =
     held?.fromRing && linesNamed([item], held.fromRing).length && textKey(held.spell) === textKey(entry.spell)
-      ? { reason: t("{name} is casting {spell}: it takes effect when the casting is done.", { name: sheet.name, spell: entry.spell }), spent: false }
+      ? { reason: t("{name} is casting {spell}: it takes effect when the casting is done.", { name: sheet.name, spell }), spent: false }
       : null;
   const reason = (text: string | null): Gate => (text ? { reason: text, spent: false } : null);
   const named = linesNamed(sheet.equipment, item.name);
   const standing = standingGate(sheet, turn, cost === "bonus" ? "bonus" : "action", t);
-  const pay = paid ? null : costGate(cost, turn, sheet, `using ${item.name}`, t);
+  const pay = paid ? null : costGate(cost, turn, sheet, `using ${item.name}`, t, t("using {item}", { item: shownItem }));
   if (scroll) {
-    return [reason(scrollUnreadable(sheet, item, factsOf)), standing, pay];
+    const unreadable = scrollUnreadable(sheet, item, factsOf);
+    return [reason(unreadable && t.locale === "zh"
+      ? t("{spell} is not on {name}'s class spell list, so the scroll is unintelligible to them; it stays in the pack for someone who can read it.", { spell, name: sheet.name })
+      : unreadable), standing, pay];
   }
   const rule = chargeRuleOf(item);
   const short = rule ? chargesShort(item, rule, entry.charges) : null;
   const beadSpent = beadRefusal(item, entry.spell);
   return [
     // The engine will not guess between them (item-use.ts).
-    named.length > 1 ? reason(t("\"{item}\" could mean {names}; name the item exactly. Nothing was spent.", { item: item.name, names: named.map((line) => line.name).join(t(" or ")) })) : null,
-    reason(itemBarrier(sheet, item)),
+    named.length > 1 ? reason(t("\"{item}\" could mean {names}; name the item exactly. Nothing was spent.", { item: shownItem, names: named.map((line) => contentName("items", line.name, t.locale ?? "en")).join(t(" or ")) })) : null,
+    reason(itemBarrierWords(t, itemBarrier(sheet, item), sheet.name, item.name)),
     standing,
     casting,
     // A reaction spell answers its trigger through use_reaction, which no action
     // from an item can stand in for (cast-guard.ts).
-    castingCost(fact.castingTime) === "reaction" ? reason(t("{spell} is cast as a reaction: say so in your own words when its trigger comes.", { spell: entry.spell })) : null,
-    !rule && entry.charges ? reason(t("{item} holds no charges, and {spell} from it costs {charges}. Nothing was spent.", { item: item.name, spell: entry.spell, charges: entry.charges })) : null,
-    short ? { reason: t("{short} {tail}", { short, tail: t("Nothing was spent.") }), spent: true } : null,
-    beadSpent ? { reason: beadSpent, spent: true } : null,
+    castingCost(fact.castingTime) === "reaction" ? reason(t("{spell} is cast as a reaction: say so in your own words when its trigger comes.", { spell })) : null,
+    !rule && entry.charges ? reason(t("{item} holds no charges, and {spell} from it costs {charges}. Nothing was spent.", { item: shownItem, spell, charges: entry.charges })) : null,
+    short ? { reason: t("{short} {tail}", { short: rule ? chargeWords(t, short, item, rule, entry.charges) : short, tail: t("Nothing was spent.") }), spent: true } : null,
+    beadSpent ? { reason: beadWords(t, beadSpent, item, entry.spell), spent: true } : null,
     pay,
   ];
 }
@@ -190,6 +198,8 @@ export function itemSpellCards(sheet: CharacterSheet, turn: HandTurn, riders: Co
     const long = itemCastHeld(row, fact);
     const done = long && Boolean(completedCastingOf(sheet, entry.spell));
     const count = chargeCount(item);
+    const spell = contentName("spells", entry.spell, t.locale ?? "en");
+    const label = contentName("items", item.name, t.locale ?? "en");
     const card = spellCard(sheet, turn, riders, entry.spell, fact, options, {
       ring: item.name,
       // No modifier of its own: a healing spell heals with the one the DC
@@ -208,15 +218,15 @@ export function itemSpellCards(sheet: CharacterSheet, turn: HandTurn, riders: Co
       gates: gatesFor(sheet, turn, row, fact, cost, done, factsOf, t),
       item: {
         id: `spell:item:${textKey(item.name)}:${textKey(entry.spell)}`,
-        name: scroll ? t("Scroll: {spell}", { spell: entry.spell }) : t("{item}: {spell}", { item: item.name, spell: entry.spell }),
+        name: scroll ? t("Scroll: {spell}", { spell }) : t("{item}: {spell}", { item: label, spell }),
         cost,
         resource: resourceLine(row, t),
         note: `${paying(sheet, row, factsOf, t)}${long && turn.table && !done ? t(" It takes turns to cast: this begins it and holds your action each turn, and the item pays when it is done.") : ""}`,
       },
       fromItem: scroll
         ? { key: "scrolls", label: t("Scrolls"), note: "" }
-        : { key: textKey(item.name), label: item.name, note: count ? tp("{left} of {count} charge", "{left} of {count} charges", { left: count.left, count: count.most }) : "" },
-    });
+        : { key: textKey(item.name), label, note: count ? tp("{left} of {count} charge", "{left} of {count} charges", { left: count.left, count: count.most }) : "" },
+    }, t, t.locale ?? "en");
     return card ? [card] : [];
   });
 }

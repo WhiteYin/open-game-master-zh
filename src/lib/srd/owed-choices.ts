@@ -10,6 +10,8 @@
 //
 // Pure: the sheet dialog asks the same as the server.
 
+import { contentName } from "@/lib/content/names";
+import { translate, type Locale } from "@/lib/i18n/translate";
 import { asiOwed } from "@/lib/srd/asi-ledger";
 import { expertiseAllowed, expertiseSlotsFor, subclassLevelFor, THIEVES_TOOLS } from "@/lib/srd/features";
 import { classListFor } from "@/lib/srd/multiclass";
@@ -85,24 +87,62 @@ export function owedChoiceGroups(sheet: Owing, context: OwedContext = {}): OwedC
 // than the sheet's owed picks, which has no route for them).
 export type OwedPicksWhere = "here" | "owner" | "level-up";
 
+// Older hosts send the same English pick summaries as current ones. Only
+// display the known formats in translation. The originals identify the
+// picks that belong on the sheet, even when two labels translate alike.
+export function owedPickLabel(line: string, locale: Locale): string {
+  if (locale === "en") return line;
+  const t = (key: string, vars?: Record<string, string>) => translate(locale, key, vars);
+  let m = /^(\d+) (.+) skills?$/.exec(line);
+  if (m) return t("{count} skills for {class}", { count: m[1], class: contentName("classes", m[2], locale) });
+  m = /^(\d+) Ability Score Improvements? \(two points, or a feat\)$/.exec(line);
+  if (m) return t("{count} ability score improvements (two points, or a feat)", { count: m[1] });
+  m = /^expertise in (\d+) more proficienc(?:y|ies)$/.exec(line);
+  if (m) return t("Expertise in {count} more proficiencies", { count: m[1] });
+  m = /^a subclass for (.+) \(due at .+ level (\d+)\)$/.exec(line);
+  if (m) return t("Choose a {class} subclass at level {level}", { class: contentName("classes", m[1], locale), level: m[2] });
+  m = /^(\d+) fighting styles$/.exec(line);
+  if (m) return t("{count} fighting styles", { count: m[1] });
+  m = /^(.+): (a|\d+) languages?$/.exec(line);
+  if (m) return t("{name}: choose {count} languages", { name: t(m[1]), count: m[2] === "a" ? "1" : m[2] });
+  // A ranger may spend half a pick on each of two humanoid races.
+  // The sheet omits the feature name, while the join dialog includes it.
+  m = /^(?:(.+): )?(?:(\d+) (?:still )?to choose and )?one more humanoid race to pair$/.exec(line);
+  if (m) {
+    const value = m[2]
+      ? t("{count} still to choose", { count: m[2] }) + " " + t("and one more humanoid race to pair")
+      : t("one more humanoid race to pair");
+    return m[1] ? t("{label}: {value}", { label: t(m[1]), value }) : value;
+  }
+  m = /^(.+): (\d+) to choose$/.exec(line);
+  if (m) return t("{label}: choose {count}", { label: t(m[1]), count: m[2] });
+  m = /^(\d+) still to choose$/.exec(line);
+  if (m) return t("{count} still to choose", { count: m[1] });
+  return t(line);
+}
+
+function choiceList(lines: string[], locale: Locale) {
+  return lines.map((line) => owedPickLabel(line, locale)).join(translate(locale, "; "));
+}
+
 // The "Choices owed" lines, each true for what it lists: one for what the
 // next level-up takes, one for the class feature's picks, saying where those
 // are made. "The next level-up takes them" once closed a list whose picks
 // the sheet itself offered just below.
-export function owedChoicesSentences(groups: OwedChoiceGroups, where: OwedPicksWhere): string[] {
+export function owedChoicesSentences(groups: OwedChoiceGroups, where: OwedPicksWhere, locale: Locale = "en"): string[] {
   const lines: string[] = [];
   if (groups.levelUp.length) {
-    lines.push(`Earned and not yet made: ${groups.levelUp.join("; ")}. The next level-up takes them.`);
+    lines.push(translate(locale, "Earned and not yet made: {choices}. The next level-up takes them.", { choices: choiceList(groups.levelUp, locale) }));
   }
   if (groups.onSheet.length) {
     const lead = groups.levelUp.length ? "A class feature's picks, also owed" : "Earned and not yet made";
-    const list = `${lead}: ${groups.onSheet.join("; ")}.`;
+    const list = translate(locale, "{lead}: {choices}.", { lead: translate(locale, lead), choices: choiceList(groups.onSheet, locale) });
     lines.push(
       where === "here"
-        ? `${list} Made below, now, without waiting for a level-up.`
+        ? translate(locale, "{list} Made below, now, without waiting for a level-up.", { list })
         : where === "owner"
-          ? `${list} Made on the player's own sheet, without waiting for a level-up.`
-          : `${list} Made when a level-up offers the choice.`,
+          ? translate(locale, "{list} Made on the player's own sheet, without waiting for a level-up.", { list })
+          : translate(locale, "{list} Made when a level-up offers the choice.", { list }),
     );
   }
   return lines;
@@ -111,27 +151,27 @@ export function owedChoicesSentences(groups: OwedChoiceGroups, where: OwedPicksW
 // The join confirmation's word on the choices the seat leaves open, said
 // where each is made. `onSheet` is the part the character sheet makes (a
 // host older than it sends none, so all are the level-up's, as there).
-export function joinOwedNote(name: string, owed: string[], onSheet: string[] = []): string {
+export function joinOwedNote(name: string, owed: string[], onSheet: string[] = [], locale: Locale = "en"): string {
   const sheetSide = owed.filter((line) => onSheet.includes(line));
   const levelUp = owed.filter((line) => !onSheet.includes(line));
-  const lead = `This level earned them and ${name} has not made them yet.`;
+  const lead = translate(locale, "This level earned them and {name} has not made them yet.", { name });
   if (!sheetSide.length) {
-    return `${lead} The first level-up at this table offers every one, with the usual pickers, and the character sheet lists them until then.`;
+    return translate(locale, "{lead} The first level-up at this table offers every one, with the usual pickers, and the character sheet lists them until then.", { lead });
   }
   if (!levelUp.length) {
-    return `${lead} Once seated, they are made on the character sheet under Choices owed, without waiting for a level-up.`;
+    return translate(locale, "{lead} Once seated, they are made on the character sheet under Choices owed, without waiting for a level-up.", { lead });
   }
-  return `${lead} The first level-up at this table offers ${levelUp.join("; ")}. The rest (${sheetSide.join("; ")}) are made on the character sheet under Choices owed once seated, without waiting for a level-up.`;
+  return translate(locale, "{lead} The first level-up at this table offers {levelUp}. The rest ({sheetSide}) are made on the character sheet under Choices owed once seated, without waiting for a level-up.", { lead, levelUp: choiceList(levelUp, locale), sheetSide: choiceList(sheetSide, locale) });
 }
 
 // After the confirm sheet's own pickers: what stays for the first level-up,
 // and what the character sheet makes once seated.
-export function joinOwedLeft(owed: string[], onSheet: string[] = []): string[] {
+export function joinOwedLeft(owed: string[], onSheet: string[] = [], locale: Locale = "en"): string[] {
   const levelUp = owed.filter((line) => !onSheet.includes(line));
   const sheetSide = owed.filter((line) => onSheet.includes(line));
   return [
-    ...(levelUp.length ? [`Left for the first level-up: ${levelUp.join("; ")}.`] : []),
-    ...(sheetSide.length ? [`Made on the character sheet once seated: ${sheetSide.join("; ")}.`] : []),
+    ...(levelUp.length ? [translate(locale, "Left for the first level-up: {levelUp}.", { levelUp: choiceList(levelUp, locale) })] : []),
+    ...(sheetSide.length ? [translate(locale, "Made on the character sheet once seated: {sheetSide}.", { sheetSide: choiceList(sheetSide, locale) })] : []),
   ];
 }
 

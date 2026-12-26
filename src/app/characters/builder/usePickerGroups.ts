@@ -376,7 +376,7 @@ export function usePickerGroups({
             name: subclassName(klass?.id ?? "", name, locale),
             // The pack's full write-up when it has the row, else the
             // bundled line, so no subclass is a bare name.
-            infoText: match?.desc || subclassBlurb(klass?.id ?? "", name) || undefined,
+            infoText: match?.desc || t(subclassBlurb(klass?.id ?? "", name) || "") || undefined,
             reference: match
               ? { kind: "archetypes", slug: match.id, name }
               : undefined,
@@ -401,7 +401,7 @@ export function usePickerGroups({
         label: t("From the content pack"),
         options: packArchetypes.map((entry) => ({
           id: entry.name,
-          name: entry.name,
+          name: subclassName(klass?.id ?? "", entry.name, locale),
           infoText: entry.desc,
           reference: { kind: "archetypes", slug: entry.id, name: entry.name },
         })),

@@ -7,6 +7,7 @@ import { MonsterTile } from "@/lib/ui";
 import { crLabel } from "@/lib/bestiary/derive-cr";
 import { addToRoster, formatRoster, parseRoster } from "@/lib/dm/encounter-template-logic";
 import { nameSearch } from "@/lib/language/text-logic";
+import { contentName } from "@/lib/content/names";
 import { useT } from "@/lib/locale";
 
 const input =
@@ -139,7 +140,7 @@ export function MonsterRosterPicker({
                 size="size-5"
                 className="mr-1 inline-flex align-middle"
               />
-              {entry.name}
+              {entry.rosterName ? entry.name : contentName("monsters", entry, t.locale)}
               <span className="ml-1 text-stone-600">{t("CR {cr}", { cr: crLabel(entry.cr) })}</span>
             </button>
           ))}

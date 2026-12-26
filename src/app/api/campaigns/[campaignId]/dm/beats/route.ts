@@ -1,3 +1,4 @@
+import { requestT } from "@/lib/request-locale";
 import { z } from "zod";
 import { isErrorResponse, requireDm } from "@/lib/campaign-api";
 import { listDmBeats } from "@/lib/db/dm-beats";
@@ -68,12 +69,12 @@ export async function POST(
   }
   const { campaign, user } = context;
   if (campaign.status !== "active") {
-    return Response.json({ error: "The adventure has not started yet." }, { status: 400 });
+    return Response.json({ error: requestT(request)("The adventure has not started yet.") }, { status: 400 });
   }
 
   const parsed = beatSchema.safeParse(await request.json().catch(() => ({})));
   if (!parsed.success) {
-    return Response.json({ error: "Write a sentence or two first." }, { status: 400 });
+    return Response.json({ error: requestT(request)("Write a sentence or two first.") }, { status: 400 });
   }
 
   const { beat, messageId } = recordBeat(campaign, user.id, parsed.data);

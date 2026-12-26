@@ -3,7 +3,7 @@ import { listMembers } from "@/lib/db/campaigns";
 import { listMessagesBefore } from "@/lib/db/messages";
 import { listSheets } from "@/lib/db/sheets";
 import { withTranslations } from "@/lib/dm/story-translation";
-import { storyReaderOf } from "@/lib/request-locale";
+import { requestT, storyReaderOf } from "@/lib/request-locale";
 import { storyLocaleFor } from "@/lib/story-language-logic";
 import { hiddenFromSeat } from "@/lib/table-delivery";
 
@@ -37,7 +37,7 @@ export async function GET(
     limit > MAX_LIMIT
   ) {
     return Response.json(
-      { error: `before must be a message seq and limit a whole number from 1 to ${MAX_LIMIT}.` },
+      { error: requestT(request)("before must be a message seq and limit a whole number from 1 to {MAX_LIMIT}.", { MAX_LIMIT: String(MAX_LIMIT) }) },
       { status: 400 },
     );
   }

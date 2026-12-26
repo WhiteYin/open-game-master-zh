@@ -108,7 +108,10 @@ export function describeFeature(classId: string, subclass: string, name: string,
   const option = findOptionByFeatureName(name);
   if (option) {
     const req = optionReqWords(option);
-    return req ? `${option.d} (Requires ${req}.)` : option.d;
+    const description = translate(locale, option.d);
+    if (!req) return description;
+    const requirement = translate(locale, "Requires {req}", { req: translate(locale, req) });
+    return locale === "zh" ? `${description}（${requirement}）` : `${description} (${requirement}.)`;
   }
   // A workshop subclass's pick ("Bloodline (Storm)") from the subclasses the
   // page registered (issue #833).
@@ -280,6 +283,12 @@ export function describeContentEntry(data: Record<string, unknown> | undefined, 
       parts.push(text);
       break;
     }
+  }
+  if (t?.locale === "zh" && typeof data.higher_level === "string" && data.higher_level.trim()) {
+    parts.push(`**${t("At higher levels")}**\n\n${data.higher_level.trim()}`);
+  }
+  if (t?.locale === "zh" && typeof data.material === "string" && data.material.trim()) {
+    parts.push(`**${t("Material")}**\n\n${data.material.trim()}`);
   }
   // A Level Up feat keeps its flavor line in desc and its rules in
   // effects_desc, one benefit per entry.

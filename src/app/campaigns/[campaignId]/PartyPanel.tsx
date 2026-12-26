@@ -885,7 +885,7 @@ export function PartyPanel({
                 {(sheet.exhaustion ?? 0) > 0 ? (
                   <span
                     className="inline-flex items-center gap-1 rounded-full bg-orange-950 px-2 py-0.5 text-xs text-orange-300"
-                    title={t("{why}. A long rest lowers it by one.", { why: describeExhaustion(sheet.exhaustion ?? 0) })}
+                    title={t("{why}. A long rest lowers it by one.", { why: describeExhaustion(sheet.exhaustion ?? 0, t) })}
                   >
                     <GameIcon icon={{ kind: "glyph", key: "rest-exhaustion" }} size="size-4" />
                     {t("exhaustion {level}", { level: sheet.exhaustion })}

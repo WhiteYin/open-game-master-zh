@@ -1,3 +1,4 @@
+import { requestT } from "@/lib/request-locale";
 import { z } from "zod";
 import { currentUser, unauthorized } from "@/lib/auth";
 import { nowIso } from "@/lib/db/core";
@@ -44,7 +45,7 @@ export async function POST(request: Request) {
   }
   const parsed = finishSchema.safeParse(await request.json().catch(() => ({})));
   if (!parsed.success) {
-    return Response.json({ error: "Invalid request." }, { status: 400 });
+    return Response.json({ error: requestT(request)("Invalid request.") }, { status: 400 });
   }
   const at = nowIso();
   const finishedNow: TourLedger = {};

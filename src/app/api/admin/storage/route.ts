@@ -1,3 +1,4 @@
+import { requestT } from "@/lib/request-locale";
 import { isErrorResponse, requireAdmin } from "@/lib/admin-api";
 import {
   StorageError,
@@ -45,7 +46,7 @@ export async function POST(request: Request) {
   }
   const parsed = storageSchema.safeParse(await request.json().catch(() => ({})));
   if (!parsed.success) {
-    return Response.json({ error: "Unknown action." }, { status: 400 });
+    return Response.json({ error: requestT(request)("Unknown action.") }, { status: 400 });
   }
   const { action } = parsed.data;
   try {
@@ -61,10 +62,10 @@ export async function POST(request: Request) {
       const removed = await removeOrphanFiles();
       return Response.json({ removed, orphans: summary(await scanOrphanFiles()) });
     }
-    return Response.json({ error: "Unknown action." }, { status: 400 });
+    return Response.json({ error: requestT(request)("Unknown action.") }, { status: 400 });
   } catch (error) {
     return Response.json(
-      { error: error instanceof Error ? error.message : "Storage action failed." },
+      { error: error instanceof Error ? error.message : requestT(request)("Storage action failed.") },
       { status: error instanceof StorageError ? error.status : 500 },
     );
   }

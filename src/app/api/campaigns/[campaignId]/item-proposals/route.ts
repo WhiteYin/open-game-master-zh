@@ -1,3 +1,4 @@
+import { requestT } from "@/lib/request-locale";
 import { isErrorResponse, requireMember } from "@/lib/campaign-api";
 import { refuseDuringBreak } from "@/lib/dm/table-break";
 import { allocateSeq, capsFor } from "@/lib/db/campaigns";
@@ -55,11 +56,11 @@ export async function POST(request: Request, { params }: { params: Promise<{ cam
   }
   const parsed = tradeOfferSchema.safeParse(await request.json().catch(() => ({})));
   if (!parsed.success) {
-    return Response.json({ error: "That offer could not be read." }, { status: 400 });
+    return Response.json({ error: requestT(request)("That offer could not be read.") }, { status: 400 });
   }
   const offer = normalizeTradeOffer(parsed.data);
   if (!offer) {
-    return Response.json({ error: "Offer something, or ask for something." }, { status: 400 });
+    return Response.json({ error: requestT(request)("Offer something, or ask for something.") }, { status: 400 });
   }
   // A trade between characters is play, which waits out a break.
   const paused = refuseDuringBreak(campaignId);
@@ -68,11 +69,11 @@ export async function POST(request: Request, { params }: { params: Promise<{ cam
   }
   const from = getSheetForUser(campaignId, context.user.id);
   if (!from) {
-    return Response.json({ error: "You have no character to trade with." }, { status: 400 });
+    return Response.json({ error: requestT(request)("You have no character to trade with.") }, { status: 400 });
   }
   const to = getSheetById(offer.toCharacterId);
   if (!to || to.campaignId !== campaignId || to.id === from.id) {
-    return Response.json({ error: "Pick another character at this table." }, { status: 400 });
+    return Response.json({ error: requestT(request)("Pick another character at this table.") }, { status: 400 });
   }
   const computed = computeTrade(from, to, offer);
   if ("error" in computed) {

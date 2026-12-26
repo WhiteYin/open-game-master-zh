@@ -31,6 +31,7 @@ export function MentionedIn({
   entryId: string;
   onOpen: (target: LoreLinkTarget) => void;
 }) {
+  const uiText = useT();
   const [mentions, setMentions] = useState<LoreMention[] | null>(null);
   useEffect(() => {
     let cancelled = false;
@@ -51,7 +52,7 @@ export function MentionedIn({
   }
   return (
     <p className="flex flex-wrap items-center gap-1 text-[11px] text-stone-500">
-      Mentioned in
+      {uiText("Mentioned in")}
       {mentions.map((mention) => (
         <button
           key={`${mention.kind}-${mention.id}`}
@@ -168,7 +169,7 @@ export function LoreEntryRow({
               onClick={onShow}
               className={cn(ui.btnSecondary, "h-9")}
             >
-              <Presentation className="size-3.5" /> Show this now
+              <Presentation className="size-3.5" /> {t("Show this now")}
             </button>
           ) : null}
           {steersStory && onPictureChanged ? <LorePaint campaignId={campaignId} entry={entry} onPictureChanged={onPictureChanged} /> : null}

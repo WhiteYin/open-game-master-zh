@@ -1,5 +1,6 @@
 "use client";
 
+import { useT } from "@/lib/locale";
 import { Dialog } from "@/components/ui/Dialog";
 
 // Every key an editor answers to, on one sheet (docs/vtt-parity-
@@ -19,6 +20,7 @@ export function HotkeyOverlay({
   title?: string;
   groups: Array<{ title: string; rows: HotkeyRow[] }>;
 }) {
+  const uiText = useT();
   return (
     <Dialog open={open} onOpenChange={onOpenChange} title={title} width="w-[min(92vw,30rem)]">
       <div className="stagger space-y-4">
@@ -45,7 +47,7 @@ export function HotkeyOverlay({
           </section>
         ))}
         <p className="text-[11px] text-stone-500">
-          Every key has a button on screen; on a phone the buttons are the way in.
+          {uiText("Every key has a button on screen; on a phone the buttons are the way in.")}
         </p>
       </div>
     </Dialog>

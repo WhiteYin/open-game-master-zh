@@ -1,3 +1,4 @@
+import { requestT } from "@/lib/request-locale";
 import { z } from "zod";
 import { isErrorResponse, requireDm } from "@/lib/campaign-api";
 import { getDmCover, setDmCover } from "@/lib/db/dm-cover";
@@ -53,7 +54,7 @@ export async function POST(
   const { campaign, user } = context;
   if (!delegated(campaign.gameSettings.dmMode, campaign.gameSettings.dmAssist, "cover")) {
     return Response.json(
-      { error: "Covering is off; turn it on in Table settings, under AI storytelling and allies." },
+      { error: requestT(request)("Covering is off; turn it on in Table settings, under AI storytelling and allies.") },
       { status: 403 },
     );
   }
@@ -61,7 +62,7 @@ export async function POST(
   const parsed = coverSchema.safeParse(await request.json().catch(() => ({})));
   if (!parsed.success) {
     return Response.json(
-      { error: `Say how many answers to hand over, up to ${MAX_COVER_TURNS}.` },
+      { error: requestT(request)("Say how many answers to hand over, up to {MAX_COVER_TURNS}.", { MAX_COVER_TURNS: String(MAX_COVER_TURNS) }) },
       { status: 400 },
     );
   }

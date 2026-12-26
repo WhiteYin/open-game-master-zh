@@ -1,3 +1,4 @@
+import { requestT } from "@/lib/request-locale";
 import { z } from "zod";
 import { isErrorResponse, requirePrepAuthority } from "@/lib/campaign-api";
 import { listMembers } from "@/lib/db/campaigns";
@@ -22,7 +23,7 @@ async function load(request: Request, params: Params["params"]) {
   }
   const upload = getCampaignUpload(campaignId, uploadId);
   if (!upload) {
-    return Response.json({ error: "That upload is gone." }, { status: 404 });
+    return Response.json({ error: requestT(request)("That upload is gone.") }, { status: 404 });
   }
   return { ...context, upload };
 }
@@ -45,14 +46,14 @@ export async function PATCH(request: Request, { params }: Params) {
   if (loaded instanceof Response) return loaded;
   const parsed = patchSchema.safeParse(await request.json().catch(() => null));
   if (!parsed.success || (!parsed.data.speaker && parsed.data.text === undefined)) {
-    return Response.json({ error: "Say who said the line, or what it should read." }, { status: 400 });
+    return Response.json({ error: requestT(request)("Say who said the line, or what it should read.") }, { status: 400 });
   }
   const { ids, speaker, text } = parsed.data;
   if (text !== undefined && ids.length !== 1) {
-    return Response.json({ error: "Fix one line's words at a time." }, { status: 400 });
+    return Response.json({ error: requestT(request)("Fix one line's words at a time.") }, { status: 400 });
   }
   if (speaker?.userId && !listMembers(loaded.campaign.id).some((member) => member.userId === speaker.userId)) {
-    return Response.json({ error: "That person is not at this table." }, { status: 400 });
+    return Response.json({ error: requestT(request)("That person is not at this table.") }, { status: 400 });
   }
   let changed = 0;
   for (const id of ids) {
@@ -71,7 +72,7 @@ export async function DELETE(request: Request, { params }: Params) {
   if (loaded instanceof Response) return loaded;
   const parsed = deleteSchema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) {
-    return Response.json({ error: "Say which lines to delete." }, { status: 400 });
+    return Response.json({ error: requestT(request)("Say which lines to delete.") }, { status: 400 });
   }
   let deleted = 0;
   for (const id of parsed.data.ids) {

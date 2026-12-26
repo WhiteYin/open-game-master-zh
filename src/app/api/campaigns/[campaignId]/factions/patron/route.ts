@@ -27,11 +27,11 @@ export async function POST(request: Request, { params }: { params: Promise<{ cam
   }
   const parsed = patronSchema.safeParse(await request.json().catch(() => ({})));
   if (!parsed.success) {
-    return Response.json({ error: "Say which character and which god." }, { status: 400 });
+    return Response.json({ error: requestT(request)("Say which character and which god.") }, { status: 400 });
   }
   const sheet = getSheetById(parsed.data.characterId);
   if (!sheet || sheet.campaignId !== campaignId || sheet.isCompanion || (sheet.userId !== context.user.id && !steersStory(context))) {
-    return Response.json({ error: "Character not found." }, { status: 404 });
+    return Response.json({ error: requestT(request)("Character not found.") }, { status: 404 });
   }
   const deityId = parsed.data.deityId;
   if (deityId) {
@@ -39,7 +39,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ cam
     // One the party has not heard of is refused in the same words to a
     // player, who is not to learn that it is there.
     if (!deity || deity.campaignId !== campaignId || deity.kind !== "deity" || (deity.hidden && !steersStory(context))) {
-      return Response.json({ error: "That is not one of this world's gods." }, { status: 400 });
+      return Response.json({ error: requestT(request)("That is not one of this world's gods.") }, { status: 400 });
     }
     if (deity.hidden) {
       return Response.json({ error: requestT(request)("The party has not heard of {god} yet. Show it to them in Factions first.", { god: deity.name }) }, { status: 409 });

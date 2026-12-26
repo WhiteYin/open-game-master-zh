@@ -9,6 +9,7 @@ import { damageTypeWord, damageWords } from "@/lib/dm/damage-logic";
 import { featEngineTag } from "@/lib/srd/feat-combat";
 import { featAbilityIncrease } from "@/lib/srd/feat-effects";
 import { featSpellsAnything, type CastingAbility } from "@/lib/srd/feat-spells";
+import { toolLabel } from "@/lib/srd/tool-choices";
 import { SRD_WEAPONS } from "@/lib/srd/weapons";
 import { textKey } from "@/lib/language/text-logic";
 import { useLocale, useT } from "@/lib/locale";
@@ -78,7 +79,7 @@ export default function FeatChoicesFields({
   // The feat's name as the reader reads it (the official maps) in the
   // sentences below; the data-* test attributes and the stored picks stay
   // the stored English name.
-  const featName = contentName("feats", feat, locale);
+  const featName = source === "subclass" ? t(feat) : contentName("feats", feat, locale);
   const mine = {
     languages: picks?.languages ?? [],
     skills: picks?.skills ?? [],
@@ -123,7 +124,13 @@ export default function FeatChoicesFields({
   // skill included.
   const expertiseFrom = [...new Set([...known.skills, ...mine.skills])].filter((skill) => !heldExpertise.has(textKey(skill)));
   const hasPicks = spec.languages + spec.skills + spec.expertise + spec.weapons + spec.tools + spec.any + spec.damageTypes.length > 0;
-  const armorWords = (piece: string) => (piece === "shields" ? t("shields") : t("{piece} armor", { piece }));
+  const armorWords = (piece: string) => {
+    if (piece === "shields") return t("shields");
+    if (locale === "zh" && ["light", "medium", "heavy"].includes(piece)) return t(`${piece} armor`);
+    return t("{piece} armor", { piece });
+  };
+  const spellName = (name: string) => contentName("spells", name, locale);
+  const weaponName = (name: string) => contentName("weapons", name, locale);
   const abilityWords = {
     str: "Strength",
     dex: "Dexterity",
@@ -134,10 +141,10 @@ export default function FeatChoicesFields({
   } as const;
   const fixed = [
     ...spec.fixedSkills.map((skill) => (spec.fixedExpertise.includes(skill) ? `${skillLabel(skill, locale)} ${t("(expertise)")}` : skillLabel(skill, locale))),
-    ...spec.fixedLanguages,
+    ...spec.fixedLanguages.map((language) => trainingLanguageLabel(language, locale)),
     ...spec.armor.map(armorWords),
-    ...spec.fixedWeapons,
-    ...spec.fixedTools,
+    ...spec.fixedWeapons.map(weaponName),
+    ...spec.fixedTools.map((tool) => toolLabel(tool, t)),
   ];
   const taught = spec.taught;
   const teaches = featSpellsAnything(taught) && taught.cantrips + taught.spells > 0;
@@ -212,7 +219,7 @@ export default function FeatChoicesFields({
           : t("{feat} {level} {school}{ritual}spell {n}", {
               feat: featName,
               level: level === 1 ? t("1st-level") : t("{level}th-level", { level }),
-              school: taught.schools.length ? `${taught.schools.join(" or ")} ` : "",
+              school: taught.schools.length ? `${taught.schools.map((school) => t(capital(school))).join(t(" or "))} ` : "",
               ritual: taught.ritualBook ? t("ritual ") : "",
               n: index + 1,
             });
@@ -221,8 +228,8 @@ export default function FeatChoicesFields({
           <span className="mb-1 block text-sm text-stone-400">{label}</span>
           {chosen ? (
             <div className="flex items-center gap-2">
-              <PickPill label={chosen} selected onClick={() => setSpell(kind, index, "")}>
-                {capital(chosen)}
+              <PickPill label={spellName(chosen)} selected onClick={() => setSpell(kind, index, "")}>
+                {capital(spellName(chosen))}
               </PickPill>
               <span className="text-sm text-stone-500">{t("Tap to change")}</span>
             </div>
@@ -252,7 +259,7 @@ export default function FeatChoicesFields({
         <p className="text-sm text-stone-400" data-feat-shared={feat}>
           {t("Any {count} of {kinds}, in any combination", {
             count: spec.any,
-            kinds: spec.anyKinds.map((kind) => (kind === "armor" ? t("shields") : kind)).join(", "),
+            kinds: spec.anyKinds.map((kind) => (kind === "armor" ? t("shields") : t(kind))).join(", "),
           })}
           {sharedLeft > 0 ? <span className="text-amber-300">{t(" · {count} still to choose", { count: sharedLeft })}</span> : null}
         </p>
@@ -341,7 +348,7 @@ export default function FeatChoicesFields({
                   (weapon) =>
                     !heldWeapons.has(textKey(weapon.name)) &&
                     (mine.weapons[index] === weapon.name || !mine.weapons.includes(weapon.name)),
-                ).map((weapon) => ({ value: weapon.name, label: weapon.name, hint: damageWords(weapon.damage, locale) })),
+                ).map((weapon) => ({ value: weapon.name, label: weaponName(weapon.name), hint: damageWords(weapon.damage, locale) })),
               ]}
             />
           ))}
@@ -369,7 +376,7 @@ export default function FeatChoicesFields({
           placeholder={t("Choose a spell list...")}
           options={[
             { value: "", label: t("Choose a spell list...") },
-            ...taught.lists.map((list) => ({ value: list, label: capital(list) })),
+            ...taught.lists.map((list) => ({ value: list, label: capital(contentName("classes", list, locale)) })),
           ]}
         />
       ) : null}
@@ -390,7 +397,7 @@ export default function FeatChoicesFields({
       ) : null}
       {teaches && taught.fixedSpells.length ? (
         <p className="text-sm text-stone-400">
-          {t("Known from the feat: {list}", { list: taught.fixedSpells.map(capital).join(", ") })}
+          {t("Known from the feat: {list}", { list: taught.fixedSpells.map(spellName).map(capital).join(", ") })}
           {taught.freeCast ? t(", castable once per long rest without a slot") : ""}.
         </p>
       ) : null}
@@ -430,7 +437,7 @@ export default function FeatChoicesFields({
                 { value: "", label: t("Choose a tool...") },
                 ...toolsOffered.filter(
                   (tool) => !heldTools.has(textKey(tool)) && (mine.tools[index] === tool || !mine.tools.includes(tool)),
-                ).map((tool) => ({ value: tool, label: capital(tool) })),
+                ).map((tool) => ({ value: tool, label: toolLabel(tool, t) })),
               ]}
             />
           ))}

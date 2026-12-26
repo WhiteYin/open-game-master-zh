@@ -281,7 +281,7 @@ export function ArchetypeFields({
                     value={row.feature.n}
                     readingPath={["levels", String(row.level), String(flat.slice(0, index).filter(entry => entry.level === row.level).length), "n"]}
                     aria-label={t("Feature name")}
-                    placeholder="Reed Walker"
+                    placeholder={t("Reed Walker")}
                     maxLength={80}
                     onChange={(event) => write(flat.map((entry, at) => (at === index ? { ...entry, feature: { ...entry.feature, n: event.target.value } } : entry)))}
                     className={cn(ui.input, "w-full text-sm sm:w-56")}
@@ -296,7 +296,7 @@ export function ArchetypeFields({
                   value={row.feature.d}
                   readingPath={["levels", String(row.level), String(flat.slice(0, index).filter(entry => entry.level === row.level).length), "d"]}
                   aria-label={t("What it does")}
-                  placeholder="Marsh terrain costs no extra movement."
+                  placeholder={t("Marsh terrain costs no extra movement.")}
                   maxLength={1500}
                   rows={2}
                   onChange={(event) => write(flat.map((entry, at) => (at === index ? { ...entry, feature: { ...entry.feature, d: event.target.value } } : entry)))}

@@ -263,8 +263,8 @@ export function bonusStrikeCards(
     // Rage, the riders and the roll as pc_attack makes them, as the Attack
     // action's cards read them (hand-attack-lines.ts): a raging Frenzy card
     // left the Rage bonus out.
-    const line = attackDamageLine({ sheet, turn, profile, riders, kind: "weapon" });
-    const rolled = attackRollLine(sheet, profile.toHit, aura, profile);
+    const line = attackDamageLine({ sheet, turn, profile, riders, kind: "weapon" }, t);
+    const rolled = attackRollLine(sheet, profile.toHit, aura, profile, t);
     const notes = [...line.notes, ...rolled.notes];
     const card: HandCard = {
       id: `attack:${textKey(weapon)}:${bonusAttack.replace(/\s+/g, "-")}${key ? `:${key}` : ""}`,

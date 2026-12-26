@@ -1,3 +1,4 @@
+import { requestT } from "@/lib/request-locale";
 import { isErrorResponse, requirePrepAuthority } from "@/lib/campaign-api";
 import { getCampaignUpload, updateUpload } from "@/lib/db/session-uploads";
 import { writePiece } from "@/lib/session-upload/storage";
@@ -22,24 +23,24 @@ export async function PUT(request: Request, { params }: { params: Promise<{ camp
   }
   const upload = getCampaignUpload(campaignId, uploadId);
   if (!upload) {
-    return Response.json({ error: "That upload is gone." }, { status: 404 });
+    return Response.json({ error: requestT(request)("That upload is gone.") }, { status: 404 });
   }
   if (upload.status !== "receiving") {
-    return Response.json({ error: "That upload is already complete.", status: upload.status }, { status: 409 });
+    return Response.json({ error: requestT(request)("That upload is already complete."), status: upload.status }, { status: 409 });
   }
   const query = querySchema.safeParse({ offset: new URL(request.url).searchParams.get("offset") });
   if (!query.success) {
-    return Response.json({ error: "Say where the piece goes (?offset=)." }, { status: 400 });
+    return Response.json({ error: requestT(request)("Say where the piece goes (?offset=).") }, { status: 400 });
   }
   const bytes = new Uint8Array(await request.arrayBuffer());
   if (!bytes.length || bytes.length > UPLOAD_PIECE_BYTES) {
-    return Response.json({ error: "A piece must hold between 1 byte and 8 MB." }, { status: 400 });
+    return Response.json({ error: requestT(request)("A piece must hold between 1 byte and 8 MB.") }, { status: 400 });
   }
   const file = upload.files[0];
   const offset = query.data.offset;
   const limit = upload.kind === "upload" ? file.bytes : MAX_UPLOAD_BYTES;
   if (offset + bytes.length > limit) {
-    return Response.json({ error: "That piece runs past the end of the file." }, { status: 400 });
+    return Response.json({ error: requestT(request)("That piece runs past the end of the file.") }, { status: 400 });
   }
   let received: number;
   try {
@@ -47,7 +48,7 @@ export async function PUT(request: Request, { params }: { params: Promise<{ camp
   } catch (error) {
     if (error instanceof RangeError) {
       // A piece went missing: say where to carry on from.
-      return Response.json({ error: "A piece is missing.", received: upload.progress.received ?? 0 }, { status: 409 });
+      return Response.json({ error: requestT(request)("A piece is missing."), received: upload.progress.received ?? 0 }, { status: 409 });
     }
     throw error;
   }

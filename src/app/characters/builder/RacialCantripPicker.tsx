@@ -48,13 +48,13 @@ export function RacialCantripPicker({
         {count === 1 ? (
           <>
             {t("Bonus ")}
-            <GameTerm id="cantrip">cantrip</GameTerm>
+            <GameTerm id="cantrip">{t("cantrip")}</GameTerm>
             {t(" (one {list} cantrip)", { list })}
           </>
         ) : (
           <>
             {t("Bonus ")}
-            <GameTerm id="cantrip">cantrips</GameTerm>
+            <GameTerm id="cantrip">{t("cantrips")}</GameTerm>
             {t(" ({word} {list} cantrips, {picked} of {count} picked)", { word, list, picked: picked.length, count })}
           </>
         )}

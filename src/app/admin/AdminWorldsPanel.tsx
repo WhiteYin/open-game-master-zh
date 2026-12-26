@@ -285,7 +285,7 @@ export function AdminWorldsPanel() {
           <SectionHead
             title={t("Prepared worlds")}
             glyph="system-region"
-            aside={<span className="tabular-nums">{filtering ? `${shownBundles.length} of ${bundles.length}` : bundles.length}</span>}
+            aside={<span className="tabular-nums">{filtering ? t("{length} of {length2}", { length: String(shownBundles.length), length2: String(bundles.length) }) : bundles.length}</span>}
           />
           <p className="mb-2 text-[11px] text-stone-500">
             {t("A workshop someone else built: cast, places, maps, encounters and lore, ready to run. Installing one creates a workshop of your own from it.")}
@@ -367,7 +367,7 @@ export function AdminWorldsPanel() {
           {t("A JSON index of downloadable campaigns, over https. None is built in. Blank falls through to the")}
           <span className="font-code"> WORLD_REGISTRY_URL </span>
           {t("environment variable, and")}
-          <span className="font-code"> off </span>
+          <span className="font-code"> {t("off")} </span>
           {t("browses nothing even when that is set. Whatever a registry lists is third-party content this project neither ships nor vets, and nothing installs until you install it.")}
         </p>
       </section>
@@ -386,7 +386,7 @@ export function AdminWorldsPanel() {
           aside={
             available.length ? (
               <span className="tabular-nums">
-                {filtering ? `${shownAvailable.length} of ${available.length}` : available.length}
+                {filtering ? t("{length} of {length2}", { length: String(shownAvailable.length), length2: String(available.length) }) : available.length}
               </span>
             ) : undefined
           }
@@ -430,7 +430,7 @@ export function AdminWorldsPanel() {
           glyph="system-homebrew"
           aside={
             <span className="tabular-nums">
-              {filtering ? `${shownInstalled.length} of ${state.installed.length}` : state.installed.length}
+              {filtering ? t("{length} of {length2}", { length: String(shownInstalled.length), length2: String(state.installed.length) }) : state.installed.length}
             </span>
           }
         />

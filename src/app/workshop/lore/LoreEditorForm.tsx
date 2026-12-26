@@ -194,7 +194,7 @@ export function LoreEditorForm({
           }}
           rows={rows ? 10 : 5}
           maxLength={LORE_BODY_MAX}
-          placeholder={"What is established about it...\n\n# Headings, **bold**, - lists, [[The Mill]] to link, [[1d6]] to roll, and :::secret ... ::: for what only you read."}
+          placeholder={t("What is established about it...\n\n# Headings, **bold**, - lists, [[The Mill]] to link, [[1d6]] to roll, and :::secret ... ::: for what only you read.")}
           data-tour="lore-body"
           className={cn(ui.input, "leading-5")}
         />

@@ -17,19 +17,19 @@
 import type { CharacterSheet } from "@/lib/schemas/sheet";
 import type { IconRef } from "@/lib/icons";
 import { resourceName } from "@/lib/srd/class-resources";
-import { lowestSlot, type HandCard, type HandCardType, type HandCost } from "@/lib/battlemap/hand-core";
+import { englishHand as enT, type HandTranslator as T, lowestSlot, type HandCard, type HandCardType, type HandCost } from "@/lib/battlemap/hand-core";
 import { END_TURN_ID, isUrgentCard } from "@/lib/battlemap/hand-layout";
 import { textKey } from "@/lib/language/text-logic";
 import { cardIcon } from "@/lib/battlemap/spell-glyph-logic";
-import { translate } from "@/lib/messages-logic";
+import { resourceDisplayName } from "@/lib/srd/class-resources-fr";
+import { cardDisplayName, conditionWord } from "@/lib/battlemap/hand-display";
+import { damageTypeWord } from "@/lib/dm/damage-logic";
 
 // The groups' own words (table.hand.group.*; the pool faces' names ride
 // table.hand.pool.*) are read with the hand's translator, so the group cards
 // the fan seats carry the reader's words already. Pure otherwise: the ids,
 // the keys and the cards are untouched, and the plain form (the suites call
 // it with no translator) reads the dictionary's English.
-type T = (key: string, vars?: Record<string, string | number>) => string;
-const enT: T = (key, vars) => translate("en", key, vars);
 
 export const GROUP_FOLD_MIN = 4;
 // A group's own search box shows once it holds more cards than this.
@@ -164,18 +164,22 @@ function poolInfo(pool: string, t: T) {
   if (known) {
     return { name: t(known.nameKey), short: t(known.shortKey), noun: [t(known.nounKeys[0]), t(known.nounKeys[1])] as [string, string] };
   }
-  return { name: resourceName(pool), short: t("Uses", { context: "table.hand.pool.usesShort" }), noun: [t("option"), t("options")] as [string, string] };
+  return { name: resourceDisplayName(pool, t.locale ?? "en") ?? resourceName(pool), short: t("Uses", { context: "table.hand.pool.usesShort" }), noun: [t("option"), t("options")] as [string, string] };
 }
 
 function spellSections(cards: HandCard[], sheet: Pick<CharacterSheet, "spellcasting"> | null, t: T): HandGroupSection[] {
   const levels = [...new Set(cards.map((card) => card.level ?? 0))].sort((a, b) => a - b);
-  return levels.map((level) => ({
-    id: `level:${level}`,
-    label: level === 0 ? t("Cantrips", { context: "table.hand.group.cantrips" }) : t("Level {level}", { level }),
-    note: slotNote(sheet, level, t),
-    level,
-    cards: cards.filter((card) => (card.level ?? 0) === level),
-  }));
+  return levels.map((level) => {
+    const members = cards.filter((card) => (card.level ?? 0) === level);
+    return {
+      id: `level:${level}`,
+      label: level === 0 ? t("Cantrips", { context: "table.hand.group.cantrips" }) : t("Level {level}", { level, context: "table.hand.group.spellLevel" }),
+      note: t.locale === "zh" && members.every((card) => card.fromItem)
+        ? t("Cast from an item") : slotNote(sheet, level, t),
+      level,
+      cards: members,
+    };
+  });
 }
 
 export function handBoardChoices(cards: HandCard[], mode: "attack" | "cast", t: T = enT): Array<Pick<HandGroupSection, "label" | "cards">> {
@@ -305,14 +309,26 @@ export function filtering(filter: HandFilter): boolean {
 // the words typed narrow further. A word typed is the start of a word in the
 // name, the dice line (so "fire" finds the fire spells) or what the card
 // applies: a filter box, where a partial hit is the point.
-export function filterCards(cards: HandCard[], filter: HandFilter): HandCard[] {
+// Match the printed face as well as the stored name. A Chinese word can
+// start inside an unspaced title (e.g. 飞弹 in 魔法飞弹).
+export function filterCards(cards: HandCard[], filter: HandFilter, t: T = enT): HandCard[] {
+  const locale = t.locale ?? "en";
   const wanted = textKey(filter.query).split(" ").filter(Boolean);
   return cards.filter((card) => {
     if (filter.costs.length && !filter.costs.includes(card.cost)) return false;
     if (filter.concentration && !card.concentration) return false;
     if (!wanted.length) return true;
-    const held = textKey([card.name, card.dice, card.damageType, card.secondType, card.condition].join(" ")).split(" ");
-    return wanted.every((word) => held.some((part) => part.startsWith(word)));
+    const terms = [card.name, card.dice, card.damageType, card.secondType, card.condition];
+    if (locale !== "en") {
+      terms.push(cardDisplayName(card, locale));
+      if (card.damageType) terms.push(damageTypeWord(card.damageType, locale));
+      if (card.secondType) terms.push(damageTypeWord(card.secondType, locale));
+      if (card.condition) terms.push(conditionWord(card.condition, t, locale));
+    }
+    const held = textKey(terms.join(" ")).split(" ");
+    return wanted.every((word) =>
+      /\p{Script=Han}/u.test(word) ? held.some((part) => part.includes(word)) : held.some((part) => part.startsWith(word)),
+    );
   });
 }
 
@@ -350,9 +366,9 @@ export function groupSummary(group: HandGroup): string {
 
 // The sections as one line for the group card's face:
 // "Cantrips 4 · L1 5 · L2 3".
-export function sectionLine(group: HandGroup): string {
+export function sectionLine(group: HandGroup, t: T = enT): string {
   if (group.sections.length < 2) return "";
   return group.sections
-    .map((section) => `${section.level ? `L${section.level}` : section.label} ${section.cards.length}`)
+    .map((section) => `${section.level && t.locale !== "zh" ? `L${section.level}` : section.label} ${section.cards.length}`)
     .join(" · ");
 }

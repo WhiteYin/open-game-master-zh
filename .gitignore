@@ -59,6 +59,11 @@ next-env.d.ts
 
 # packaging
 /dist
+/.ogm-domain
+/Caddyfile.7777
+/compose.7777.yaml
+/ogm-zh-image.tar
+/ogm-zh-image.tar.sha256
 public/generated-audio
 # The sound library ships with the project (public/ambience); only a pack
 # built from it is a build product.

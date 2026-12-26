@@ -9,10 +9,8 @@
 import { actionCards } from "@/lib/battlemap/hand-actions";
 import { hasMessage } from "@/lib/i18n/translate";
 import { racialNaturalWeapon } from "@/lib/srd/racial-weapons";
-import { translate, type Locale } from "@/lib/messages-logic";
+import type { Locale } from "@/lib/messages-logic";
 
-type T = (key: string, vars?: Record<string, string | number>) => string;
-const enT: T = (key, vars) => translate("en", key, vars);
 import { optionCards } from "@/lib/battlemap/hand-options";
 import { maneuverDieFor, maneuverUse, type ManeuverUse } from "@/lib/dm/maneuver-rules";
 import { weaponAttackProfile, weaponOf } from "@/lib/dm/attack-logic";
@@ -29,7 +27,7 @@ import type { CharacterSheet } from "@/lib/schemas/sheet";
 import { acBreakdownFor, computeSheetDerived } from "@/lib/srd";
 import { ammoChoice } from "@/lib/battlemap/hand-ammo";
 import { ammoKindForWeapon, findAmmo, type AmmoKind } from "@/lib/srd/ammunition";
-import { attackDamageLine, attackReach, attackRollLine } from "@/lib/battlemap/hand-attack-lines";
+import { attackDamageLine, attackNote, attackReach, attackRollLine } from "@/lib/battlemap/hand-attack-lines";
 import { grappleHandsProblem } from "@/lib/dm/cast-rules";
 import type { AttackProfile } from "@/lib/dm/attack-logic";
 import { longRangeTilesOf } from "@/lib/dm/attack-rules";
@@ -43,6 +41,7 @@ import {
   gated,
   handsRulingReason,
   lowestSlot,
+  englishHand as enT,
   offHandProblemReason,
   signed,
   slotLine,
@@ -54,6 +53,7 @@ import {
   type HandCost,
   type HandOptions,
   type HandTarget,
+  type HandTranslator as T,
   type HandTurn,
 } from "@/lib/battlemap/hand-core";
 import { featureCards, spellCards, spellNames } from "@/lib/battlemap/hand-spells";
@@ -62,6 +62,7 @@ import { itemSpellCards, itemSpellNames } from "@/lib/battlemap/hand-items";
 import { ringSpellCards, ringSpellNames } from "@/lib/battlemap/hand-ring";
 import { intimidatingPresenceCards, subclassSpendCards } from "@/lib/battlemap/hand-subclass";
 import { DOOR_COUNTERS, featureDoorCards } from "@/lib/battlemap/hand-feature-doors";
+import { contentName } from "@/lib/content/names";
 import { spellHoldOf } from "@/lib/battlemap/hand-escape";
 import { slipFeatureOf, squeezeSlips } from "@/lib/dm/ar-ws-revelation";
 import { gearCards, guessDrawNote, undrawnGate, wieldOf } from "@/lib/battlemap/hand-gear";
@@ -202,7 +203,7 @@ function attackCards(sheet: CharacterSheet, turn: HandTurn, riders: CombatRiders
     );
     // The damage and the roll as pc_attack makes them (hand-attack-lines.ts).
     const line = attackDamageLine({ sheet, turn, profile, riders, kind: "weapon" }, t);
-    const rolled = attackRollLine(sheet, profile.toHit, options.board?.attackAura, profile);
+    const rolled = attackRollLine(sheet, profile.toHit, options.board?.attackAura, profile, t);
     const damage = line.damage;
     const notes: string[] = [];
     // The off-hand card bears the same weapon's name as the main-hand one (a
@@ -212,7 +213,7 @@ function attackCards(sheet: CharacterSheet, turn: HandTurn, riders: CombatRiders
     if (offHand) {
       notes.push(
         t("Off-hand attack, your bonus action: the {name} in your other hand, after you take the Attack action with a {kind} weapon.", {
-          name,
+          name: contentName("items", name, t.locale ?? "en"),
           kind: dualWielder ? t("one-handed melee") : t("light melee"),
         }),
       );
@@ -233,9 +234,9 @@ function attackCards(sheet: CharacterSheet, turn: HandTurn, riders: CombatRiders
       ? attackDamageLine({ sheet, turn, profile, riders, kind: "weapon", atRange: true }, t).damage
       : null;
     const thrownDamage = thrown && thrown !== damage ? thrown : null;
-    if (thrownDamage) notes.push(`Thrown at range: ${thrownDamage}, without the melee bonuses.`);
-    if (shillelagh) notes.push(`${shillelagh.note}.`);
-    notes.push(...profile.riderNotes.map((note) => `${note}.`));
+    if (thrownDamage) notes.push(t("Thrown at range: {damage}, without the melee bonuses.", { damage: thrownDamage }));
+    if (shillelagh) notes.push(attackNote(shillelagh.note, t));
+    notes.push(...profile.riderNotes.map((note) => attackNote(note, t)));
     if (!profile.proficient) notes.push(t("Not proficient."));
     // The bigger die is for a melee attack (SRD 5.1), so a weapon that can
     // also be thrown says where it counts.
@@ -243,14 +244,14 @@ function attackCards(sheet: CharacterSheet, turn: HandTurn, riders: CombatRiders
       notes.push(profile.thrown ? t("Versatile: say two hands in melee for the bigger die.") : t("Versatile: say two hands for the bigger die."));
     }
     const ammoKind = srd?.properties?.includes("ammunition") ? ammoKindForWeapon(srd.name) : null;
-    const ammoPick = ammoKind && !offHand && options.magicAmmo !== false ? ammoChoice(sheet.equipment, srd?.name) : null;
+    const ammoPick = ammoKind && !offHand && options.magicAmmo !== false ? ammoChoice(sheet.equipment, srd?.name, t) : null;
     const ammo = ammoKind ? findAmmo(sheet.equipment, ammoKind) : null;
     const empty = ammoKind !== null && ammo === null;
     const ammoLabel = ammoKind ? t(AMMO_KEY[ammoKind]) : "";
     const card: HandCard = {
       ...base,
       id: `${offHand ? "offhand" : "attack"}:${textKey(name)}`,
-      name: offHand ? t("Off-hand {name}", { name }) : name,
+      name: offHand ? t("Off-hand {name}", { name: contentName("items", name, t.locale ?? "en") }) : name,
       cost: offHand ? "bonus" : "action",
       ...attackReach(profile, t),
       range: weaponRange(profile, t),
@@ -551,7 +552,7 @@ function basicCards(sheet: CharacterSheet, turn: HandTurn, riders: CombatRiders,
   const prone = sheet.conditions.some((entry) => entry.trim().toLowerCase() === "prone");
   // A spell's hold (Web, Maze, Irresistible Dance): take_action escape breaks
   // it when no grapple does (src/lib/dm/spell-escape.ts).
-  const hold = grappled ? null : spellHoldOf(sheet);
+  const hold = grappled ? null : spellHoldOf(sheet, t);
   const cards: HandCard[] = [];
   const athletics = derived.skills.athletics ?? derived.abilityMods.str;
   const make = (basic: (typeof BASICS)[number], route: BonusRoute | null): HandCard => {
@@ -565,7 +566,7 @@ function basicCards(sheet: CharacterSheet, turn: HandTurn, riders: CombatRiders,
       ...(route ? { engineName: `${route.feature}: ${basic.name}` } : {}),
       name: route
         ? t("{feature}: {name}", { feature: t(route.feature), name: t(BASIC_NAME_KEYS[basic.id]) })
-        : t(BASIC_NAME_KEYS[basic.id]),
+        : basic.id === "ready" ? t("Ready", { context: "table.hand.basic.ready" }) : t(BASIC_NAME_KEYS[basic.id]),
       cost,
       // Help aims at the ally, who may stand anywhere (SRD 5.1 gives helping
       // with a task no range); its 5 feet are the foe's, named in its words.
@@ -627,8 +628,11 @@ function basicCards(sheet: CharacterSheet, turn: HandTurn, riders: CombatRiders,
     // (src/lib/dm/ar-ws-squeeze.ts): 5 feet of movement, so the card costs
     // no action and rolls nothing.
     if (basic.id === "escape" && squeezeSlips(sheet)) {
-      const slip: HandCard = { ...make(basic, null), cost: "free", dice: "", roll: "no roll", condition: "", rules: `${slipFeatureOf(sheet)?.name ?? "Your slip"}: you slip free for 5 feet of movement. No action, no roll.` };
-      cards.push(gated(slip, standingGate(sheet, turn, "move")));
+      const slip: HandCard = {
+        ...make(basic, null), cost: "free", dice: "", roll: t("no roll", { context: "table.hand.roll.none" }), condition: "",
+        rules: t("{feature}: you slip free for 5 feet of movement. No action, no roll.", { feature: t(slipFeatureOf(sheet)?.name ?? "Your slip") }),
+      };
+      cards.push(gated(slip, standingGate(sheet, turn, "move", t)));
       continue;
     }
     // Escape is only there to take while something holds you.
@@ -640,11 +644,11 @@ function basicCards(sheet: CharacterSheet, turn: HandTurn, riders: CombatRiders,
       basic.id === "escape" && hold
         ? {
             ...plain,
-            name: t("Escape: {spell}", { context: "table.hand.action", spell: hold.spell }),
-            ...(hasMessage((t as { locale?: Locale }).locale, "Escape: {spell}", "table.hand.action") ? { engineName: `Escape: ${hold.spell}` } : {}),
+            name: t("Escape: {spell}", { context: "table.hand.action", spell: contentName("spells", hold.spell, t.locale ?? "en") }),
+            ...(hasMessage(t.locale, "Escape: {spell}", "table.hand.action") ? { engineName: `Escape: ${hold.spell}` } : {}),
             rules: hold.rules,
             dice: hold.dice,
-            roll: hold.roll,
+            roll: t(hold.roll),
             condition: "",
           }
         : plain;
@@ -741,7 +745,7 @@ export function deriveHand(sheet: CharacterSheet, turn: HandTurn = FRESH_TURN, o
     ...attacks,
     ...riderCards(sheet, turn, riders, t),
     ...spells,
-    ...ringSpellCards(sheet, turn, riders, options).map(swung),
+    ...ringSpellCards(sheet, turn, riders, options, t).map(swung),
     ...(options.items === false ? [] : itemSpellCards(sheet, turn, riders, options, t).map(swung)),
     ...features,
     // A workshop feature's actions (hand-actions.ts).
@@ -749,7 +753,7 @@ export function deriveHand(sheet: CharacterSheet, turn: HandTurn = FRESH_TURN, o
     ...optionCards(sheet, turn, t),
     ...intimidatingPresenceCards(sheet, turn, t),
     ...subclassSpendCards(sheet, turn, taken, options.board, t),
-    ...featureDoorCards(sheet, turn, spells),
+    ...featureDoorCards(sheet, turn, spells, t),
     ...kiCards(sheet, turn, t),
     ...basicCards(sheet, turn, riders, options.board, t).map((card) => (card.id === "basic:ready" ? withReadySpells(card, spells, t) : card)),
     ...gearCards(sheet, turn, options.gear, options.board?.walled, t),
@@ -784,7 +788,8 @@ function withReadySpells(card: HandCard, spells: HandCard[], t: T = enT): HandCa
   const options: NonNullable<HandCard["choice"]>["options"] = READY_PICKS.map((pick) => ({ value: pick.value, label: t(pick.labelKey) }));
   for (const spell of ready) {
     if (spell.intent.card !== "spell") continue;
-    options.push({ value: spell.name, label: spell.name, note: spell.resource });
+    const label = contentName("spells", spell.name, t.locale ?? "en");
+    options.push({ value: spell.name, label, ...(label === spell.name ? {} : { engineLabel: spell.name }), note: spell.resource });
     if (spell.intent.slotLevel) levels[spell.name] = spell.intent.slotLevel;
   }
   return { ...card, choice: { arg: "readySpell", label: t("Ready", { context: "table.hand.basic.ready" }), options, fallback: "", levels } };

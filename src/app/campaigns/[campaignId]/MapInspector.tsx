@@ -84,11 +84,11 @@ export function MapInspector({
     body = (
       // Keyed by the thing, so the facts rise again when the selection moves on.
       <div key={refKey(first)} className="map-inspect-in space-y-2">
-        <p className="truncate text-[12px] text-amber-100">{refs.length > 1 ? `${refs.length} things selected` : selectionTitle}</p>
+        <p className="truncate text-[12px] text-amber-100">{refs.length > 1 ? t("{length} things selected", { length: String(refs.length) }) : selectionTitle}</p>
         {refs.length === 1 && selected ? (
           <dl className="space-y-1">
             <Fact name="Where">{selected.detail}</Fact>
-            <Fact name="Seen by">{selected.dmOnly ? "Only you" : "Everyone who has been there"}</Fact>
+            <Fact name="Seen by">{selected.dmOnly ? t("Only you") : t("Everyone who has been there")}</Fact>
           </dl>
         ) : null}
         {selectionBar}
@@ -104,21 +104,21 @@ export function MapInspector({
           {hover.x}, {hover.y}
         </Fact>
         <Fact name={t("Ground")}>{brush ? t(BRUSH_LABEL_KEYS[brush]) : t("Unknown")}</Fact>
-        <Fact name="On it">{thing ? thing.name : "Nothing placed"}</Fact>
+        <Fact name="On it">{thing ? thing.name : t("Nothing placed")}</Fact>
         {brush ? <p className="pt-1 font-mono text-[9px] leading-snug text-stone-500">{t(BRUSH_EFFECT_KEYS[brush])}</p> : null}
       </dl>
     );
   } else {
     body = (
       <p className="font-serif text-[12px] italic leading-snug text-stone-500">
-        Move over the canvas to read a tile, or take up Select and tap a placed thing to work on it.
+        {t("Move over the canvas to read a tile, or take up Select and tap a placed thing to work on it.")}
       </p>
     );
   }
 
   return (
     <section className="space-y-1.5">
-      <PanelHead>Inspector</PanelHead>
+      <PanelHead>{t("Inspector")}</PanelHead>
       {body}
     </section>
   );
@@ -152,10 +152,10 @@ export function MapStatusLine({
   );
   return (
     <div className="flex shrink-0 items-center gap-4 overflow-x-auto overflow-y-hidden overscroll-x-contain border-t border-stone-800 bg-stone-950/60 px-3 py-1.5 [scrollbar-width:none]">
-      {cell("Tile", hover ? `${hover.x}, ${hover.y}` : "·")}
+      {cell(t("Tile"), hover ? `${hover.x}, ${hover.y}` : "·")}
       {cell(t("Under"), brush ? t(BRUSH_LABEL_KEYS[brush]) : "·")}
       {cell(t("Size"), `${width} × ${height} · ${t("{feet} ft", { feet: width * TILE_FEET })} × ${t("{feet} ft", { feet: height * TILE_FEET })}`)}
-      {cell("Holding", <span className="text-amber-200">{holding}</span>)}
+      {cell(t("Holding"), <span className="text-amber-200">{holding}</span>)}
       {extra}
     </div>
   );

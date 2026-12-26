@@ -1,3 +1,4 @@
+import { requestT } from "@/lib/request-locale";
 import { z } from "zod";
 import { isErrorResponse, requireAdmin } from "@/lib/admin-api";
 import { adminAddon, installedResponse } from "@/lib/addons/admin-view";
@@ -47,7 +48,7 @@ export async function GET(_request: Request, { params }: Params) {
   if (isErrorResponse(admin)) return admin;
   const { addonId } = await params;
   const addon = findInstalledAddon(addonId);
-  if (!addon) return Response.json({ error: "That addon is not installed." }, { status: 404 });
+  if (!addon) return Response.json({ error: requestT(_request)("That addon is not installed.") }, { status: 404 });
   const requirements = addon.manifest ? await checkRequirements(addon.manifest, addon.state.settings) : [];
   return Response.json({
     addon: adminAddon(addon, new Set(runningAddonIds()), []),
@@ -61,21 +62,21 @@ export async function PATCH(request: Request, { params }: Params) {
   if (isErrorResponse(admin)) return admin;
   const { addonId } = await params;
   const addon = findInstalledAddon(addonId);
-  if (!addon) return Response.json({ error: "That addon is not installed." }, { status: 404 });
+  if (!addon) return Response.json({ error: requestT(request)("That addon is not installed.") }, { status: 404 });
   const parsed = patchSchema.safeParse(await request.json().catch(() => ({})));
-  if (!parsed.success) return Response.json({ error: "Invalid change." }, { status: 400 });
+  if (!parsed.success) return Response.json({ error: requestT(request)("Invalid change.") }, { status: 400 });
   const body = parsed.data;
   const patch: Parameters<typeof setAddonState>[1] = { source: addon.source };
   if (body.enabled === true) {
     if (!addon.manifest || ["broken", "missing-files", "unfit", "unsupported"].includes(addon.status)) {
-      return Response.json({ error: addon.problem || "That addon cannot run here." }, { status: 409 });
+      return Response.json({ error: addon.problem || requestT(request)("That addon cannot run here.") }, { status: 409 });
     }
     const asked = addon.manifest.permissions;
     const accepted = new Set(body.accept ?? addon.state.granted);
     const missing = asked.filter((permission) => !accepted.has(permission));
     if (missing.length) {
       return Response.json(
-        { error: "Accept the permissions it asks for to switch it on.", permissions: asked },
+        { error: requestT(request)("Accept the permissions it asks for to switch it on."), permissions: asked },
         { status: 409 },
       );
     }
@@ -83,7 +84,7 @@ export async function PATCH(request: Request, { params }: Params) {
     if (clashes.length) {
       const [first] = clashes;
       return Response.json(
-        { error: `${addon.manifest.name} cannot run beside ${first.name}: ${first.reason.replace(/[.!?]?$/, ".")} Switch ${first.name} off first.`, conflicts: clashes },
+        { error: requestT(request)("{name} cannot run beside {name2}: {value} Switch {name4} off first.", { name: String(addon.manifest.name), name2: String(first.name), value: String(first.reason.replace(/[.!?]?$/, ".")), name4: String(first.name) }), conflicts: clashes },
         { status: 409 },
       );
     }
@@ -93,13 +94,13 @@ export async function PATCH(request: Request, { params }: Params) {
     patch.enabled = false;
   }
   if (body.settings) {
-    if (!addon.manifest) return Response.json({ error: "Its manifest does not read, so its settings cannot be checked." }, { status: 409 });
+    if (!addon.manifest) return Response.json({ error: requestT(request)("Its manifest does not read, so its settings cannot be checked.") }, { status: 409 });
     const edited = settingsEdit({ ...addon, manifest: addon.manifest }, body.settings);
     if (!edited.ok) return Response.json({ error: edited.error }, { status: edited.status });
     Object.assign(patch, edited.patch);
   }
   if (body.parts) {
-    if (!addon.manifest) return Response.json({ error: "Its manifest does not read, so its parts cannot be checked." }, { status: 409 });
+    if (!addon.manifest) return Response.json({ error: requestT(request)("Its manifest does not read, so its parts cannot be checked.") }, { status: 409 });
     const withManifest = { ...addon, manifest: addon.manifest };
     const facts = hostFacts();
     const edited = partsEdit(withManifest, body.parts, (partId) => partProblem(withManifest, partId, `${facts.platform}-${facts.arch}`));
@@ -119,7 +120,7 @@ export async function POST(request: Request, { params }: Params) {
   if (isErrorResponse(admin)) return admin;
   const { addonId } = await params;
   const parsed = postSchema.safeParse(await request.json().catch(() => ({})));
-  if (!parsed.success) return Response.json({ error: "Send do: test, stop, setup, cancel-setup or update." }, { status: 400 });
+  if (!parsed.success) return Response.json({ error: requestT(request)("Send do: test, stop, setup, cancel-setup or update.") }, { status: 400 });
   const body = parsed.data;
   if (body.do === "stop") {
     await stopAddon(addonId);
@@ -141,7 +142,7 @@ export async function POST(request: Request, { params }: Params) {
   // do: update. New code nobody reviewed, so it waits for the same switch as
   // the first install did.
   if (!readAddonConfig().allowFiles) {
-    return Response.json({ error: "Updating from GitHub needs \"Install addons from files and links\" switched on." }, { status: 403 });
+    return Response.json({ error: requestT(request)("Updating from GitHub needs \"Install addons from files and links\" switched on.") }, { status: 403 });
   }
   return installedResponse(await updateFromGitHub(addonId), admin);
 }

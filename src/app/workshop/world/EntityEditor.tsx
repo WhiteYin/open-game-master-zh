@@ -430,12 +430,12 @@ function FieldInput({ def, doc, value, onChange }: { def: FieldDef; doc: WorldDo
           <input
             className={cn(ui.input, "w-24")}
             type="number"
-            aria-label={`${def.name}, year`}
+            aria-label={t("{name}, year", { name: String(def.name) })}
             value={year.yearNum ?? ""}
             onChange={(event) => onChange(event.target.value === "" ? undefined : { ...year, yearNum: Math.round(Number(event.target.value)) })}
           />
           {doc.calendars.length ? (
-            <Select label={`${def.name}, calendar`} size="sm" className="flex-1" value={year.calendarId} onChange={(calendarId) => onChange({ ...year, calendarId })} options={doc.calendars.map((calendar) => ({ value: calendar.id, label: calendar.abbrev || calendar.name, hint: calendar.name }))} />
+            <Select label={t("{name}, calendar", { name: String(def.name) })} size="sm" className="flex-1" value={year.calendarId} onChange={(calendarId) => onChange({ ...year, calendarId })} options={doc.calendars.map((calendar) => ({ value: calendar.id, label: calendar.abbrev || calendar.name, hint: calendar.name }))} />
           ) : (
             <span className="self-center text-[11px] text-stone-500">{t("Add a calendar in Timeline to name the reckoning.")}</span>
           )}

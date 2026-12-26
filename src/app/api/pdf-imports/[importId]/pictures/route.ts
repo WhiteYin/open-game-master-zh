@@ -54,7 +54,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ imp
     // English on purpose: send-book matches this sentence (/keeps up to/)
     // to leave the rest of the book's pictures out, so it is the one
     // refusal here the reader never sees worded.
-    return Response.json({ error: `An import keeps up to ${MAX_IMPORT_IMAGES} pictures; the rest of this book's are left out.` }, { status: 413 });
+    return Response.json({ error: requestT(request)("An import keeps up to {MAX_IMPORT_IMAGES} pictures; the rest of this book's are left out.", { MAX_IMPORT_IMAGES: String(MAX_IMPORT_IMAGES) }) }, { status: 413 });
   }
   const refusal = pendingImportRefusal(user.id, bytes.length);
   if (refusal) return Response.json({ error: refusal.error }, { status: refusal.status });

@@ -1,5 +1,6 @@
 "use client";
 
+import { useT } from "@/lib/locale";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import {
   boardFx,
@@ -140,6 +141,7 @@ export function AddonBoardView({
   onCapabilities?: (capabilities: { hud: boolean; tools: boolean; actions: boolean } | null, owner: object) => void;
   onDraw?: (points: Array<{ x: number; y: number }>) => void;
 }) {
+  const uiText = useT();
   const frame = useRef<HTMLIFrameElement>(null);
   const nativeReceiver = useRef<(message: ViewMessage) => void>(() => {});
   // Bumped each time the page in the frame says it is ready (a reload
@@ -534,7 +536,7 @@ export function AddonBoardView({
         ref={frame}
         key={src}
         src={src}
-        title={`${boardView.title} board view, from ${boardView.addonName}`}
+        title={uiText("{title} board view, from {addonName}", { title: String(boardView.title), addonName: String(boardView.addonName) })}
         sandbox="allow-scripts"
         {...CREDENTIALLESS}
         referrerPolicy="no-referrer"

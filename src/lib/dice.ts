@@ -1,3 +1,4 @@
+import { interpolate } from "./i18n/translate.ts";
 import type { RollTag } from "@/lib/dice-script-logic";
 
 // Rolls one die: returns an integer in [1, sides]. Injectable for testing.
@@ -549,19 +550,21 @@ export function entryRerolls(expression: string): EntryReroll[] {
 // before they enter a face, said on their roll card. With advantage or
 // disadvantage only one of the dice is rerolled (SRD 5.1, Advantage and
 // Disadvantage).
-export function entryRerollNotes(expression: string): string[] {
+export function entryRerollNotes(expression: string, t = interpolate): string[] {
   const notes: string[] = [];
   for (const { match } of termsOf(expression).terms) {
     const below = match[5] ? Number(match[5]) : 0;
     if (match[7] !== undefined || below < 1) {
       continue;
     }
-    const face = below === 1 ? "a 1" : `${below} or less`;
     const count = Number(match[1]);
+    const oneOf = Boolean(match[3]) && count > 1;
+    const face = below === 1 ? t("a 1") : t("{limit} or less", { limit: below });
+    const vars = { sides: match[2], face };
     notes.push(
-      match[3] && count > 1
-        ? `A d${match[2]} that shows ${face}: roll one of them again, once, and enter the new number.`
-        : `A d${match[2]} that shows ${face}: roll it again, once, and enter the new number.`,
+      oneOf
+        ? t("A d{sides} that shows {face}: roll one of them again, once, and enter the new number.", vars)
+        : t("A d{sides} that shows {face}: roll it again, once, and enter the new number.", vars),
     );
   }
   return notes;

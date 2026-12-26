@@ -1,3 +1,4 @@
+import { requestT } from "@/lib/request-locale";
 import { isErrorResponse, requireAdmin } from "@/lib/admin-api";
 import { BackupError, restoreBackup, verifyBackup } from "@/lib/ops/backup";
 
@@ -33,7 +34,7 @@ export async function POST(request: Request) {
   try {
     parsed = bodySchema.parse(raw);
   } catch (error) {
-    return Response.json({ error: error instanceof Error ? error.message : "Invalid request." }, { status: 400 });
+    return Response.json({ error: error instanceof Error ? error.message : requestT(request)("Invalid request.") }, { status: 400 });
   }
 
   try {
@@ -46,7 +47,7 @@ export async function POST(request: Request) {
   } catch (error) {
     const status = error instanceof BackupError ? error.status : 500;
     return Response.json(
-      { error: error instanceof Error ? error.message : "Restore failed." },
+      { error: error instanceof Error ? error.message : requestT(request)("Restore failed.") },
       { status },
     );
   }

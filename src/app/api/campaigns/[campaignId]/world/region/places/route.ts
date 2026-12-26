@@ -1,3 +1,4 @@
+import { requestT } from "@/lib/request-locale";
 import { isErrorResponse, requireStoryAuthority } from "@/lib/campaign-api";
 import { askedRealm, placeInRegion, releaseFromRegion } from "@/lib/db/atlas-region";
 import { publishEphemeral } from "@/lib/events";
@@ -37,7 +38,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ cam
   }
   const parsed = placesSchema.safeParse(await request.json().catch(() => ({})));
   if (!parsed.success) {
-    return Response.json({ error: "Name the pins by their ids." }, { status: 400 });
+    return Response.json({ error: requestT(request)("Name the pins by their ids.") }, { status: 400 });
   }
   const raw = parsed.data;
   const realm = askedRealm(campaignId, raw.realmId);
@@ -63,7 +64,7 @@ export async function DELETE(request: Request, { params }: { params: Promise<{ c
   }
   const parsed = placesSchema.safeParse(await request.json().catch(() => ({})));
   if (!parsed.success) {
-    return Response.json({ error: "Name the pins by their ids." }, { status: 400 });
+    return Response.json({ error: requestT(request)("Name the pins by their ids.") }, { status: 400 });
   }
   const raw = parsed.data;
   const realm = askedRealm(campaignId, raw.realmId);

@@ -4,6 +4,7 @@ import { Crosshair, Footprints, Sparkles, Swords, Zap } from "lucide-react";
 import { useCallback, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { cn } from "@/lib/cn";
+import { combatantName } from "@/lib/content/names";
 import { useT } from "@/lib/locale";
 import { TILE } from "@/app/campaigns/[campaignId]/battleMapCells";
 import { TokenFace } from "@/app/campaigns/[campaignId]/BoardChrome";
@@ -187,7 +188,7 @@ export function IntentLayer({
           <button
             key={actor.id}
             type="button"
-            aria-label={intentSentence(intent, actor.name, target?.name, t)}
+            aria-label={intentSentence(intent, combatantName(actor, t.locale), target ? combatantName(target, t.locale) : null, t)}
             aria-pressed={isLit}
             data-lit={isLit}
             onPointerEnter={(event) => {
@@ -240,24 +241,24 @@ export function IntentLayer({
           >
             <TokenFace
               candidates={faceOf(litActor)}
-              name={litActor.name}
+              name={combatantName(litActor, t.locale)}
               enemy
               className="size-6 rounded-full border border-[rgba(220,38,38,0.7)]"
             />
             <span className="intent-words min-w-0 truncate font-serif text-[12.5px] text-[#e9e6f4]">
-              {intentSentence(lit, litActor.name, litTarget?.name, t)}
+              {intentSentence(lit, combatantName(litActor, t.locale), litTarget ? combatantName(litTarget, t.locale) : null, t)}
             </span>
             {litTarget ? (
               <TokenFace
                 candidates={faceOf(litTarget)}
-                name={litTarget.name}
+                name={combatantName(litTarget, t.locale)}
                 className="size-6 rounded-full border border-[rgba(227,193,92,0.6)]"
               />
             ) : null}
           </div>
           {frame ? (
             <FramedSentence frame={frame}>
-              <span className="intent-words">{intentSentence(lit, litActor.name, litTarget?.name, t)}</span>
+              <span className="intent-words">{intentSentence(lit, combatantName(litActor, t.locale), litTarget ? combatantName(litTarget, t.locale) : null, t)}</span>
             </FramedSentence>
           ) : null}
         </>

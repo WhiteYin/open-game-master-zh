@@ -1,5 +1,6 @@
 "use client";
 
+import { useT } from "@/lib/locale";
 import { Select } from "@/components/ui/Select";
 import { Switch } from "@/components/ui/Switch";
 import type { OptionField, SettingField } from "@/lib/addons/manifest";
@@ -38,6 +39,7 @@ export function AddonFields({
   secretsSet?: string[];
   idPrefix: string;
 }) {
+  const uiText = useT();
   if (!fields.length) return null;
   return (
     <div className="stagger space-y-3">
@@ -53,7 +55,7 @@ export function AddonFields({
         const label = (
           <>
             {field.label}
-            {required ? <span className="text-amber-300/90"> (required)</span> : null}
+            {required ? <span className="text-amber-300/90"> {uiText("(required)")}</span> : null}
           </>
         );
         if (field.type === "boolean") {
@@ -110,10 +112,10 @@ export function AddonFields({
                 placeholder={
                   field.type === "secret"
                     ? secretsSet.includes(field.key)
-                      ? "Saved. Leave blank to keep it."
-                      : "Not set"
+                      ? uiText("Saved. Leave blank to keep it.")
+                      : uiText("Not set")
                     : field.type === "path"
-                      ? "Blank looks for it on this computer"
+                      ? uiText("Blank looks for it on this computer")
                       : undefined
                 }
                 onChange={(event) =>

@@ -95,7 +95,7 @@ export async function POST(
   // swing the clock would take (opportunity-ask-timer.ts).
   if (pending.parkedFor === "opportunity") {
     const struck = await answerOpportunityAsk(context.campaign, pending, { strike: true });
-    return struck ? Response.json(forSeat(context, landedBody(struck))) : Response.json({ error: "That roll was already resolved." }, { status: 409 });
+    return struck ? Response.json(forSeat(context, landedBody(struck))) : Response.json({ error: requestT(request)("That roll was already resolved.") }, { status: 409 });
   }
 
   // The dice are already thrown and wait on the player's choice. A card from

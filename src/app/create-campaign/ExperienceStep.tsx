@@ -28,7 +28,7 @@ import { useT } from "@/lib/locale";
 
 // The switches only describe themselves on hover, which a finger never
 // makes; this is the same text, reachable by tap and keyboard.
-const VARIANT_INFO = `${VARIANT_TOGGLES.map((toggle) => `**${toggle.label}**: ${toggle.tip}`).join("\n\n")}\n\n**Rest lengths**: ${Object.values(REST_LABELS).join("; ")}.`;
+const variantInfo = (t: ReturnType<typeof useT>) => `${VARIANT_TOGGLES.map((toggle) => `**${t(toggle.label)}**: ${t(toggle.tip)}`).join("\n\n")}\n\n**${t("Rest lengths")}**: ${Object.values(REST_LABELS).map((line) => t(line)).join(t("; "))}.`;
 
 // Step 2, the experience: first how the table sounds (narration and who
 // voices the characters, side by side), then its atmosphere and a safety
@@ -108,7 +108,7 @@ export function ExperienceStep(props: StepProps & { active: boolean; groups: Gro
         <DetailGroup {...groupProps(groups, "variants")} title={t("Variant rules")} glyph="system-rules" summary={variantSummary(t, draft)}>
           <p className="flex items-center gap-1 text-xs text-stone-500">
             {t("Optional rules from the 5e books, each off unless you turn it on.")}
-            <InfoButton label={t("Variant rules")} text={VARIANT_INFO} />
+            <InfoButton label={t("Variant rules")} text={variantInfo(t)} />
           </p>
           <VariantRulesFields value={draft.variantRules} onChange={(variantRules) => props.patch({ variantRules })} />
         </DetailGroup>

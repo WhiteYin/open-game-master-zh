@@ -1,3 +1,4 @@
+import { requestT } from "@/lib/request-locale";
 import { z } from "zod";
 import { isErrorResponse, requireDm } from "@/lib/campaign-api";
 import { getActiveEncounter } from "@/lib/db/encounters";
@@ -29,7 +30,7 @@ export async function POST(
   }
   const parsed = suggestSchema.safeParse(await request.json().catch(() => ({})));
   if (!parsed.success) {
-    return Response.json({ error: "Say what the player is trying to do." }, { status: 400 });
+    return Response.json({ error: requestT(request)("Say what the player is trying to do.") }, { status: 400 });
   }
 
   const inEncounter = Boolean(getActiveEncounter(campaignId));

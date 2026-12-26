@@ -1,3 +1,4 @@
+import { requestT } from "@/lib/request-locale";
 import { z } from "zod";
 import { isErrorResponse, requireMember, requireStoryAuthority, steersStory } from "@/lib/campaign-api";
 import { getDiscordLink, recordDiscordPost, setDiscordWebhook } from "@/lib/db/discord";
@@ -65,14 +66,14 @@ export async function PUT(
     return context;
   }
   if (isAgentRequest(request)) {
-    return Response.json({ error: "Only a person at the table can change the campaign's Discord channel." }, { status: 403 });
+    return Response.json({ error: requestT(request)("Only a person at the table can change the campaign's Discord channel.") }, { status: 403 });
   }
   if (isWorkshop(context.campaign) || isPlaytest(context.campaign)) {
-    return Response.json({ error: NOT_HERE }, { status: 400 });
+    return Response.json({ error: requestT(request)(NOT_HERE) }, { status: 400 });
   }
   const parsed = putSchema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) {
-    return Response.json({ error: "Paste the channel's webhook address, or nothing to remove it." }, { status: 400 });
+    return Response.json({ error: requestT(request)("Paste the channel's webhook address, or nothing to remove it.") }, { status: 400 });
   }
   const raw = parsed.data.webhookUrl?.trim() ?? "";
   if (!raw) {
@@ -105,18 +106,18 @@ export async function POST(
     return context;
   }
   if (isAgentRequest(request)) {
-    return Response.json({ error: "Only a person at the table can post to the campaign's Discord." }, { status: 403 });
+    return Response.json({ error: requestT(request)("Only a person at the table can post to the campaign's Discord.") }, { status: 403 });
   }
   if (isWorkshop(context.campaign) || isPlaytest(context.campaign)) {
-    return Response.json({ error: NOT_HERE }, { status: 400 });
+    return Response.json({ error: requestT(request)(NOT_HERE) }, { status: 400 });
   }
   const parsed = postSchema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) {
-    return Response.json({ error: "The only thing to do here is send a test post." }, { status: 400 });
+    return Response.json({ error: requestT(request)("The only thing to do here is send a test post.") }, { status: 400 });
   }
   const link = getDiscordLink(campaignId);
   if (!link) {
-    return Response.json({ error: "This campaign has no Discord channel yet. Paste its webhook first." }, { status: 409 });
+    return Response.json({ error: requestT(request)("This campaign has no Discord channel yet. Paste its webhook first.") }, { status: 409 });
   }
   const sent = await postToDiscord(link.webhookUrl, helloPayload(context.campaign.title));
   const lastPost = { at: new Date().toISOString(), ok: sent.ok, kind: "test" as const, ...(sent.ok ? {} : { error: sent.error }) };

@@ -303,7 +303,7 @@ export function MapForge({
             <p className="flex items-baseline justify-between font-display text-(length:--text-caps) uppercase tracking-[0.14em] text-stone-500">
               {t("Size")}
               <span className="font-mono normal-case tracking-normal text-stone-400">
-                {sizeNow.width * TILE_FEET} × {sizeNow.height * TILE_FEET} ft
+                {sizeNow.width * TILE_FEET} × {sizeNow.height * TILE_FEET} {t("ft")}
               </span>
             </p>
             <div className="flex items-center gap-2">

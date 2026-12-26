@@ -1,3 +1,4 @@
+import { requestT } from "@/lib/request-locale";
 import { currentUser, unauthorized } from "@/lib/auth";
 import { listUserStarters, saveUserStarter } from "@/lib/db/user-starters";
 import { readStarterBody, SAVED_STARTER_KINDS, savedStarterInput, type SavedStarterKind } from "@/lib/workshop/starters/saved-logic";
@@ -26,7 +27,7 @@ export async function POST(request: Request) {
   }
   const parsed = savedStarterInput.safeParse(await request.json().catch(() => ({})));
   if (!parsed.success) {
-    return Response.json({ error: "A starter needs a kind, a name of up to 80 letters, and what it holds." }, { status: 400 });
+    return Response.json({ error: requestT(request)("A starter needs a kind, a name of up to 80 letters, and what it holds.") }, { status: 400 });
   }
   const body = readStarterBody(parsed.data.kind, parsed.data.starter);
   if (!body.ok) {

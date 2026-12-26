@@ -1,3 +1,4 @@
+import { requestT } from "@/lib/request-locale";
 import { z } from "zod";
 import { currentUser, unauthorized } from "@/lib/auth";
 import { getCampaignForUser } from "@/lib/db/campaigns";
@@ -28,14 +29,14 @@ const applySchema = z.object({
   houseRules: z.enum(["replace", "append"]).default("replace"),
 });
 
-async function resolve(rulesetId: string) {
+async function resolve(request: Request, rulesetId: string) {
   const user = await currentUser();
   if (!user) {
     return { error: unauthorized() };
   }
   const ruleset = getRulesetForUser(user.id, rulesetId);
   if (!ruleset) {
-    return { error: Response.json({ error: "Ruleset not found." }, { status: 404 }) };
+    return { error: Response.json({ error: requestT(request)("Ruleset not found.") }, { status: 404 }) };
   }
   return { user, ruleset };
 }
@@ -45,7 +46,7 @@ export async function GET(
   { params }: { params: Promise<{ rulesetId: string }> },
 ) {
   const { rulesetId } = await params;
-  const resolved = await resolve(rulesetId);
+  const resolved = await resolve(request, rulesetId);
   if (resolved.error) {
     return resolved.error;
   }
@@ -55,7 +56,7 @@ export async function GET(
   if (previewFor) {
     const campaign = getCampaignForUser(previewFor, user.id);
     if (!campaign) {
-      return Response.json({ error: "Campaign not found." }, { status: 404 });
+      return Response.json({ error: requestT(request)("Campaign not found.") }, { status: 404 });
     }
     return Response.json({
       ruleset,
@@ -73,7 +74,7 @@ export async function PATCH(
   { params }: { params: Promise<{ rulesetId: string }> },
 ) {
   const { rulesetId } = await params;
-  const resolved = await resolve(rulesetId);
+  const resolved = await resolve(request, rulesetId);
   if (resolved.error) {
     return resolved.error;
   }
@@ -83,7 +84,7 @@ export async function PATCH(
   const raw: unknown = await request.json().catch(() => ({}));
   const parsed = createRulesetSchema.safeParse(layOver(resolved.ruleset, raw));
   if (!parsed.success) {
-    return Response.json({ error: "Invalid change." }, { status: 400 });
+    return Response.json({ error: requestT(request)("Invalid change.") }, { status: 400 });
   }
   // Only a list the edit itself sends is judged: a ruleset stored before the
   // check, or one whose entry was deleted since, can still be renamed.
@@ -101,25 +102,25 @@ export async function POST(
   { params }: { params: Promise<{ rulesetId: string }> },
 ) {
   const { rulesetId } = await params;
-  const resolved = await resolve(rulesetId);
+  const resolved = await resolve(request, rulesetId);
   if (resolved.error) {
     return resolved.error;
   }
   const parsed = applySchema.safeParse(await request.json().catch(() => ({})));
   if (!parsed.success) {
-    return Response.json({ error: "Invalid apply." }, { status: 400 });
+    return Response.json({ error: requestT(request)("Invalid apply.") }, { status: 400 });
   }
   const { ruleset, user } = resolved;
   const campaign = getCampaignForUser(parsed.data.campaignId, user.id);
   if (!campaign) {
-    return Response.json({ error: "Campaign not found." }, { status: 404 });
+    return Response.json({ error: requestT(request)("Campaign not found.") }, { status: 404 });
   }
   // The rules are the table's, so changing them is the same authority that
   // edits the campaign's settings: the party lead, or the DM in a human-run
   // game (which is every workshop).
   const caps = campaign.dmUserId ? campaign.dmUserId === user.id : campaign.leadUserId === user.id;
   if (!caps) {
-    return Response.json({ error: "Only the person running the table can do that." }, { status: 403 });
+    return Response.json({ error: requestT(request)("Only the person running the table can do that.") }, { status: 403 });
   }
 
   const changes = rulesetChanges(ruleset, {
@@ -135,7 +136,7 @@ export async function DELETE(
   { params }: { params: Promise<{ rulesetId: string }> },
 ) {
   const { rulesetId } = await params;
-  const resolved = await resolve(rulesetId);
+  const resolved = await resolve(_request, rulesetId);
   if (resolved.error) {
     return resolved.error;
   }

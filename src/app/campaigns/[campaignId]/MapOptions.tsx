@@ -1,5 +1,6 @@
 "use client";
 
+import { useT } from "@/lib/locale";
 import type { ReactNode } from "react";
 import type { ObjectEntry } from "@/lib/battlemap/render/painted";
 import { BrushPalette, StampPalette } from "@/app/campaigns/[campaignId]/MapTools";
@@ -51,16 +52,17 @@ export function MapOptions({
   backdropPanel?: ReactNode;
   partsPanel?: ReactNode;
 }) {
+  const uiText = useT();
   const set = (patch: Partial<MapTools>) => onTools({ ...tools, ...patch });
   const entry = MODES.find((mode) => mode.mode === tools.mode);
 
   if (!entry) {
     return (
       <div className="space-y-2">
-        <PanelHead>Tools</PanelHead>
-        <Blurb>Pick a tool from the rail and draw on the map.</Blurb>
+        <PanelHead>{uiText("Tools")}</PanelHead>
+        <Blurb>{uiText("Pick a tool from the rail and draw on the map.")}</Blurb>
         <FinePrint>
-          Pick a tool. Keys 1 to 6 pick a brush, Escape puts the tool down, Ctrl+Z takes back the last edit.
+          {uiText("Pick a tool. Keys 1 to 6 pick a brush, Escape puts the tool down, Ctrl+Z takes back the last edit.")}
         </FinePrint>
       </div>
     );
@@ -120,12 +122,12 @@ export function MapOptions({
         />
       ) : null}
 
-      {tools.mode === "pick" ? <FinePrint>Tap a tile to pick up whatever brush painted it.</FinePrint> : null}
+      {tools.mode === "pick" ? <FinePrint>{uiText("Tap a tile to pick up whatever brush painted it.")}</FinePrint> : null}
       {tools.mode === "pan" ? (
-        <FinePrint>Drag to move. Pinch or scroll to zoom; the corner buttons do the same.</FinePrint>
+        <FinePrint>{uiText("Drag to move. Pinch or scroll to zoom; the corner buttons do the same.")}</FinePrint>
       ) : null}
       {tools.mode === "select" ? (
-        <FinePrint>What you select shows in the inspector, with everything that can be done to it.</FinePrint>
+        <FinePrint>{uiText("What you select shows in the inspector, with everything that can be done to it.")}</FinePrint>
       ) : null}
       {tools.mode === "part" ? partsPanel : null}
       {tools.mode === "roll" ? rollPanel : null}

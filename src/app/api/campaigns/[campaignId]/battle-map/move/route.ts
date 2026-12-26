@@ -192,7 +192,7 @@ export async function POST(
     const current = encounter.orderReady ? encounter.order[encounter.turnIndex] : undefined;
     if (!readied && (!current || current.kind !== "pc" || current.characterId !== sheet.id)) {
       return Response.json(
-        { error: `It is ${current?.name || "another combatant"}'s turn to move.` },
+        { error: requestT(request)("It is {value}'s turn to move.", { value: String(current?.name || t("another combatant")) }) },
         { status: 409 },
       );
     }
@@ -238,10 +238,10 @@ export async function POST(
   }
   if (speed <= 0) {
     const cause =
-      sheet.conditions.join(", ") ||
-      ((sheet.exhaustion ?? 0) >= 5 ? `exhaustion level ${sheet.exhaustion}` : "a condition");
+      sheet.conditions.map((word) => t(word)).join(", ") ||
+      ((sheet.exhaustion ?? 0) >= 5 ? t("exhaustion level {level}", { level: sheet.exhaustion ?? 0 }) : t("a condition"));
     return Response.json(
-      { error: `You cannot move while ${cause} holds you (speed 0).` },
+      { error: requestT(request)("You cannot move while {cause} holds you (speed 0).", { cause: String(cause) }) },
       { status: 409 },
     );
   }
@@ -383,13 +383,13 @@ export async function POST(
     const lockedDoor = lockedDoorNear(map, { x: token.x, y: token.y }, { x, y });
     if (lockedDoor) {
       publishFx(campaignId, planDoorFx({ at: lockedDoor, state: "locked" }));
-      return Response.json({ error: "The door there is locked." }, { status: 400 });
+      return Response.json({ error: requestT(request)("The door there is locked.") }, { status: 400 });
     }
     return Response.json(
       {
         error: prone
-          ? "You are prone: standing costs half your speed and every foot crawled costs one extra. You cannot reach that tile this turn."
-          : "You cannot reach that tile this turn.",
+          ? requestT(request)("You are prone: standing costs half your speed and every foot crawled costs one extra. You cannot reach that tile this turn.")
+          : requestT(request)("You cannot reach that tile this turn."),
       },
       { status: 400 },
     );
@@ -398,7 +398,7 @@ export async function POST(
   // The lit squares were priced at full speed; a careful walk pays double.
   if (careful && !prone && cost > budget) {
     return Response.json(
-      { error: `Moving carefully at half speed doubles every square: that move costs ${cost * 5} feet and ${budget * 5} are left this turn.` },
+      { error: requestT(request)("Moving carefully at half speed doubles every square: that move costs {value} feet and {value2} are left this turn.", { value: String(cost * 5), value2: String(budget * 5) }) },
       { status: 400 },
     );
   }
@@ -478,20 +478,20 @@ export async function POST(
       .map((enemy) => ({ token: tokens.find((entry) => entry.refId === enemy.id), enemy }))
       .filter((entry): entry is { token: (typeof tokens)[number]; enemy: (typeof held)[number] } => Boolean(entry.token));
     if (!heldTokens.length) {
-      return Response.json({ error: `${sheet.name} is not grappling anyone on the board, so there is nothing to drag. Move without dragging.` }, { status: 400 });
+      return Response.json({ error: requestT(request)("{name} is not grappling anyone on the board, so there is nothing to drag. Move without dragging.", { name: String(sheet.name) }) }, { status: 400 });
     }
     if (prone) {
-      return Response.json({ error: `${sheet.name} is prone; they stand up before dragging anyone.` }, { status: 409 });
+      return Response.json({ error: requestT(request)("{name} is prone; they stand up before dragging anyone.", { name: String(sheet.name) }) }, { status: 409 });
     }
     // A careful drag is half speed, as the drag alone is (drag.ts).
     spend = (stepCost ?? cost) * walkCostFactor(dragCostFactor(sheetSize(sheet), held.map((enemy) => ({ refId: enemy.id, name: enemy.displayName, size: enemy.stats.size }))), careful);
     if (spend > budget) {
-      return Response.json({ error: `Dragging a grappled creature halves ${sheet.name}'s speed: that move costs ${spend * 5} feet and ${budget * 5} are left this turn.` }, { status: 400 });
+      return Response.json({ error: requestT(request)("Dragging a grappled creature halves {name}'s speed: that move costs {value} feet and {value3} are left this turn.", { name: String(sheet.name), value: String(spend * 5), value3: String(budget * 5) }) }, { status: 400 });
     }
     // A rider held goes alone, and its mount keeps the pair's space (drag-move.ts).
     const placed = dragLandings({ map, tokens, mover: token, landing: { x, y }, walked: [from, ...(path ?? [])], held: heldTokens.map((entry) => entry.token), footprintOf: footprintLookup(enemiesById) });
     if (!placed) {
-      return Response.json({ error: `There is no room beside (${x},${y}) to set down the creature ${sheet.name} drags. Choose another square.` }, { status: 400 });
+      return Response.json({ error: requestT(request)("There is no room beside ({x},{y}) to set down the creature {name} drags. Choose another square.", { x: String(x), y: String(y), name: String(sheet.name) }) }, { status: 400 });
     }
     carried = placed;
   }

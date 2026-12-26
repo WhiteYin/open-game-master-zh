@@ -1,3 +1,4 @@
+import { requestT } from "@/lib/request-locale";
 import { z } from "zod";
 import { readProvenance } from "@/lib/provenance/provenance-logic";
 import { isErrorResponse, requireDm } from "@/lib/campaign-api";
@@ -53,7 +54,7 @@ export async function GET(
   const monster = getHomebrewMonster(shelfOwnerFor(campaignId, context.user.id), monsterId);
   return monster
     ? Response.json({ monster: { ...monster, ...(monster.updatedBy ? { updatedByName: getUserById(monster.updatedBy)?.username ?? "Someone" } : {}) } })
-    : Response.json({ error: "No such monster." }, { status: 404 });
+    : Response.json({ error: requestT(_request)("No such monster.") }, { status: 404 });
 }
 
 export async function PATCH(
@@ -67,7 +68,7 @@ export async function PATCH(
   }
   const parsed = patchSchema.safeParse(await request.json().catch(() => ({})));
   if (!parsed.success) {
-    return Response.json({ error: "That is not a stat block." }, { status: 400 });
+    return Response.json({ error: requestT(request)("That is not a stat block.") }, { status: 400 });
   }
   const shelf = shelfOwnerFor(campaignId, context.user.id);
   const current = getHomebrewMonster(shelf, monsterId);
@@ -90,7 +91,7 @@ export async function PATCH(
   if (monster) markHomebrewEditor(monster.id, context.user.id);
   return monster
     ? Response.json({ monster: { ...monster, updatedBy: context.user.id, updatedByName: context.user.username } })
-    : Response.json({ error: "No such monster." }, { status: 404 });
+    : Response.json({ error: requestT(request)("No such monster.") }, { status: 404 });
 }
 
 // Forgets a monster: archived, so what already names it still fights with
@@ -109,9 +110,9 @@ export async function DELETE(
   // The shelf is its owner's own Bestiary: a co-author forgets a monster
   // (the owner brings it back) and never deletes one for good.
   if (purge && shelf !== context.user.id) {
-    return Response.json({ error: "Only the workshop's owner can delete a monster for good. You can forget it, and bring it back." }, { status: 403 });
+    return Response.json({ error: requestT(request)("Only the workshop's owner can delete a monster for good. You can forget it, and bring it back.") }, { status: 403 });
   }
   return deleteHomebrewMonster(shelf, monsterId, { purge })
     ? Response.json({ ok: true })
-    : Response.json({ error: "No such monster." }, { status: 404 });
+    : Response.json({ error: requestT(request)("No such monster.") }, { status: 404 });
 }

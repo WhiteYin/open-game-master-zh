@@ -242,30 +242,30 @@ export function AtlasView({
                 <Icon className="size-3.5" /> {label}
               </button>
             ))}
-            <KitButton tone="icon" always aria-label={`Settings for the map ${atlas.name}`} aria-expanded={settings} onClick={() => setSettings((open) => !open)} data-testid="atlas-settings-button">
+            <KitButton tone="icon" always aria-label={t("Settings for the map {name}", { name: String(atlas.name) })} aria-expanded={settings} onClick={() => setSettings((open) => !open)} data-testid="atlas-settings-button">
               <Settings2 className="size-4" />
             </KitButton>
-            <KitButton tone="iconDanger" always aria-label={`Delete the map ${atlas.name}`} disabled={remover.busy} onClick={() => void remover.review({ kind: "map", mapId: atlas.id })} data-testid="atlas-delete-map">
+            <KitButton tone="iconDanger" always aria-label={t("Delete the map {name}", { name: String(atlas.name) })} disabled={remover.busy} onClick={() => void remover.review({ kind: "map", mapId: atlas.id })} data-testid="atlas-delete-map">
               <Trash2 className="size-4" />
             </KitButton>
           </div>
         </div>
         {mode === "region" ? (
           <p className="motion-pop text-xs text-stone-400">
-            Click the map to set each corner. {drawing.length >= 3 ? <button type="button" onClick={() => void finishRegion()} className="text-amber-200 underline underline-offset-2">Close the shape ({drawing.length} corners)</button> : `${3 - drawing.length} more to make a shape.`}{" "}
-            Or{" "}
+            {t("Click the map to set each corner.")} {drawing.length >= 3 ? <button type="button" onClick={() => void finishRegion()} className="text-amber-200 underline underline-offset-2">{t("Close the shape (")}{drawing.length} {t("corners)")}</button> : t("{value} more to make a shape.", { value: String(3 - drawing.length) })}{" "}
+            {t("Or")}{" "}
             <button type="button" onClick={() => void finishRegion([{ x: 0.4, y: 0.4 }, { x: 0.6, y: 0.4 }, { x: 0.5, y: 0.6 }])} className="text-amber-200 underline underline-offset-2" data-testid="atlas-region-by-numbers">
-              start with three corners in the middle
+              {t("start with three corners in the middle")}
             </button>{" "}
-            and type where each goes.
+            {t("and type where each goes.")}
           </p>
         ) : mode === "pin" ? (
           <p className="motion-pop text-xs text-stone-400">
-            Click where the pin goes. Or{" "}
+            {t("Click where the pin goes. Or")}{" "}
             <button type="button" onClick={() => addPin({ x: 0.5, y: 0.5 })} className="text-amber-200 underline underline-offset-2" data-testid="atlas-pin-in-middle">
-              add one in the middle
+              {t("add one in the middle")}
             </button>{" "}
-            and move it with the arrow keys or by numbers.
+            {t("and move it with the arrow keys or by numbers.")}
           </p>
         ) : null}
         <RegionBar region={region} atlas={atlas} pins={pins} />
@@ -345,7 +345,7 @@ export function AtlasView({
                 onPointerDown={(event) => { if (mode === "look") { event.currentTarget.setPointerCapture(event.pointerId); setDrag({ id: pin.id, at: { x: pin.x, y: pin.y } }); } }}
                 onKeyDown={(event) => nudge(event, pin)}
                 aria-keyshortcuts="ArrowUp ArrowDown ArrowLeft ArrowRight"
-                aria-label={`${pin.name || entity?.name || "A pin"}${bound ? ", moves with its place on the Region" : ""}`}
+                aria-label={`${pin.name || entity?.name || "A pin"}${bound ? t(", moves with its place on the Region") : ""}`}
                 data-bound={bound || undefined}
                 data-hidden={pin.hidden || undefined}
               >
@@ -370,7 +370,7 @@ export function AtlasView({
             regionActions={selectedPin ? <PinRegionActions region={region} pin={selectedPin} atlas={atlas} /> : null}
             position={
               selectedPin ? (
-                <PointFields at={selectedPin} label="Pin" onCommit={(to) => movePin(selectedPin.id, to)} />
+                <PointFields at={selectedPin} label={t("Pin")} onCommit={(to) => movePin(selectedPin.id, to)} />
               ) : selectedRegion ? (
                 <CornerEditor points={selectedRegion.points} onSave={(points) => void saveRegions(atlas.regions.map((entry) => (entry.id === selectedRegion.id ? { ...entry, points } : entry)))} />
               ) : null

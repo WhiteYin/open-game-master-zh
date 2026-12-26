@@ -1,3 +1,4 @@
+import { requestT } from "@/lib/request-locale";
 import { isErrorResponse, requireStoryAuthority } from "@/lib/campaign-api";
 import { placeMovePlan } from "@/lib/db/place-realm";
 
@@ -19,7 +20,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ camp
   const placeId = new URL(request.url).searchParams.get("place") ?? "";
   const plan = placeId.length <= 80 ? placeMovePlan(campaignId, placeId) : null;
   if (!plan) {
-    return Response.json({ error: "That place is not in this campaign." }, { status: 404 });
+    return Response.json({ error: requestT(request)("That place is not in this campaign.") }, { status: 404 });
   }
   return Response.json({
     place: plan.place,

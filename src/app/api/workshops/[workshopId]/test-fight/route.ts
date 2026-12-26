@@ -1,3 +1,4 @@
+import { requestT } from "@/lib/request-locale";
 import { currentUser, unauthorized } from "@/lib/auth";
 import { testFightsOf } from "@/lib/db/test-fights";
 import { getWorkshopForEditor } from "@/lib/db/workshops";
@@ -16,14 +17,14 @@ export const dynamic = "force-dynamic";
 // (test-fight-schema.ts) names a prepared fight or one bestiary creature,
 // and the moment the party starts at.
 
-async function resolve(workshopId: string) {
+async function resolve(request: Request, workshopId: string) {
   const user = await currentUser();
   if (!user) {
     return { error: unauthorized() };
   }
   const workshop = getWorkshopForEditor(workshopId, user.id);
   if (!workshop) {
-    return { error: Response.json({ error: "Workshop not found." }, { status: 404 }) };
+    return { error: Response.json({ error: requestT(request)("Workshop not found.") }, { status: 404 }) };
   }
   return { user, workshop };
 }
@@ -33,7 +34,7 @@ export async function GET(
   { params }: { params: Promise<{ workshopId: string }> },
 ) {
   const { workshopId } = await params;
-  const resolved = await resolve(workshopId);
+  const resolved = await resolve(_request, workshopId);
   if (resolved.error) {
     return resolved.error;
   }
@@ -55,7 +56,7 @@ export async function POST(
   { params }: { params: Promise<{ workshopId: string }> },
 ) {
   const { workshopId } = await params;
-  const resolved = await resolve(workshopId);
+  const resolved = await resolve(request, workshopId);
   if (resolved.error) {
     return resolved.error;
   }
@@ -64,7 +65,7 @@ export async function POST(
   }
   const parsed = testFightBodySchema.safeParse(await request.json().catch(() => ({})));
   if (!parsed.success) {
-    return Response.json({ error: "Pick a fight and who fights it." }, { status: 400 });
+    return Response.json({ error: requestT(request)("Pick a fight and who fights it.") }, { status: 400 });
   }
   const runner = parsed.data.runner ?? ((await testFightReadiness(resolved.workshop)).ready ? "ai" : "person");
   const outcome = await openTestFight({
@@ -87,7 +88,7 @@ export async function DELETE(
   { params }: { params: Promise<{ workshopId: string }> },
 ) {
   const { workshopId } = await params;
-  const resolved = await resolve(workshopId);
+  const resolved = await resolve(_request, workshopId);
   if (resolved.error) {
     return resolved.error;
   }

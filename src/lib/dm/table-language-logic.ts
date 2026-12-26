@@ -18,6 +18,9 @@ export function languageDirective(language: TableLanguage): string {
     return "";
   }
   const name = TABLE_LANGUAGE_NAMES[language].english;
+  if (language === "chinese") {
+    return "TABLE LANGUAGE: The players read Simplified Chinese. Continue the same scene in natural, concise Simplified Chinese even when earlier turns, examples or player actions are in English. Write all narration, dialogue, choices, descriptions and player-facing tool text in 简体中文. Preserve established proper names, roll markers, IDs, JSON keys, tool names, enum values and exact English rules names in tool arguments. Do not repeat the English or explain the translation.";
+  }
   return `TABLE LANGUAGE: The players read ${name}. Write everything they will read in ${name}: narration, dialogue, and any new text you put in a tool argument or a reply field (a name you invent, a summary, a reason, a note). Never translate what the game matches exactly: names it already knows (characters, spells, items, conditions, creatures, skills), copied as the game writes them, or by their English rules name if it has not listed them yet; and every listed value and JSON key, written exactly as listed. If unsure whether the game matches a name, use English. In narration, call things by their ${name} names.${tableReadsMetres(language) ? ` ${METRES}` : ""}`;
 }
 

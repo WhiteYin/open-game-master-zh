@@ -80,7 +80,7 @@ export function MonsterBuildControls({
           <input
             value={newName}
             onChange={(event) => setNewName(event.target.value.slice(0, MONSTER_NAME_MAX))}
-            placeholder="Bone Tyrant"
+            placeholder={t("Bone Tyrant")}
             className={ui.input}
           />
         </Field>

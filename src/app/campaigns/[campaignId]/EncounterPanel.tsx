@@ -6,6 +6,7 @@ import { useMemo, useState } from "react";
 import { cn } from "@/lib/cn";
 import { MonsterTile } from "@/lib/ui";
 import { HEALTH_COLORS, healthStateLabel } from "@/lib/bestiary/health";
+import { combatantName } from "@/lib/content/names";
 import { useT } from "@/lib/locale";
 import { DmInitiativePanel } from "@/app/campaigns/[campaignId]/DmInitiativePanel";
 import { offSide, SideBadge } from "@/app/campaigns/[campaignId]/SideBadge";
@@ -56,6 +57,7 @@ export function EncounterPanel({
   sheets?: CharacterSheet[];
 }) {
   const t = useT();
+  const foe = (name: string) => combatantName({ kind: "enemy", name }, t.locale);
   const [ending, setEnding] = useState(false);
   const [openGroups, setOpenGroups] = useState<string[]>([]);
 
@@ -175,7 +177,7 @@ export function EncounterPanel({
                         className="flex w-full items-center gap-1 text-xs text-stone-500 hover:text-stone-300"
                       >
                         <ChevronDown className="size-3.5" />
-                        {group.members[0].name.replace(/\s+\d+$/, "")} ·{" "}
+                        {foe(group.members[0].name).replace(/\s+\d+$/, "")} ·{" "}
                         {t("{standing} of {total} standing", { standing: standing.length, total: group.members.length })}
                       </button>
                     </li>,
@@ -200,13 +202,13 @@ export function EncounterPanel({
                     genre={genre}
                     seed={group.members[0].name}
                     slug={group.members[0].slug}
-                    name={group.members[0].name}
+                    name={foe(group.members[0].name)}
                     art={enemyFace(group.members[0], genre)}
                     size="size-6"
                     className={cn("rounded-full", !standing.length && "grayscale")}
                   />
                   <span className="truncate">
-                    {group.members[0].name.replace(/\s+\d+$/, "")} x{group.members.length}
+                    {foe(group.members[0].name).replace(/\s+\d+$/, "")} x{group.members.length}
                   </span>
                   <span className="shrink-0 rounded border border-stone-700 px-1 text-[10px] text-stone-500">
                     {t("CR {cr}", { cr: crLabel(group.members[0].cr) })}
@@ -222,7 +224,7 @@ export function EncounterPanel({
         {leaving.map(({ row: enemy, key }) => (
           <li key={`gone-${key}`} aria-hidden="true" data-leaving="" className="reveal-height">
             <div>
-              <p className="truncate rounded-md border border-stone-800 px-2.5 py-3 text-sm text-stone-500">{enemy.name}</p>
+              <p className="truncate rounded-md border border-stone-800 px-2.5 py-3 text-sm text-stone-500">{foe(enemy.name)}</p>
             </div>
           </li>
         ))}
@@ -261,7 +263,7 @@ export function EncounterPanel({
                     genre={genre}
                     seed={enemy.name}
                     slug={enemy.slug}
-                    name={enemy.name}
+                    name={foe(enemy.name)}
                     // The face every other screen draws of this enemy: this
                     // row drew its stat block's plate whatever its race, its
                     // Cast portrait or a reveal said (enemy-face-logic.ts).
@@ -274,7 +276,7 @@ export function EncounterPanel({
                   ) : enemy.status === "fled" ? (
                     <Wind className="size-3.5 shrink-0 text-stone-500" />
                   ) : null}
-                  <span className="truncate">{enemy.name}</span>
+                  <span className="truncate">{foe(enemy.name)}</span>
                   <span className="shrink-0 rounded border border-stone-700 px-1 text-[10px] text-stone-500">
                     {t("CR {cr}", { cr: crLabel(enemy.cr) })}
                   </span>

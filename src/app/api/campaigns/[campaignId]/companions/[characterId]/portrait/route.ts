@@ -72,7 +72,7 @@ export async function GET(
   }
   const sheet = getSheetById(characterId);
   if (!sheet || sheet.campaignId !== campaignId || !sheet.isCompanion) {
-    return Response.json({ error: "That is not a companion at this table." }, { status: 404 });
+    return Response.json({ error: requestT(_request)("That is not a companion at this table.") }, { status: 404 });
   }
   return Response.json({ status: portraitStatus(sheet.id) });
 }

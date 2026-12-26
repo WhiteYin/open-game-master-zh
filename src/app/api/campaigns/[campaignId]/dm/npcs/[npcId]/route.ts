@@ -1,3 +1,4 @@
+import { requestT } from "@/lib/request-locale";
 import { z } from "zod";
 import { publishCast } from "@/lib/dm/cast";
 import { openMarkedAtBegunTable } from "@/lib/dm/known-before";
@@ -54,12 +55,12 @@ export async function PATCH(
   }
   const existing = getNpcById(npcId);
   if (!existing || existing.campaignId !== campaignId) {
-    return Response.json({ error: "That NPC is not at this table." }, { status: 404 });
+    return Response.json({ error: requestT(request)("That NPC is not at this table.") }, { status: 404 });
   }
   const { base, rest } = takeBase(await request.json().catch(() => ({})));
   const parsed = patchSchema.safeParse(rest);
   if (!parsed.success) {
-    return Response.json({ error: "Invalid NPC." }, { status: 400 });
+    return Response.json({ error: requestT(request)("Invalid NPC.") }, { status: 400 });
   }
   const body = parsed.data;
   // In a shared workshop: a rewrite over another author's newer save is
@@ -81,13 +82,13 @@ export async function PATCH(
     );
     if (clash) {
       return Response.json(
-        { error: `${outcome.draft.name} is already someone else at this table.` },
+        { error: requestT(request)("{name} is already someone else at this table.", { name: String(outcome.draft.name) }) },
         { status: 409 },
       );
     }
     const saved = updateNpcFromDraft(campaignId, npcId, outcome.draft);
     if (!saved) {
-      return Response.json({ error: "That NPC is not at this table." }, { status: 404 });
+      return Response.json({ error: requestT(request)("That NPC is not at this table.") }, { status: 404 });
     }
     recordSaved(campaignId, "world", refOf("npc", npcId), context.user.id);
     // Someone the party knew before the story, marked before the GM's first
@@ -128,7 +129,7 @@ export async function DELETE(
   }
   const existing = getNpcById(npcId);
   if (!existing || existing.campaignId !== campaignId) {
-    return Response.json({ error: "That NPC is not at this table." }, { status: 404 });
+    return Response.json({ error: requestT(_request)("That NPC is not at this table.") }, { status: 404 });
   }
   deleteNpc(npcId);
   publishCast(campaignId);

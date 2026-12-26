@@ -1,3 +1,4 @@
+import { requestT } from "@/lib/request-locale";
 import { isErrorResponse, requireMember } from "@/lib/campaign-api";
 import { raiseXCard, xCardRaised } from "@/lib/dm/safety";
 
@@ -16,7 +17,7 @@ export async function POST(
     return context;
   }
   if (!context.campaign.gameSettings.safety.xCard) {
-    return Response.json({ error: "This table does not use the X-card." }, { status: 400 });
+    return Response.json({ error: requestT(_request)("This table does not use the X-card.") }, { status: 400 });
   }
   if (xCardRaised(campaignId)) {
     return Response.json({ ok: true, already: true });

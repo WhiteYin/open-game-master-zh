@@ -16,7 +16,7 @@ import {
 } from "@/app/campaigns/[campaignId]/OwedPicksFields";
 import type { SeatPicks } from "@/lib/characters/seat-picks";
 import type { JoinPreview } from "@/lib/characters/join-changes";
-import { joinOwedLeft, joinOwedNote } from "@/lib/srd/owed-choices";
+import { owedPickLabel, joinOwedLeft, joinOwedNote } from "@/lib/srd/owed-choices";
 import type { CreateSheetInput } from "@/lib/schemas/sheet";
 
 // A hero about to take a seat: one from the player's library (their own, or
@@ -295,14 +295,14 @@ export function JoinConfirmDialog({
                 <h3 className={ui.sectionEyebrow}>{t("Choices still to make")}</h3>
                 <ul className="list-disc space-y-1 pl-5 text-amber-100">
                   {owedLeft.map((line) => (
-                    <li key={line}>{line}</li>
+                    <li key={line}>{owedPickLabel(line, t.locale)}</li>
                   ))}
                 </ul>
-                <p className="text-xs text-stone-400">{joinOwedNote(name, owedLeft, shown?.owedOnSheet ?? preview?.owedOnSheet)}</p>
+                <p className="text-xs text-stone-400">{joinOwedNote(name, owedLeft, shown?.owedOnSheet ?? preview?.owedOnSheet, t.locale)}</p>
               </section>
             ) : shown?.ok && owed && owedLeft.length ? (
               <div className="space-y-1 text-xs text-amber-100" data-join-owed-left>
-                {joinOwedLeft(owedLeft, shown?.owedOnSheet ?? preview?.owedOnSheet).map((line) => (
+                {joinOwedLeft(owedLeft, shown?.owedOnSheet ?? preview?.owedOnSheet, t.locale).map((line) => (
                   <p key={line}>{line}</p>
                 ))}
               </div>

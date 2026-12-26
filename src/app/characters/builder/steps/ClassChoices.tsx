@@ -13,7 +13,7 @@ import { PickPill, StepPanel } from "./shared";
 import { textKey } from "@/lib/language/text-logic";
 import { countedTools } from "../tool-count-logic";
 import { splitToolGrants, toolLabel } from "@/lib/srd/tool-choices";
-import { contentName } from "@/lib/content/names";
+import { contentName, subclassName } from "@/lib/content/names";
 import { builderSpeaks } from "@/lib/i18n/translate";
 import { optionFeatureName, optionKindRule, optionPicksSpells, optionReqWords } from "@/lib/srd/options";
 import { contentSlug } from "@/lib/help";
@@ -172,7 +172,7 @@ export function ClassChoices({
         <StepPanel
           key={slot.kind}
           anchor="options"
-          title={t("{label} (pick {total})", { label: slot.label, total: slot.total })}
+          title={t("{label} (pick {total})", { label: t(slot.label), total: slot.total })}
           help={
             <>
               {slot.remaining > 0 ? (
@@ -186,9 +186,9 @@ export function ClassChoices({
                   .{" "}
                 </span>
               ) : null}
-              {rule ? `${rule} ` : null}
+              {rule ? `${t(rule)} ` : null}
               {spells
-                ? "Tap the info button on any one to read the spell."
+                ? t("Tap the info button on any one to read the spell.")
                 : t(" These are real abilities your character gets. Tap the info button on any one to read what it does.")}
             </>
           }
@@ -213,21 +213,21 @@ export function ClassChoices({
                     // spell's name (a Legerdemain cantrip).
                     className="min-h-10 grow text-left disabled:cursor-not-allowed"
                   >
-                    <span className="block text-xs">{option.n}</span>
+                    <span className="block text-xs">{t(option.n)}</span>
                     {notYet || optionReqWords(option) || !spells ? (
                       <span className="block text-sm text-stone-500">
-                        {notYet ? t("Not yet: {reason}", { reason: notYet }) + " " : optionReqWords(option) ? t("Requires {req}. ", { req: optionReqWords(option) ?? "" }) : ""}
-                        {spells ? "" : option.d}
+                        {notYet ? t("Not yet: {reason}", { reason: t(notYet) }) + " " : optionReqWords(option) ? t("Requires {req}. ", { req: t(optionReqWords(option) ?? "") }) : ""}
+                        {spells ? "" : t(option.d)}
                       </span>
                     ) : null}
                   </button>
                   {spells ? (
-                    <InfoButton label={option.n} note={option.d} reference={{ kind: "spells", slug: contentSlug(option.n), name: option.n }} />
+                    <InfoButton label={t(option.n)} note={t(option.d)} reference={{ kind: "spells", slug: contentSlug(option.n), name: option.n }} />
                   ) : (
                     <InfoButton
-                      label={option.n}
-                      meta={optionReqWords(option) ? t("Requires {req}", { req: optionReqWords(option) ?? "" }) : undefined}
-                      text={option.d}
+                      label={t(option.n)}
+                      meta={optionReqWords(option) ? t("Requires {req}", { req: t(optionReqWords(option) ?? "") }) : undefined}
+                      text={t(option.d)}
                     />
                   )}
                 </div>
@@ -245,18 +245,18 @@ export function ClassChoices({
         <StepPanel
           key={`${slot.classId}|${slot.label}`}
           anchor="options"
-          title={`${slot.label} (pick 1)`}
+          title={t("{label} (pick {total})", { label: t(slot.label), total: 1 })}
           help={
             <>
               {slot.chosen ? null : <span className="text-amber-300">{t("1 still to choose. ")}</span>}
-              {slot.subclass} asks for this. Each option gives your character what its card says.
+              {t("{subclass} asks for this. Each option gives your character what its card says.", { subclass: subclassName(slot.classId, slot.subclass, locale) })}
             </>
           }
         >
-          <div className="grid gap-1.5 sm:grid-cols-2" role="group" aria-label={slot.label}>
+          <div className="grid gap-1.5 sm:grid-cols-2" role="group" aria-label={t(slot.label)}>
             {slot.options.map((option) => {
               const selected = slot.chosen?.name === option.name;
-              const gives = subclassChoiceSummary(option);
+              const gives = subclassChoiceSummary(option, locale);
               return (
                 <div key={option.id} className={cn(optionCard(selected), "flex items-start gap-1", splitCard)}>
                   <button
@@ -271,7 +271,7 @@ export function ClassChoices({
                       {gives}
                     </span>
                   </button>
-                  <InfoButton label={option.name} meta={slot.subclass} text={[option.description, gives].filter(Boolean).join(" ")} />
+                  <InfoButton label={option.name} meta={subclassName(slot.classId, slot.subclass, locale)} text={[option.description, gives].filter(Boolean).join(" ")} />
                 </div>
               );
             })}

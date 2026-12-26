@@ -7,6 +7,7 @@ import type { CSSProperties, KeyboardEvent } from "react";
 import { GameIcon } from "@/components/ui/GameIcon";
 import { cardArtwork } from "@/lib/battlemap/card-art";
 import { useT } from "@/lib/locale";
+import { cardDisplayName } from "@/lib/battlemap/hand-display";
 import type { HandCard } from "@/lib/battlemap/hand";
 import {
   GROUP_SEARCH_OVER,
@@ -75,9 +76,12 @@ function HandGroupFaceInner({
   // wears the mark of the best of them, so the pick is found by opening it.
   const rank = useSuggestionRank(group.cards);
   const rankId = useId();
-  const names = group.cards.map((card) => card.name);
+  const names = group.cards.map((card) => cardDisplayName(card, t.locale));
+  const sections = sectionLine(group, t);
   const open = group.costs.filter((entry) => entry.open).map((entry) => t(costWordKey[entry.cost]));
-  const label = `${group.name}: ${groupSummary(group)}.${open.length ? t(" Has {costs} cards ready.", { costs: open.join(", ") }) : ""} ${t("Open", { context: "table.hand.group.open" })}`;
+  const label = t.locale === "zh"
+    ? `${group.name}，${groupSummary(group)}。${open.length ? t(" Has {costs} cards ready.", { costs: open.join("、") }) : ""}${t("Open", { context: "table.hand.group.open" })}`
+    : `${group.name}: ${groupSummary(group)}.${open.length ? t(" Has {costs} cards ready.", { costs: open.join(", ") }) : ""} ${t("Open", { context: "table.hand.group.open" })}`;
   return (
     <div className="hand-slot" data-side={offset > 0 ? "end" : "start"} style={slotStyle(index, offset, step)}>
       <button
@@ -132,9 +136,9 @@ function HandGroupFaceInner({
             })}
           </span>
           <span className="hand-numbers">
-            <span className="hand-roll">{sectionLine(group) || names.slice(0, 3).join(" · ")}</span>
+            <span className="hand-roll">{sections || names.slice(0, 3).join(" · ")}</span>
           </span>
-          <span className="hand-rules">{sectionLine(group) ? names.slice(0, 4).join(", ") : names.slice(3, 9).join(", ")}</span>
+          <span className="hand-rules">{sections ? names.slice(0, 4).join(", ") : names.slice(3, 9).join(", ")}</span>
           <span className="hand-foot">
             <span className="hand-resource">{group.left}</span>
           </span>
@@ -280,7 +284,7 @@ export function HandGroupView({
   const chips = useMemo(() => filterChips(group.cards, t), [group.cards, t]);
   const searching = filtering(filter);
   const section = group.sections.find((entry) => entry.id === sectionId) ?? group.sections[0];
-  const shown = searching ? filterCards(group.cards, filter) : section?.cards ?? [];
+  const shown = searching ? filterCards(group.cards, filter, t) : section?.cards ?? [];
   const tabs = group.sections.length > 1;
 
   // Opening moves the keyboard into the group, at its way back.

@@ -201,17 +201,16 @@ export function AddonViewSwitch({
           <button
             type="button"
             onClick={() => setOptionsOpen(true)}
-            aria-label={`${active.title} options`}
-            title={`${active.title} options`}
+            aria-label={t("{title} options", { title: String(active.title) })}
+            title={t("{title} options", { title: String(active.title) })}
             className="motion-press inline-flex min-h-8 items-center gap-1 rounded-full border border-[rgba(107,99,148,0.5)] px-2.5 text-[11px] text-[#aeaac6] hover:border-[rgba(212,171,58,0.6)] hover:text-[#e9e6f4]"
           >
             <SlidersHorizontal className="size-3.5" aria-hidden="true" />
-            Options
+            {t("Options")}
           </button>
-          <Dialog open={optionsOpen} onOpenChange={setOptionsOpen} title={`${active.title} options`}>
+          <Dialog open={optionsOpen} onOpenChange={setOptionsOpen} title={t("{title} options", { title: String(active.title) })}>
             <p className="mb-3 text-xs leading-5 text-stone-400">
-              For this device only, <AddonByline owner={active} prefix="from " className="text-xs text-stone-400" />. They change how the
-              board is drawn here, nothing else.
+              {t("For this device only,")} <AddonByline owner={active} prefix="from " className="text-xs text-stone-400" />{t(". They change how the board is drawn here, nothing else.")}
             </p>
             <AddonFields
               idPrefix={`view-${active.addonId}-${active.id}`}
@@ -229,13 +228,13 @@ export function AddonViewSwitch({
             href={active.addonUrl}
             target="_blank"
             rel="noreferrer"
-            title={`${active.title}, from ${addonByText(active)}`}
+            title={t("{title}, from {value}", { title: String(active.title), value: String(addonByText(active)) })}
             className="motion-press inline-flex min-h-8 items-center rounded-full px-1.5 text-[10px] text-[#8a86a6] underline-offset-2 hover:text-[#e9e6f4] hover:underline focus-visible:outline-2 focus-visible:outline-[rgba(212,171,58,0.8)]"
           >
-            by {active.addonAuthor}
+            {t("by")} {active.addonAuthor}
           </a>
         ) : (
-          <span className="inline-flex min-h-8 items-center px-1.5 text-[10px] text-[#8a86a6]">by {active.addonAuthor}</span>
+          <span className="inline-flex min-h-8 items-center px-1.5 text-[10px] text-[#8a86a6]">{t("by")} {active.addonAuthor}</span>
         )
       ) : null}
       </div>

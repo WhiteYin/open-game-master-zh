@@ -1,3 +1,4 @@
+import { requestT } from "@/lib/request-locale";
 import { isErrorResponse } from "@/lib/campaign-api";
 import { isMemberMuted } from "@/lib/db/moderation";
 import { requireVoiceMember } from "@/lib/voice/gate";
@@ -22,7 +23,7 @@ export async function POST(
   // In a mesh call the audio runs between the players' devices, so the
   // server cannot let a muted member listen without also letting them speak.
   if (isMemberMuted(campaignId, context.user.id)) {
-    return Response.json({ error: "The party lead has muted you at this table." }, { status: 403 });
+    return Response.json({ error: requestT(_request)("The party lead has muted you at this table.") }, { status: 403 });
   }
   const peers = meshJoin(campaignId, context.user.id, context.user.username);
   return Response.json({

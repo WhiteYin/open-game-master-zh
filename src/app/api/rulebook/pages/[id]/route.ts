@@ -1,3 +1,4 @@
+import { requestT } from "@/lib/request-locale";
 import { currentUser, unauthorized } from "@/lib/auth";
 import { BOOK_LOCALE_VARY, bookLocaleOf, rulebookPage } from "@/lib/rulebook/book";
 import { crosswalkFor } from "@/lib/rulebook/crosswalk";
@@ -21,7 +22,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
   const locale = bookLocaleOf(request);
   const found = PAGE_ID.test(id) ? rulebookPage(id, locale) : null;
   if (!found) {
-    return Response.json({ error: "No such page in the rulebook." }, { status: 404 });
+    return Response.json({ error: requestT(request)("No such page in the rulebook.") }, { status: 404 });
   }
   const crosswalk = crosswalkFor(found.page, locale);
   return Response.json(

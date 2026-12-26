@@ -20,8 +20,7 @@ if [ -z "$DB_ENCRYPTION_KEY" ]; then
     DB_ENCRYPTION_KEY=$(cat "$KEY_FILE")
   else
     DB_ENCRYPTION_KEY=$(node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))")
-    printf '%s' "$DB_ENCRYPTION_KEY" > "$KEY_FILE"
-    chmod 600 "$KEY_FILE"
+    (umask 077; printf '%s' "$DB_ENCRYPTION_KEY" > "$KEY_FILE")
     echo ""
     echo "!! ==============================================================="
     echo "!!  No DB_ENCRYPTION_KEY was set, so one has been generated."
@@ -29,8 +28,6 @@ if [ -z "$DB_ENCRYPTION_KEY" ]; then
     echo "!!"
     echo "!!  BACK THIS UP. Losing it destroys every campaign, character and"
     echo "!!  message in the database. There is no way to recover them."
-    echo "!!"
-    echo "!!  $DB_ENCRYPTION_KEY"
     echo "!! ==============================================================="
     echo ""
   fi

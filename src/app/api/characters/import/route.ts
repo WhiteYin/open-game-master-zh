@@ -1,3 +1,4 @@
+import { requestT } from "@/lib/request-locale";
 import { currentUser, unauthorized } from "@/lib/auth";
 import {
   bundlePortraitSize,
@@ -42,14 +43,14 @@ export async function POST(request: Request) {
   }
   const declared = Number(request.headers.get("content-length") ?? 0);
   if (declared > MAX_BUNDLE_BYTES) {
-    return Response.json({ error: "Character file is larger than 12MB." }, { status: 413 });
+    return Response.json({ error: requestT(request)("Character file is larger than 12MB.") }, { status: 413 });
   }
   const text = await request.text();
   let raw: unknown;
   try {
     raw = JSON.parse(text);
   } catch {
-    return Response.json({ error: "Character file is not valid JSON." }, { status: 400 });
+    return Response.json({ error: requestT(request)("Character file is not valid JSON.") }, { status: 400 });
   }
   const parsed = parseCharacterBundle(raw, Buffer.byteLength(text));
   if (!parsed.ok) {

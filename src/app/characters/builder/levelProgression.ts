@@ -22,7 +22,7 @@ import type { ThirdCasterSetting } from "@/lib/srd/third-caster";
 import { translate } from "@/lib/messages-logic";
 import type { Locale } from "@/lib/messages-logic";
 import { ordinalOf } from "@/lib/characters/join-changes";
-import { contentName } from "@/lib/content/names";
+import { classFeatureName, contentName, subclassName } from "@/lib/content/names";
 
 // The shape of a translator, as the pure sentence builders take it.
 type T = (key: string, vars?: Record<string, string | number>) => string;
@@ -158,11 +158,9 @@ export function levelProgressionRows(input: ProgressionInput, t: T = enT, locale
     const features = classFeaturesFor(input.classId, input.subclass, level)
       .filter((feature) => feature.level === level)
       .map((feature) => {
-        if (fightingStyleSlots([feature]) === 0) {
-          return feature.name;
-        }
-        const style = styles.shift();
-        return style ? `${feature.name} (${style})` : feature.name;
+        const label = classFeatureName(input.classId, feature.name, locale);
+        const style = fightingStyleSlots([feature]) > 0 ? styles.shift() : undefined;
+        return style ? `${label} (${t(style)})` : label;
       });
     const slotIndex = input.asiSlotLevels.indexOf(level);
     const choice = slotIndex >= 0 ? (input.asiChoices[slotIndex] ?? null) : null;
@@ -195,7 +193,7 @@ export function levelProgressionRows(input: ProgressionInput, t: T = enT, locale
       // The class table's row: the level's bonus, before any item.
       proficiency: proficiencyBonus(level),
       features,
-      subclass: pickLevel === level ? { pick: input.subclass.trim() || null } : null,
+      subclass: pickLevel === level ? { pick: subclassName(input.classId, input.subclass.trim(), locale) || null } : null,
       improvement:
         slotIndex >= 0 ? { pick: choice ? improvementWordsT(t, choice, locale) : null, takenInPlay: takenInPlay && !choice } : null,
       slots,
@@ -227,11 +225,9 @@ function classListRows(input: ProgressionInput, classes: ReadonlyArray<Progressi
     const features = classFeaturesFor(entry.classId, entry.subclass, classLevel)
       .filter((feature) => feature.level === classLevel)
       .map((feature) => {
-        if (fightingStyleSlots([feature]) === 0) {
-          return feature.name;
-        }
-        const style = styles.shift();
-        return style ? `${feature.name} (${style})` : feature.name;
+        const label = classFeatureName(entry.classId, feature.name, locale);
+        const style = fightingStyleSlots([feature]) > 0 ? styles.shift() : undefined;
+        return style ? `${label} (${t(style)})` : label;
       });
     const slotIndex = input.asiSlotLevels.indexOf(level);
     const choice = slotIndex >= 0 ? (input.asiChoices[slotIndex] ?? null) : null;
@@ -280,12 +276,12 @@ function classListRows(input: ProgressionInput, classes: ReadonlyArray<Progressi
       // The class table's row: the level's bonus, before any item.
       proficiency: proficiencyBonus(level),
       features,
-      subclass: subclassLevelFor(entry.classId) === classLevel ? { pick: entry.subclass.trim() || null } : null,
+      subclass: subclassLevelFor(entry.classId) === classLevel ? { pick: subclassName(entry.classId, entry.subclass.trim(), locale) || null } : null,
       improvement:
         slotIndex >= 0 ? { pick: choice ? improvementWordsT(t, choice, locale) : null, takenInPlay: takenInPlay && !choice } : null,
       slots,
       pact: pactRow ? { level: pactRow.level, count: pactRow.max } : null,
-      classLabel: `${entry.name} ${classLevel}`,
+      classLabel: `${contentName("classes", entry.name, locale)} ${classLevel}`,
       cantrips: casting ? casting.preview.cantripCap : null,
       spells,
       ...(castingAll.length > 1

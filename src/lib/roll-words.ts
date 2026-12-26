@@ -86,7 +86,8 @@
 //
 // Pure: no database. Client components import it through roll-labels.ts.
 
-import { contentName, type FrNamesTable } from "@/lib/content/names";
+import { chipName } from "@/lib/battlemap/hand-display";
+import { combatantName, contentName, type FrNamesTable } from "@/lib/content/names";
 import { UNSEEN_NAME } from "@/lib/hidden-names-logic";
 import { interpolate, type Locale } from "@/lib/i18n/translate";
 import { textKey } from "@/lib/language/text-logic";
@@ -1111,6 +1112,7 @@ function usedWords(t: RollTranslator, used: RollUsed): string {
   if (locale === "en") {
     return used.name;
   }
+  if (used.kind === "feature" && locale === "zh") return chipName(used.name, locale);
   if (used.kind === "action") {
     return actionWords(used, locale);
   }
@@ -1170,7 +1172,7 @@ function targetWords(t: RollTranslator, target: RollTarget): string {
   if (target.kind === "unnamed") {
     return t(UNNAMED_TARGET);
   }
-  return target.kind === "object" ? (target.name ?? t("an object")) : target.name;
+  return target.kind === "object" ? (target.name ?? t("an object")) : combatantName(target, t.locale ?? "en");
 }
 
 // The words of a roll, from its parts: "Longsword (opportunity attack) vs

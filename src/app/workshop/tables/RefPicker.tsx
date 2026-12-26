@@ -137,7 +137,7 @@ export function RefPicker({
         <ContentPick
           kind="items"
           label={t("Find an item to add as a row")}
-          placeholder="Potion of Healing"
+          placeholder={t("Potion of Healing")}
           onPick={(entry) => insert(entry.name)}
           className="min-w-44 flex-1"
         />

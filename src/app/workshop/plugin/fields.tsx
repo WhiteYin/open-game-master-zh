@@ -81,6 +81,7 @@ export function PairList<T extends Record<string, string>>({
   empty: string;
   max?: number;
 }) {
+  const uiText = useT();
   return (
     <div className="space-y-1.5">
       {items.length === 0 ? <p className="reveal text-xs italic text-stone-500">{empty}</p> : null}
@@ -109,7 +110,7 @@ export function PairList<T extends Record<string, string>>({
           <button
             type="button"
             onClick={() => onChange(removeAt(items, index))}
-            aria-label={`Remove ${item[first.key] || "this row"}`}
+            aria-label={uiText("Remove {value}", { value: String(item[first.key] || "this row") })}
             className={cn(ui.iconAction, rowIcon, "hover:text-red-300")}
           >
             <X className="size-3.5" />
@@ -146,6 +147,7 @@ export function LineList({
   empty: string;
   max?: number;
 }) {
+  const uiText = useT();
   return (
     <div className="space-y-1.5">
       {items.length === 0 ? <p className="reveal text-xs italic text-stone-500">{empty}</p> : null}
@@ -162,7 +164,7 @@ export function LineList({
           <button
             type="button"
             onClick={() => onChange(removeAt(items, index))}
-            aria-label="Remove this line"
+            aria-label={uiText("Remove this line")}
             className={cn(ui.iconAction, rowIcon, "hover:text-red-300")}
           >
             <X className="size-3.5" />

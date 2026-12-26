@@ -1,3 +1,4 @@
+import { requestT } from "@/lib/request-locale";
 import { isErrorResponse, requireStoryAuthority } from "@/lib/campaign-api";
 import { deleteFromAtlas, readTarget } from "@/lib/db/atlas-edit";
 import { worldAnswerFor } from "@/lib/db/world-forge";
@@ -33,12 +34,12 @@ export async function POST(request: Request, { params }: { params: Promise<{ cam
   }
   const parsed = deleteSchema.safeParse(await request.json().catch(() => ({})));
   if (!parsed.success) {
-    return Response.json({ error: "Name the map, pin or region." }, { status: 400 });
+    return Response.json({ error: requestT(request)("Name the map, pin or region.") }, { status: 400 });
   }
   const raw = parsed.data;
   const target = readTarget(raw.target);
   if (!target) {
-    return Response.json({ error: "Name the map, pin or region." }, { status: 400 });
+    return Response.json({ error: requestT(request)("Name the map, pin or region.") }, { status: 400 });
   }
   const before = getWorldDoc(campaignId);
   // A map goes with its pins and the maps drawn inside them: a workshop keeps

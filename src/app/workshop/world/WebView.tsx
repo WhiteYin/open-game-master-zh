@@ -160,22 +160,22 @@ export function WebView({ world, focus, onOpen }: { world: WorldState; focus: st
         </div>
         {mode === "web" && center ? (
           <div className="motion-pop flex items-center gap-1.5 text-xs text-stone-400">
-            Around {byRef.get(center)?.name}, within
+            {t("Around")} {byRef.get(center)?.name}{t(", within")}
             {[1, 2, 3].map((count) => (
               <button key={count} type="button" onClick={() => setHops(count)} className={cn("rounded px-1.5 motion-press", hops === count ? "bg-amber-400/15 text-amber-100" : "hover:text-stone-200")}>
                 {count}
               </button>
             ))}
-            links
+            {t("links")}
             <button type="button" onClick={() => setCenter("")} className="ml-1 underline decoration-stone-600 underline-offset-2 hover:text-stone-200">
-              whole world
+              {t("whole world")}
             </button>
           </div>
         ) : null}
       </div>
       {mode === "web" && !center && target.of > target.nodes.length ? (
         <p className="text-xs text-stone-400" data-testid="web-most-linked">
-          The {target.nodes.length} most linked of {target.of.toLocaleString()} linked entries. Choose one to see the web around it.
+          {t("The")} {target.nodes.length} {t("most linked of")} {target.of.toLocaleString()} {t("linked entries. Choose one to see the web around it.")}
         </p>
       ) : null}
 
@@ -184,7 +184,7 @@ export function WebView({ world, focus, onOpen }: { world: WorldState; focus: st
       <div className="panel relative overflow-x-auto overflow-y-hidden rounded-xl" data-tour="world-web">
         {arranging ? (
           <p role="status" className="live-in flex items-center justify-center gap-2 p-8 text-sm text-stone-500">
-            <Loader2 className="size-4 animate-spin" /> Arranging {target.nodes.length} entries…
+            <Loader2 className="size-4 animate-spin" /> {t("Arranging")} {target.nodes.length} {t("entries…")}
           </p>
         ) : graph.nodes.length === 0 ? (
           <p className="p-8 text-center text-sm text-stone-500">
@@ -197,7 +197,7 @@ export function WebView({ world, focus, onOpen }: { world: WorldState; focus: st
         ) : (
           // Kept across a recentre, so the entries that stay glide to their
           // new places while the new ones pop in.
-          <svg key={`${mode}-${view}`} viewBox={`0 0 ${W} ${H}`} className="block h-auto w-full min-w-[720px]" role="img" aria-label={`${MODES.find((entry) => entry.id === mode)?.label} of the world`}>
+          <svg key={`${mode}-${view}`} viewBox={`0 0 ${W} ${H}`} className="block h-auto w-full min-w-[720px]" role="img" aria-label={t("{label} of the world", { label: String(MODES.find((entry) => entry.id === mode)?.label) })}>
             <defs>
               <marker id="wf-arrow" viewBox="0 0 10 10" refX="22" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
                 <path d="M0,0 L10,5 L0,10 z" fill="#a8a29e" />
@@ -231,7 +231,7 @@ export function WebView({ world, focus, onOpen }: { world: WorldState; focus: st
                     className={cn(hidden || believed || edge.kind === "sibling" ? "wf-edge-dashed" : "wf-edge")}
                     markerEnd={edge.kind === "oneway" || mode === "chain" ? "url(#wf-arrow)" : undefined}
                   >
-                    <title>{`${byRef.get(edge.from)?.name} ${edge.label} ${byRef.get(edge.to)?.name}${hidden ? " (hidden truth)" : believed ? " (false belief)" : ""}`}</title>
+                    <title>{`${byRef.get(edge.from)?.name} ${edge.label} ${byRef.get(edge.to)?.name}${hidden ? t(" (hidden truth)") : believed ? t(" (false belief)") : ""}`}</title>
                   </path>
                   {labels && mode === "web" ? (
                     <text x={middle.x} y={middle.y - 4} textAnchor="middle" className="wf-edge-label fill-stone-500 text-[11px]">
@@ -275,11 +275,11 @@ export function WebView({ world, focus, onOpen }: { world: WorldState; focus: st
             <TypeChip type={typeOf(doc, chosen)} />
             {mode === "web" ? (
               <KitButton tone="small" onClick={() => setCenter(chosen.ref)}>
-                <Crosshair className="size-3.5" /> Center here
+                <Crosshair className="size-3.5" /> {t("Center here")}
               </KitButton>
             ) : null}
             <KitButton tone="small" onClick={() => onOpen(chosen.ref)}>
-              <ExternalLink className="size-3.5" /> Open in the wiki
+              <ExternalLink className="size-3.5" /> {t("Open in the wiki")}
             </KitButton>
           </div>
         ) : null}

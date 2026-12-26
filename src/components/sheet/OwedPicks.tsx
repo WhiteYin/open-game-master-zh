@@ -4,11 +4,12 @@ import { Check, Loader2 } from "lucide-react";
 import { useId, useRef, useState, type CSSProperties } from "react";
 import { cn } from "@/lib/cn";
 import { replayAnimation } from "@/lib/motion/replay";
+import { subclassName, trainingLanguageLabel } from "@/lib/content/names";
 import { STANDARD_LANGUAGES } from "@/lib/content/mechanics";
 import type { CharacterSheet } from "@/lib/schemas/sheet";
 import { fightingStyleFeatureName } from "@/lib/srd/feature-effects";
 import { optionCost, optionFeatureName, remainingWords, slotTakes, type OptionSlot } from "@/lib/srd/options";
-import { owedChoiceGroups, owedChoicesSentences } from "@/lib/srd/owed-choices";
+import { owedPickLabel, owedChoiceGroups, owedChoicesSentences } from "@/lib/srd/owed-choices";
 import { owedPickSlots } from "@/lib/srd/owed-picks-logic";
 import { subclassChoicePickName, subclassChoiceSummary } from "@/lib/content/subclass-choices";
 import { hostOffers, useCapabilities } from "@/lib/use-capabilities";
@@ -49,7 +50,8 @@ export function OwedPicks({ sheet, mine }: { sheet: CharacterSheet; mine: boolea
   const offered = hostOffers(useCapabilities(), "owedPicks");
   const owed = owedPickSlots(sheet);
   const where = !mine ? "owner" : offered ? "here" : "level-up";
-  const sentences = owedChoicesSentences(owedChoiceGroups(sheet), where);
+  const t = useT();
+  const sentences = owedChoicesSentences(owedChoiceGroups(sheet), where, t.locale);
   const pickers = where === "here" && (owed.options.length > 0 || owed.choices.length > 0 || owed.styles.count > 0 || owed.training.length > 0);
   return (
     <>
@@ -78,14 +80,14 @@ function OwedPickers({ sheet, owed }: { sheet: CharacterSheet; owed: ReturnType<
           sheet={sheet}
           slot={{
             kind: "invocation",
-            label: `${choice.label} (${choice.subclass})`,
+            label: `${t(choice.label)} (${subclassName(choice.classId, choice.subclass, t.locale)})`,
             total: 1,
             chosen: [],
             remaining: 1,
             options: choice.options.map((option) => ({
               k: "invocation",
               n: option.name,
-              d: [option.description, subclassChoiceSummary(option)].filter(Boolean).join(" "),
+              d: [option.description, subclassChoiceSummary(option, t.locale)].filter(Boolean).join(" "),
             })),
           }}
           featureOf={(name) => subclassChoicePickName(choice.label, { name })}
@@ -183,8 +185,8 @@ function SlotPicker({
   return (
     <div className="space-y-1.5 text-xs" role="group" aria-labelledby={labelId}>
       <p id={labelId} className="text-stone-300">
-        <span className="font-medium text-amber-100">{slot.label}</span>{" "}
-        <span className="text-stone-400">({remainingWords(slot)})</span>
+        <span className="font-medium text-amber-100">{t(slot.label)}</span>{" "}
+        <span className="text-stone-400">({owedPickLabel(remainingWords(slot), t.locale)})</span>
       </p>
       <div className="flex flex-wrap gap-1.5" data-pill-group>
         {options.map((option, index) => {
@@ -199,7 +201,7 @@ function SlotPicker({
               disabled={busy || !fits}
               style={{ "--i": index } as CSSProperties}
               onClick={() => toggle(option.n)}
-              title={option.d}
+              title={t(option.d)}
               className={cn(
                 "hand-option motion-press inline-flex min-h-[40px] items-center gap-1 rounded-full border px-3 sm:min-h-[32px]",
                 "focus-visible:outline focus-visible:outline-2 focus-visible:outline-amber-400",
@@ -208,14 +210,14 @@ function SlotPicker({
               )}
             >
               {on ? <Check className="size-3" aria-hidden /> : null}
-              {option.n}
+              {t(option.n)}
             </button>
           );
         })}
       </div>
       {last ? (
         <p key={last.n} className="animate-fade-up text-[11px] text-stone-400">
-          <span className="text-stone-200">{last.n}:</span> {last.d}
+          <span className="text-stone-200">{t(last.n)}:</span> {t(last.d)}
         </p>
       ) : null}
       {picked.length ? (
@@ -226,7 +228,7 @@ function SlotPicker({
           className="motion-press inline-flex min-h-[40px] items-center gap-1.5 rounded-lg border border-amber-500/60 bg-amber-500/15 px-3 text-amber-100 hover:bg-amber-500/25 focus-visible:outline focus-visible:outline-2 focus-visible:outline-amber-400 sm:min-h-[32px]"
         >
           {busy ? <Loader2 className="size-3 animate-spin" aria-hidden /> : <Check className="size-3" aria-hidden />}
-          {t("Keep {names}", { names: picked.join(t("and")) })}
+          {t("Keep {names}", { names: picked.map((name) => t(name)).join(t("and")) })}
         </button>
       ) : null}
       {refusal ? (
@@ -259,7 +261,7 @@ function LanguagePicker({ sheet, grant }: { sheet: CharacterSheet; grant: string
   return (
     <div className="flex flex-wrap items-center gap-2 text-xs">
       <label htmlFor={selectId} className="text-stone-300">
-        {t("{grant}: a language they speak", { grant })}
+        {t("{grant}: a language they speak", { grant: t(grant) })}
       </label>
       <select
         id={selectId}
@@ -271,7 +273,7 @@ function LanguagePicker({ sheet, grant }: { sheet: CharacterSheet; grant: string
         <option value="">{t("Choose a language")}</option>
         {options.map((entry) => (
           <option key={entry} value={entry}>
-            {entry}
+            {trainingLanguageLabel(entry, t.locale)}
           </option>
         ))}
       </select>

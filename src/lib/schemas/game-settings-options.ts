@@ -85,11 +85,10 @@ export const STARTING_WEALTH_LABELS: Record<StartingWealthSetting, string> = {
 };
 
 // The language the table plays in: the DM writes in it, and the server reads
-// story and player text with its Snowball stemmer and stop list
-// (src/lib/language). Exactly the languages Snowball covers with both, so
-// every one is read the same way; the ids are Snowball's own names.
+// story and player text with its language's tokenizer and stop list.
 export const TABLE_LANGUAGES = [
   "english",
+  "chinese",
   "danish",
   "dutch",
   "finnish",
@@ -112,6 +111,7 @@ export type TableLanguage = (typeof TABLE_LANGUAGES)[number];
 // who choose it.
 export const TABLE_LANGUAGE_NAMES: Record<TableLanguage, { english: string; native: string }> = {
   english: { english: "English", native: "English" },
+  chinese: { english: "Simplified Chinese", native: "简体中文" },
   danish: { english: "Danish", native: "Dansk" },
   dutch: { english: "Dutch", native: "Nederlands" },
   finnish: { english: "Finnish", native: "Suomi" },

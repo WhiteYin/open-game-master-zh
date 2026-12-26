@@ -1,3 +1,4 @@
+import { requestT } from "@/lib/request-locale";
 import { z } from "zod";
 import { isErrorResponse, requireDm } from "@/lib/campaign-api";
 import { consoleAdjudications } from "@/lib/dm/invoke-catalog";
@@ -71,12 +72,12 @@ export async function POST(
   }
   const { campaign, user } = context;
   if (campaign.status !== "active") {
-    return Response.json({ error: "The adventure has not started yet." }, { status: 400 });
+    return Response.json({ error: requestT(request)("The adventure has not started yet.") }, { status: 400 });
   }
 
   const parsed = invokeSchema.safeParse(await request.json().catch(() => ({})));
   if (!parsed.success) {
-    return Response.json({ error: "Pick an action to run." }, { status: 400 });
+    return Response.json({ error: requestT(request)("Pick an action to run.") }, { status: 400 });
   }
 
   // A table break holds the DM's hands as it holds the storyteller's turn

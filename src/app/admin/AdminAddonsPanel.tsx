@@ -326,8 +326,8 @@ export function AdminAddonsPanel() {
           {t("Blank falls through to the ")}
           <span className="font-code">ADDON_REGISTRY_URL</span>
           {t(" environment variable, then to the Open Game Master list. Point it at your own over https, or set it to ")}
-          <span className="font-code">off</span>.
-          {state.catalog.url ? <span className="block break-all font-code">Reading: {state.catalog.url}</span> : null}
+          <span className="font-code">{t("off")}</span>.
+          {state.catalog.url ? <span className="block break-all font-code">{t("Reading:")} {state.catalog.url}</span> : null}
         </p>
 
         <div className="mt-4 flex items-start justify-between gap-3">

@@ -111,11 +111,28 @@ await test("the lead changes the language; any other value is refused and so is 
 
 // ---- the directive ----
 
+await test("a running table can switch to Chinese without an extra translation call", async () => {
+  const campaignId = await newCampaign({});
+  const changed = await call(settingsRoute, "PATCH", { tableLanguage: "chinese" }, { campaignId });
+  assert.equal(changed.status, 200);
+  const campaign = getCampaignById(campaignId);
+  assert.equal(campaign.gameSettings.tableLanguage, "chinese");
+  assert.match(buildDmSystem(campaign, []), /Simplified Chinese/);
+  const { storyLocaleFor } = await import("../src/lib/story-language-logic.ts");
+  const { foreignLanguageOf } = await import("../src/lib/story-translation-logic.ts");
+  const { withoutRefused } = await import("../src/lib/dm/turned-down-logic.ts");
+  assert.equal(storyLocaleFor({ locale: "zh", chosen: true, browser: ["zh"] }, "chinese"), null);
+  assert.equal(foreignLanguageOf("我检查地上的印章。", "chinese"), null);
+  assert.equal(foreignLanguageOf("我检查地上的印章。", "english"), "chinese");
+  const action = withoutRefused("我不施放火球术，改为检查印章。", "chinese");
+  assert.ok(!action.includes("火球术") && action.includes("检查印章"));
+});
+
 await test("English has no directive; every other language names itself", () => {
   assert.equal(languageDirective("english"), "");
   for (const language of TABLE_LANGUAGES.filter((entry) => entry !== "english")) {
     const directive = languageDirective(language);
-    const name = language[0].toUpperCase() + language.slice(1);
+    const name = language === "chinese" ? "Simplified Chinese" : language[0].toUpperCase() + language.slice(1);
     assert.ok(directive.startsWith(`TABLE LANGUAGE: The players read ${name}.`), language);
   }
   // What the engine matches stays as it is, and the wording fits every prose

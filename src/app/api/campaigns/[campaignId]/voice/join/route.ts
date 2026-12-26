@@ -1,3 +1,4 @@
+import { requestT } from "@/lib/request-locale";
 import { isErrorResponse } from "@/lib/campaign-api";
 import { requireVoiceMember } from "@/lib/voice/gate";
 import { joinRoom, publishRoster, roster } from "@/lib/voice/peers";
@@ -43,7 +44,7 @@ export async function POST(
     // symptom is indistinguishable from a network problem.
     console.error("[voice] join failed", error);
     return Response.json(
-      { error: "Voice chat could not start on this server." },
+      { error: requestT(_request)("Voice chat could not start on this server.") },
       { status: 500 },
     );
   }

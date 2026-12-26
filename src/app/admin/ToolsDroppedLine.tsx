@@ -1,5 +1,6 @@
 "use client";
 
+import { useT } from "@/lib/locale";
 import { TriangleAlert } from "lucide-react";
 import type { ToolCallHealth } from "@/lib/tool-call-health";
 
@@ -8,6 +9,7 @@ import type { ToolCallHealth } from "@/lib/tool-call-health";
 // only when the GM's last call ran without its tools, so the admin learns why
 // the GM narrated and rolled nothing. Nothing to choose, so no control.
 export function ToolsDroppedLine({ health }: { health: ToolCallHealth | null }) {
+  const uiText = useT();
   if (!health?.dropped) {
     return null;
   }
@@ -16,8 +18,7 @@ export function ToolsDroppedLine({ health }: { health: ToolCallHealth | null }) 
     <p role="status" className="mt-3 flex items-start gap-1.5 text-xs text-amber-200" data-tools-dropped>
       <TriangleAlert className="mt-px size-3.5 shrink-0 text-amber-300" aria-hidden="true" />
       <span>
-        The GM&apos;s last turn ({when}) ran without its tools: the model server refused them, so nothing was rolled,
-        moved or applied. Turn on tool calling on that server (for llama.cpp&apos;s llama-server, start it with --jinja).
+        {uiText("The GM's last turn (")}{when}{uiText(") ran without its tools: the model server refused them, so nothing was rolled, moved or applied. Turn on tool calling on that server (for llama.cpp's llama-server, start it with --jinja).")}
       </span>
     </p>
   );

@@ -7,7 +7,8 @@
 // Until a projection carries `intents`, the board draws none.
 //
 // Pure: no DOM, no React. scripts/test-board-intent.mjs drives it.
-import { translate } from "@/lib/messages-logic";
+import { contentName } from "@/lib/content/names";
+import { translate, type Locale } from "@/lib/messages-logic";
 
 type Translator = (key: string, vars?: Record<string, string | number>) => string;
 const enT: Translator = (key, vars) => translate("en", key, vars);
@@ -120,7 +121,14 @@ export function intentSentence(intent: TokenIntent, actorName: string, targetNam
   // The engine's own guess that a creature runs (src/lib/dm/intent.ts: its
   // nerve broke) is the one likely intent that is a move, and its verb is
   // the engine's word, not a stat block's: said in the reader's language.
-  const act = intent.source === "likely" && intent.verbKind === "move" ? t("Flee") : intent.verb;
+  const locale = (t as { locale?: Locale }).locale ?? "en";
+  const act = intent.source === "likely" && intent.verbKind === "move"
+    ? t("Flee")
+    : intent.verbKind === "spell"
+      ? contentName("spells", intent.verb, locale)
+      : intent.verbKind === "melee" || intent.verbKind === "ranged"
+        ? contentName("weapons", intent.verb, locale)
+        : intent.verb;
   return t(targetName ? frame.marked : frame.alone, {
     name: actorName,
     who: targetName ?? "",

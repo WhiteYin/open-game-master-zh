@@ -1,3 +1,4 @@
+import { requestT } from "@/lib/request-locale";
 import { z } from "zod";
 import { currentUser, unauthorized } from "@/lib/auth";
 import { PASTE_KINDS, PASTE_MAX } from "@/lib/paste-import/paste-logic";
@@ -26,7 +27,7 @@ export async function POST(request: Request) {
   if (!user) return unauthorized();
   const parsed = bodySchema.safeParse(await request.json().catch(() => ({})));
   if (!parsed.success) {
-    return Response.json({ error: `Paste up to ${PASTE_MAX.toLocaleString("en")} characters of one creature, spell or item.` }, { status: 400 });
+    return Response.json({ error: requestT(request)("Paste up to {value} characters of one creature, spell or item.", { value: String(PASTE_MAX.toLocaleString("en")) }) }, { status: 400 });
   }
   return Response.json({ preview: pastePreview({ ...parsed.data, at: nowIso() }) });
 }

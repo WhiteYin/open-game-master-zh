@@ -10,7 +10,7 @@ import { anyListPickRefusal, anyListTiles, builderAnyListGroup } from "@/lib/srd
 import { GameTerm } from "@/components/ui/GameTerm";
 import { cn } from "@/lib/cn";
 import { useLocale, useT, useTp } from "@/lib/locale";
-import { contentName } from "@/lib/content/names";
+import { classFeatureName, contentName } from "@/lib/content/names";
 import { builderSpeaks } from "@/lib/i18n/translate";
 import { OWNS_ESCAPE } from "@/lib/owned-escape";
 import { ui } from "@/lib/ui";
@@ -309,7 +309,7 @@ export function SpellsSection({
   // The picks off the class's list are the group's, read once the class's
   // list is in (until then every pick would look off it).
   const onClassList = (name: string) => poolByName.has(textKey(name));
-  const className = klass.name.toLowerCase();
+  const className = contentName("classes", klass.name, locale).toLowerCase();
   const levelOfName = (name: string) => poolByName.get(textKey(name))?.level ?? spellLevelOf(name);
   const isArcanum = (level: number | null) => level !== null && arcanumLevels.includes(level);
   // The arcanum already chosen at a level, other than `name`.
@@ -324,6 +324,8 @@ export function SpellsSection({
           onList: onClassList,
           cantripCap,
           own: className,
+          t,
+          featureLabel: (feature) => classFeatureName(klass.id, feature, locale),
           maxLevel: maxSpellLevel,
           held: spellAdvice?.label,
         })
@@ -426,7 +428,7 @@ export function SpellsSection({
       setBookPrepared((current) => current.filter((entry) => textKey(entry) !== textKey(out)));
     }
     setSwap(null);
-    setLimitNote(`Swapped ${out} out for ${into}.`);
+    setLimitNote(t("Swapped {out} out for {into}.", { out: spellLabel(out), into: spellLabel(into) }));
     focusTile(into);
   }
 
@@ -435,15 +437,15 @@ export function SpellsSection({
       setCantrips((current) => current.filter((entry) => textKey(entry) !== textKey(name)));
       return;
     }
-    if (keptForNamed(name)) {
-      setLimitNote(`Your subclass's Spellcasting teaches ${requiredCantrip}: choose it as one of your cantrips, then ${name} if there is room.`);
+    if (requiredCantrip && keptForNamed(name)) {
+      setLimitNote(t("Your subclass's Spellcasting teaches {required}: choose it as one of your cantrips, then {name} if there is room.", { required: spellLabel(requiredCantrip), name: spellLabel(name) }));
       return;
     }
     if (cantripCap !== null && chosenCantrips.length >= cantripCap) {
       if (offerSwap("cantrip", name)) {
         return;
       }
-      setLimitNote(tp("You already know {count} cantrip. Remove one to choose {name}.", "You already know {count} cantrips. Remove one to choose {name}.", { count: cantripCap, name }));
+      setLimitNote(tp("You already know {count} cantrip. Remove one to choose {name}.", "You already know {count} cantrips. Remove one to choose {name}.", { count: cantripCap, name: spellLabel(name) }));
       return;
     }
     setCantrips((current) => [...current, name]);
@@ -458,7 +460,7 @@ export function SpellsSection({
     if (isArcanum(level) && level !== null) {
       const held = arcanumAt(level, name);
       if (held) {
-        setLimitNote(`${arcanumName(klass.id, level)} teaches one spell of level ${level}, and ${held} is yours. Remove it to choose ${name}.`);
+        setLimitNote(t("{feature} teaches one spell of level {level}, and {held} is yours. Remove it to choose {name}.", { feature: classFeatureName(klass.id, arcanumName(klass.id, level), locale), level, held: spellLabel(held), name: spellLabel(name) }));
         return;
       }
       setSpells((current) => [...current, name]);
@@ -573,10 +575,10 @@ export function SpellsSection({
       return undefined;
     }
     if (level === 0) {
-      return cantripsFull ? t("Cantrips full", { context: "sheet.spells.cantripsFull" }) : keptForNamed(name) ? `${requiredCantrip} first` : undefined;
+      return cantripsFull ? t("Cantrips full", { context: "sheet.spells.cantripsFull" }) : requiredCantrip && keptForNamed(name) ? t("{name} first", { name: spellLabel(requiredCantrip) }) : undefined;
     }
     if (isArcanum(level) && level !== null) {
-      return arcanumAt(level, name) ? "Arcanum chosen" : undefined;
+      return arcanumAt(level, name) ? t("Arcanum chosen") : undefined;
     }
     if (listFull) {
       // Picks to trade, and the two schools turn every one away: the rule
@@ -660,13 +662,14 @@ export function SpellsSection({
             cantrip,
             cantripsOpen: (cantripCap ?? 0) - chosenCantrips.length,
             spellsOpen: (spellCap ?? 0) - chosenSpells.length,
-            name,
+            name: spellLabel(name),
           },
           t,
         )
       : null;
   const anyTiles: SpellTile[] = anyGroup
     ? anyListTiles({
+        t,
         group: anyGroup,
         pool: anyPool,
         held: (name) => onClassList(name) || isGranted(name) || isRacial(name) || isFeat(name),

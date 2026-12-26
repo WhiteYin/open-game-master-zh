@@ -1,3 +1,4 @@
+import { requestT } from "@/lib/request-locale";
 import { currentUser, unauthorized } from "@/lib/auth";
 import { getWorkshopForEditor } from "@/lib/db/workshops";
 import { removeCoauthor } from "@/lib/db/workshop-coauthors";
@@ -18,14 +19,14 @@ export async function DELETE(_request: Request, { params }: { params: Promise<{ 
   const user = await currentUser();
   if (!user) return unauthorized();
   const workshop = getWorkshopForEditor(workshopId, user.id);
-  if (!workshop) return Response.json({ error: "Workshop not found." }, { status: 404 });
+  if (!workshop) return Response.json({ error: requestT(_request)("Workshop not found.") }, { status: 404 });
   const self = userId === user.id;
   const action = self ? "leave" : "manage_coauthors";
   if (!mayDo(workshop.access, action)) {
     return Response.json({ error: refusalFor(action) }, { status: 403 });
   }
   if (!removeCoauthor(workshop.id, userId)) {
-    return Response.json({ error: "They are not a co-author of this workshop." }, { status: 404 });
+    return Response.json({ error: requestT(_request)("They are not a co-author of this workshop.") }, { status: 404 });
   }
   releaseAllFor(workshop.id, userId);
   if (self) {

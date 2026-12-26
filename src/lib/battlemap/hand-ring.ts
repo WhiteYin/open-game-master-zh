@@ -19,7 +19,9 @@ import type { CharacterSheet, EquipmentItem } from "@/lib/schemas/sheet";
 import { spellDrawnMark } from "@/lib/srd/item-cast-credit";
 import { isSpellStorer, ringBarrier, storedSpellsOf, type StoredSpell } from "@/lib/srd/spell-storing";
 import type { CombatRiders } from "@/lib/srd/feature-effects";
-import { costGate, standingGate, type Gate, type HandCard, type HandCost, type HandOptions, type HandTurn, type SpellFact } from "@/lib/battlemap/hand-core";
+import { contentName } from "@/lib/content/names";
+import { itemBarrierWords } from "@/lib/battlemap/hand-item-words";
+import { costGate, englishHand, type HandTranslator, standingGate, type Gate, type HandCard, type HandCost, type HandOptions, type HandTurn, type SpellFact } from "@/lib/battlemap/hand-core";
 import { castingCost, factFor, ringCardName, spellCard } from "@/lib/battlemap/hand-spells";
 import { waitsForTrigger } from "@/lib/battlemap/hand-react-triggers";
 
@@ -41,28 +43,30 @@ export function ringSpells(sheet: Pick<CharacterSheet, "equipment">): RingSpell[
   });
 }
 
-export const ringBarrierGate = (sheet: CharacterSheet, ring: EquipmentItem): Gate => {
+export const ringBarrierGate = (sheet: CharacterSheet, ring: EquipmentItem, t: HandTranslator = englishHand): Gate => {
   const reason = ringBarrier(sheet, ring);
-  return reason ? { reason, spent: false } : null;
+  return reason ? { reason: itemBarrierWords(t, reason, sheet.name, ring.name), spent: false } : null;
 };
 
-function gatesFor(sheet: CharacterSheet, turn: HandTurn, row: RingSpell, cost: HandCost, paid: boolean): Gate[] {
+function gatesFor(sheet: CharacterSheet, turn: HandTurn, row: RingSpell, cost: HandCost, paid: boolean, t: HandTranslator): Gate[] {
   const { ring, entry } = row;
-  const barrier = ringBarrierGate(sheet, ring);
-  if (cost === "reaction") return [barrier, waitsForTrigger(entry.spell)];
+  const barrier = ringBarrierGate(sheet, ring, t);
+  const spell = contentName("spells", entry.spell, t.locale ?? "en");
+  const item = contentName("items", ring.name, t.locale ?? "en");
+  if (cost === "reaction") return [barrier, waitsForTrigger(entry.spell, true, t)];
   const held = castingOf(sheet);
   const casting: Gate = held?.fromRing && findNamed([held.spell], entry.spell, (name) => [name])
-    ? { reason: `${sheet.name} is casting ${entry.spell}: it takes effect when the casting is done, and leaves the ring only then.`, spent: false }
+    ? { reason: t("{name} is casting {spell}: it takes effect when the casting is done, and leaves the ring only then.", { name: sheet.name, spell }), spent: false }
     : null;
   return [
     barrier,
-    standingGate(sheet, turn, cost === "bonus" ? "bonus" : "action"),
+    standingGate(sheet, turn, cost === "bonus" ? "bonus" : "action", t),
     casting,
-    paid ? null : costGate(cost, turn, sheet, `casting ${entry.spell} from ${ring.name}`),
+    paid ? null : costGate(cost, turn, sheet, `casting ${entry.spell} from ${ring.name}`, t, t("casting {spell} from {item}", { spell, item })),
   ];
 }
 
-export function ringSpellCards(sheet: CharacterSheet, turn: HandTurn, riders: CombatRiders, options: HandOptions): HandCard[] {
+export function ringSpellCards(sheet: CharacterSheet, turn: HandTurn, riders: CombatRiders, options: HandOptions, t: HandTranslator = englishHand): HandCard[] {
   return ringSpells(sheet).flatMap((row) => {
     const { ring, entry } = row;
     const fact: SpellFact = factFor(entry.spell, options) ?? { level: entry.level, school: "", castingTime: "", range: "", desc: "", higherLevel: "", concentration: false };
@@ -76,9 +80,9 @@ export function ringSpellCards(sheet: CharacterSheet, turn: HandTurn, riders: Co
       entry,
       holds: long && Boolean(turn.table) && !done,
       free: done,
-      gates: gatesFor(sheet, turn, row, cost, paid),
-      fromItem: { key: textKey(ring.name), label: ring.name, note: `Holds ${storedSpellsOf(ring).length}` },
-    });
+      gates: gatesFor(sheet, turn, row, cost, paid, t),
+      fromItem: { key: textKey(ring.name), label: contentName("items", ring.name, t.locale ?? "en"), note: t("Holds {count}", { count: storedSpellsOf(ring).length }) },
+    }, t, t.locale ?? "en");
     return card ? [card] : [];
   });
 }

@@ -1,3 +1,4 @@
+import { requestT } from "@/lib/request-locale";
 import { z } from "zod";
 import { isErrorResponse, requireDm } from "@/lib/campaign-api";
 import { workshopBook } from "@/lib/db/workshop-book";
@@ -26,7 +27,7 @@ export async function POST(
   }
   const parsed = bodySchema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) {
-    return Response.json({ error: "Send the book's name, blurb and credits as a manifest." }, { status: 400 });
+    return Response.json({ error: requestT(request)("Send the book's name, blurb and credits as a manifest.") }, { status: 400 });
   }
   const result = workshopBook(campaignId, parsed.data.manifest);
   if ("error" in result) {

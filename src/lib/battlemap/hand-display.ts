@@ -10,8 +10,9 @@
 // every other table. What reaches the engine and the protocol stays English.
 import { nameTables } from "@/lib/i18n/fr-tables";
 import { hasContext } from "@/lib/i18n/translate";
-import type { HandCard } from "@/lib/battlemap/hand-core";
-import { contentName } from "@/lib/content/names";
+import type { PublicLastHit } from "@/lib/db/encounter-view";
+import type { HandCard, HandTranslator } from "@/lib/battlemap/hand-core";
+import { combatantName, contentName } from "@/lib/content/names";
 import { damageTypeWord } from "@/lib/dm/damage-logic";
 import { frTables } from "@/lib/i18n/fr-tables";
 import { matchResource } from "@/lib/srd/class-resources";
@@ -21,6 +22,16 @@ import { translate, type Locale } from "@/lib/messages-logic";
 
 type T = (key: string, vars?: Record<string, string | number>) => string;
 const enT: T = (key, vars) => translate("en", key, vars);
+
+// The server still needs its original hit and counter names in the
+// reaction intent. Localize only the words that explain the trigger.
+export function hitWords(t: HandTranslator, hit: PublicLastHit) {
+  const locale = t.locale ?? "en";
+  return {
+    attacker: hit.attackerId ? combatantName({ kind: "enemy", name: hit.attacker }, locale) : hit.attacker,
+    attack: contentName(hit.spell ? "spells" : "weapons", hit.attack, locale),
+  };
+}
 
 // ---- condition words ----
 
@@ -32,6 +43,7 @@ const enT: T = (key, vars) => translate("en", key, vars);
 // are NOT keyed — contentName("conditions") gives them the official French
 // print, and English passes through it untouched.
 const CONDITION_WORD: Record<string, string> = {
+  "bardic inspiration": "bardic inspiration",
   raging: "raging",
   baned: "baned",
   banished: "banished",
@@ -83,6 +95,8 @@ export function conditionWord(condition: string, t: T = enT, locale: Locale = "e
   if (!raw) return raw;
   const tides = /^tides of chaos \((attack|check|save)\)$/.exec(raw);
   if (tides && hasContext(locale, "ability.option")) return `${resourceDisplayName("sub_tides_of_chaos", locale) ?? t("Tides of Chaos")} (${t(tides[1][0].toUpperCase() + tides[1].slice(1), { context: "ability.option" })})`;
+  const curse = /^cursed \((str|dex|con|int|wis|cha)\)$/i.exec(raw);
+  if (curse && locale === "zh") return t("Cursed ({ability})", { ability: t(curse[1].toUpperCase()) });
   const key = CONDITION_WORD[raw];
   if (key) return t(key);
   const bracketed = /^(.*\S)\s*\(([^()]*)\)$/.exec(raw);
@@ -221,6 +235,13 @@ export function chipName(name: string, locale: Locale): string {
   return contentName("feats", name, locale);
 }
 
+// A short face shows just the first sentence of a longer resource note.
+// Keep Latin decimal points intact and do not append a period to Chinese.
+export function handRuleSummary(guidance: string, locale: Locale): string {
+  if (locale === "zh") return guidance.split(/(?<=[。！？])/u, 1)[0];
+  return guidance.split(". ")[0].replace(/\.?$/, ".");
+}
+
 // ---- card names ----
 
 // A card's name in the reader's language, from the table the card came from.
@@ -237,6 +258,10 @@ export function cardDisplayName(card: HandCard, locale: Locale): string {
     return card.name;
   }
   const id = card.id;
+  if ((id.startsWith("spell:ring:") || id.startsWith("reaction:ring:")) &&
+      (card.intent?.card === "spell" || card.intent?.card === "reaction") && card.intent.spell) {
+    return translate(locale, "Ring: {spell}", { spell: contentName("spells", card.intent.spell, locale) });
+  }
   if (id.startsWith("spell:")) {
     return contentName("spells", card.name, locale);
   }
@@ -249,13 +274,14 @@ export function cardDisplayName(card: HandCard, locale: Locale): string {
   if (id.startsWith("rider:")) {
     return contentName("feats", card.name, locale);
   }
+  if (id.startsWith("attack:granted:")) return chipName(card.name, locale);
   if (id.startsWith("attack:") || id.startsWith("offhand:")) {
     return contentName("items", card.name, locale);
   }
   // The reaction and option cards wear the feature's, spell's or maneuver's
   // own name (chipName above); the granted attacks wear the spell that laid
   // the condition, the same tables read it.
-  if (id.startsWith("reaction:") || id.startsWith("option:") || id.startsWith("attack:granted:")) {
+  if (id.startsWith("reaction:") || id.startsWith("option:")) {
     return chipName(card.name, locale);
   }
   return card.name;

@@ -396,7 +396,7 @@ export async function POST(
   const typedReaction = kind === "do" && (isTypedReaction(played) || (!played && parsed.data.reaction === true));
   const intent = typedReaction ? TYPED_REACTION : played;
   if (companionReactor && intent?.card !== "reaction") {
-    return Response.json({ error: `${companionReactor.name} acts on their own turn; between turns only their reaction cards are played.` }, { status: 409 });
+    return Response.json({ error: requestT(request)("{name} acts on their own turn; between turns only their reaction cards are played.", { name: String(companionReactor.name) }) }, { status: 409 });
   }
   // Floor control: during a spotlight only the named players may act (ooc is
   // always allowed); the floor releases once ALL of them have answered.
@@ -425,13 +425,13 @@ export async function POST(
         (activePublicEncounter(campaignId)?.lastHits ?? []).some((hit) => hit.characterId !== reactor.id && allyReactions(reactor, hit).length > 0));
     if (!reactor || !encounterNow || !hitOpen) {
       return Response.json(
-        { error: `No hit is open for ${reactor?.name ?? "that character"} to answer now. Send it as the hero whose turn it is, or as table talk.` },
+        { error: requestT(request)("No hit is open for {value} to answer now. Send it as the hero whose turn it is, or as table talk.", { value: String(reactor?.name ?? "that character") }) },
         { status: 409 },
       );
     }
     if (encounterNow.reactionsUsed.includes(reactor.id)) {
       return Response.json(
-        { error: `${reactor.name} has already used their reaction; it comes back at the start of their next turn.` },
+        { error: requestT(request)("{name} has already used their reaction; it comes back at the start of their next turn.", { name: String(reactor.name) }) },
         { status: 409 },
       );
     }
@@ -530,7 +530,7 @@ export async function POST(
   // commands it (a commander who left, or a companion turned on the party,
   // commands nobody), not the sheet's field the screen read.
   if (sheet.isCompanion && !playsCompanion && !commandedSheet(campaign, user.id, sheet.id)) {
-    return Response.json({ error: `${sheet.name} is not under your command; the GM plays them.`, floor }, { status: 409 });
+    return Response.json({ error: requestT(request)("{name} is not under your command; the GM plays them.", { name: String(sheet.name) }), floor }, { status: 409 });
   }
   // A hero who fell acts no more (issue 655): the composer says so, and a
   // connected agent or an older screen posting for them is told the same,

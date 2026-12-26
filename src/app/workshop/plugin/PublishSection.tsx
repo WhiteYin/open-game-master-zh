@@ -125,7 +125,7 @@ export function PublishSection({
       // since (another tab) is refused rather than built.
       const saved = await flushSave();
       if (!saved.ok) {
-        setError(NOT_SAVED);
+        setError(t(NOT_SAVED));
         return;
       }
       const response = await fetch(`/api/workshops/${workshopId}/plugin/export`, {
@@ -290,7 +290,7 @@ export function PublishSection({
             : t("The file installs from Admin, Campaign plugins, Install from a file, on any server whose admin trusts it. Only an admin can install here.")}
         </p>
         {notice ? <p className="live-in mt-2 text-xs text-amber-200/90">{notice}</p> : null}
-        {error && !(error === NOT_SAVED && saved) ? <PanelError className="mt-2">{error === NOT_SAVED ? t(NOT_SAVED) : error}</PanelError> : null}
+        {error && !(error === t(NOT_SAVED) && saved) ? <PanelError className="mt-2">{error}</PanelError> : null}
       </section>
 
       <section className={ui.card + " p-4"}>

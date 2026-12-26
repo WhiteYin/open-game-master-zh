@@ -254,7 +254,7 @@ export function AdminAddonCard({
           <Switch
             on={addon.enabled && addon.status !== "needs-approval"}
             onChange={(next) => void toggle(next)}
-            label={`${name} on or off`}
+            label={t("{name} on or off", { name: String(name) })}
             disabled={working === "toggle"}
           />
         ) : null}
@@ -307,9 +307,9 @@ export function AdminAddonCard({
             <div className="reveal mt-1.5 flex flex-wrap gap-2">
               <button type="button" onClick={() => void saveParts()} disabled={working === "parts"} className={cn(ui.btnSmall, "text-xs")}>
                 {working === "parts" ? <Loader2 className="size-3.5 animate-spin" /> : <Download className="size-3.5" />}
-                Save parts
+                {t("Save parts")}
               </button>
-              <button type="button" onClick={() => setParts(savedParts)} disabled={working === "parts"} className={cn(ui.btnSmall, "text-xs")}>Keep as it was</button>
+              <button type="button" onClick={() => setParts(savedParts)} disabled={working === "parts"} className={cn(ui.btnSmall, "text-xs")}>{t("Keep as it was")}</button>
             </div>
           ) : null}
         </div>
@@ -346,7 +346,7 @@ export function AdminAddonCard({
             className={cn(ui.btnSmall, "text-xs hover:border-red-500/50 hover:text-red-400")}
           >
             {working === "remove" ? <Loader2 className="size-3.5 animate-spin" /> : <Trash2 className="size-3.5" />}
-            Remove
+            {t("Remove")}
           </button>
         ) : null}
       </div>

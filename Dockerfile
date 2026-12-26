@@ -70,7 +70,9 @@ ENV NEXT_TELEMETRY_DISABLED=1
 # dialog shows the release number alone.
 ARG ODM_BUILD_COMMIT=
 ARG ODM_BUILD_DESCRIBE=
-RUN DOCKER_BUILD=1 ODM_BUILD_COMMIT="$ODM_BUILD_COMMIT" ODM_BUILD_DESCRIBE="$ODM_BUILD_DESCRIBE" npm run build
+ARG OGM_LOW_MEMORY_BUILD=0
+RUN export DOCKER_BUILD=1 RAYON_NUM_THREADS=2 NODE_OPTIONS=--max-old-space-size=5120 ODM_BUILD_COMMIT ODM_BUILD_DESCRIBE OGM_LOW_MEMORY_BUILD; \
+    if [ "$OGM_LOW_MEMORY_BUILD" = 1 ]; then npm run build -- --webpack; else npm run build; fi
 
 # Trim the standalone bundle here, not in the runner stage: deleting a file in a
 # later layer does not reclaim the bytes the earlier COPY already wrote.
@@ -144,6 +146,9 @@ ENV ODM_BROKER_KEY=$ODM_BROKER_KEY
 #
 # The standalone bundle carries its own trimmed node_modules plus server.js.
 COPY --from=build --chown=node:node /app/.next/standalone ./
+# Standalone bundles Zod into the routes. Maintenance scripts instead import
+# the schemas directly from src and need the package at its usual path.
+COPY --from=deps --chown=node:node /app/node_modules/zod ./node_modules/zod
 COPY --from=build --chown=node:node /app/.next/static ./.next/static
 COPY --from=build --chown=node:node /app/public ./public
 
@@ -165,6 +170,7 @@ COPY --from=build --chown=node:node /app/tsconfig.json ./tsconfig.json
 # models/speech holds the built-in speech recognition model the admin
 # downloads (src/lib/stt-builtin.ts); on a volume it survives an update.
 RUN mkdir -p data public/uploads public/generated public/generated-audio logs models/speech \
+  && sed -i 's/\r$//' scripts/docker-entrypoint.sh \
   && chmod +x scripts/docker-entrypoint.sh \
   && chown node:node data public/uploads public/generated public/generated-audio logs models models/speech
 

@@ -1,3 +1,4 @@
+import { requestT } from "@/lib/request-locale";
 import { z } from "zod";
 import { isErrorResponse, requireAdmin } from "@/lib/admin-api";
 import { comfySharing } from "@/lib/comfy-beside-storyteller";
@@ -29,7 +30,7 @@ export async function POST(request: Request) {
   }
   const asked = asks.safeParse(await request.json().catch(() => ({})));
   if (!asked.success) {
-    return Response.json({ error: "Invalid request." }, { status: 400 });
+    return Response.json({ error: requestT(request)("Invalid request.") }, { status: 400 });
   }
   const { url, storyteller } = asked.data;
   const status = await comfyStatus(url);

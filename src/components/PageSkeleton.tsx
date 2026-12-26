@@ -1,3 +1,6 @@
+"use client";
+import { useT } from "@/lib/locale";
+
 import { D20Mark } from "@/components/D20Mark";
 import { cn } from "@/lib/cn";
 
@@ -43,11 +46,12 @@ function Lines({ count = 4 }: { count?: number }) {
 }
 
 export function PageSkeleton({ kind = "flat", className }: { kind?: SkeletonKind; className?: string }) {
+  const uiText = useT();
   const shell = cn("mx-auto w-full animate-overlay-soft px-4 py-6", className);
   if (kind === "table") {
     return (
       <div className="page-skeleton flex h-dvh w-full animate-overlay-soft flex-col" role="status">
-        <span className="sr-only">Loading the table</span>
+        <span className="sr-only">{uiText("Loading the table")}</span>
         {/* The table has no app header to carry the logo, so its own bar does. */}
         <div className="relative m-2">
           <Block className="h-12 rounded-xl" />
@@ -67,7 +71,7 @@ export function PageSkeleton({ kind = "flat", className }: { kind?: SkeletonKind
   }
   return (
     <div className={cn("page-skeleton", shell, kind === "hub" || kind === "shelf" ? "max-w-5xl" : "max-w-3xl")} role="status">
-      <span className="sr-only">Loading</span>
+      <span className="sr-only">{uiText("Loading")}</span>
       <div className="mb-6 flex items-center gap-3">
         <Block className="size-12 rounded-xl" />
         <div className="flex-1 space-y-2">

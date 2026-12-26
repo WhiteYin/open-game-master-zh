@@ -275,7 +275,7 @@ export function LanguagesAndHabitat({ draft, onChange }: { draft: MonsterDraft; 
             <input
               value={stats.languages ?? ""}
               maxLength={200}
-              placeholder="Common, Goblin"
+              placeholder={t("Common, Goblin")}
               onChange={(event) => set({ languages: event.target.value || undefined })}
               className={cn(ui.input, "min-w-32 flex-1")}
             />
@@ -304,7 +304,7 @@ export function LanguagesAndHabitat({ draft, onChange }: { draft: MonsterDraft; 
           key={spells.join("|")}
           maxLength={800}
           aria-label={t("Spells known")}
-          placeholder="Fire Bolt, Shield, Misty Step"
+          placeholder={t("Fire Bolt, Shield, Misty Step")}
           onBlur={(event) => {
             const next = event.target.value.split(",").map((name) => name.trim()).filter(Boolean);
             if (next.join("|") !== spells.join("|")) {
@@ -381,7 +381,7 @@ export function SectionedTraitEditor({ draft, onChange }: { draft: MonsterDraft;
               onChange={(event) =>
                 setTraits(traits.map((row, at) => (at === index ? withSection(event.target.value, section) : row)))
               }
-              placeholder="Fire Breath (Recharge 5-6): DC 15 Dex save, 6d6 fire, half on a success"
+              placeholder={t("Fire Breath (Recharge 5-6): DC 15 Dex save, 6d6 fire, half on a success")}
               className={cn(ui.input, "min-w-40 flex-1")}
             />
             <button

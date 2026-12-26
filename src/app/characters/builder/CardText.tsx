@@ -95,7 +95,9 @@ export function CardText({ text }: { text: string }) {
     return t("Suits {list}", { list: suits[1].split(",").map((name) => contentName("classes", name.trim(), locale)).join(", ") });
   }
   // "Choose +1 / +1", "All +1" — the bonuses themselves are signs.
-  const choose = /^choose\s+([+−-][\d\s/]+)$/i.exec(flat);
+  const bump = /^(STR|DEX|CON|INT|WIS|CHA) ([+−-]\d+)$/.exec(flat);
+  if (bump) return <AbilityText text={flat} />;
+  const choose = /^choose\s+([+−-]\d+(?:\s*\/\s*[+−-]\d+)*)$/i.exec(flat);
   if (choose?.[1]) {
     return t("Choose {bonus}", { bonus: choose[1].trim() });
   }

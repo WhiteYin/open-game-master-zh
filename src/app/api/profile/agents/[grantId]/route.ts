@@ -1,3 +1,4 @@
+import { requestT } from "@/lib/request-locale";
 import { currentUser, unauthorized } from "@/lib/auth";
 import { revokeConnectionGrant } from "@/lib/agents/grants";
 
@@ -14,7 +15,7 @@ export async function DELETE(
   }
   const { grantId } = await params;
   if (!revokeConnectionGrant(user.id, grantId)) {
-    return Response.json({ error: "Connection not found." }, { status: 404 });
+    return Response.json({ error: requestT(_request)("Connection not found.") }, { status: 404 });
   }
   return Response.json({ ok: true });
 }

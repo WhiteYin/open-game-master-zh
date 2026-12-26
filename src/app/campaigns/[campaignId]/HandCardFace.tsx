@@ -61,8 +61,8 @@ const WIELD_SPOKEN: Record<NonNullable<HandCard["wield"]>, string> = {
   "in-hand": "in hand",
   stowed: "packed away",
 };
-function spellAside(card: HandCard): string {
-  const parts = [card.glyph ? spellGlyphLabel(card.glyph) : "", card.targetWords ?? ""].filter(Boolean);
+function spellAside(card: HandCard, t: Translator): string {
+  const parts = [card.glyph ? spellGlyphLabel(card.glyph, t) : "", card.targetWords ?? ""].filter(Boolean);
   return parts.length ? `, ${parts.join(", ")}` : "";
 }
 
@@ -93,7 +93,7 @@ function SpellGlyphArt({ glyph, words }: { glyph: SpellGlyph; words?: string }) 
 }
 
 export function costShort(t: Translator, cost: HandCost): string {
-  return t(COST_KEY[cost]);
+  return t(COST_KEY[cost], { context: "table.hand.cost" });
 }
 
 export function HandPreviewRows({ rows }: { rows: PreviewRow[] }) {
@@ -215,8 +215,8 @@ function HandCardFaceInner({
       aria-pressed={card.type === "rider" ? attached : undefined}
       aria-label={
         card.disabled
-          ? t("{name}, {cost}. {reason}", { name: `${name}${card.wield ? `, ${WIELD_SPOKEN[card.wield]}` : ""}${spellAside(card)}`, cost, reason: castRefusalLine(card.disabled, t, locale) })
-          : t("{name}, {cost}", { name: `${name}${card.wield ? `, ${WIELD_SPOKEN[card.wield]}` : ""}${spellAside(card)}`, cost })
+          ? t("{name}, {cost}. {reason}", { name: `${name}${card.wield ? `, ${t(WIELD_SPOKEN[card.wield])}` : ""}${spellAside(card, t)}`, cost, reason: castRefusalLine(card.disabled, t, locale) })
+          : t("{name}, {cost}", { name: `${name}${card.wield ? `, ${t(WIELD_SPOKEN[card.wield])}` : ""}${spellAside(card, t)}`, cost })
       }
       onClick={() => onPick(card)}
     >

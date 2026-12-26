@@ -463,7 +463,7 @@ export function CharacterSheetDialog({
               <span className="font-mono text-xs">
                 {t("{hp}/{max} beast HP", { hp: sheet.wildShape.beastHp, max: sheet.wildShape.beastMaxHp })}
               </span>
-              <span className="font-mono text-xs">AC {sheet.wildShape.beastAc}</span>
+              <span className="font-mono text-xs">{t("AC")} {sheet.wildShape.beastAc}</span>
               <span className="w-full text-xs text-lime-400/80">
                 {t("Damage hits the beast's hit points first. The {current}/{max} HP above is what {name} returns to when the form breaks.", { current: sheet.currentHp, max: hp.max, name: sheet.name })}
               </span>
@@ -528,8 +528,8 @@ export function CharacterSheetDialog({
               aside={
                 <>
                   {sheet.spellcasting.ability.toUpperCase()}
-                  {derived.spellSaveDc ? ` · DC ${derived.spellSaveDc}` : ""}
-                  {derived.spellAttack !== null ? ` · ${formatModifier(derived.spellAttack)} to hit` : ""}
+                  {derived.spellSaveDc ? t(" · DC {spellSaveDc}", { spellSaveDc: String(derived.spellSaveDc) }) : ""}
+                  {derived.spellAttack !== null ? t(" · {value} to hit", { value: String(formatModifier(derived.spellAttack)) }) : ""}
                 </>
               }
             >
@@ -648,7 +648,7 @@ export function CharacterSheetDialog({
                   />
                 ))}
                 {foretoldLeft(sheet).length ? (
-                  <p className="text-xs">Foretold rolls: {foretoldLeft(sheet).join(", ")}</p>
+                  <p className="text-xs">{t("Foretold rolls:")} {foretoldLeft(sheet).join(", ")}</p>
                 ) : null}
               </div>
               {spends ? (
@@ -720,7 +720,7 @@ export function CharacterSheetDialog({
                         magic.resistances.length ? `resist ${magic.resistances.join(", ")}` : null,
                       ]
                         .filter(Boolean)
-                        .join(" \u00b7 ") || "worn"}
+                        .join(" \u00b7 ") || t("worn")}
                     </p>
                   ) : null}
                   <SheetPaperdoll

@@ -1,3 +1,4 @@
+import { requestT } from "@/lib/request-locale";
 import { isErrorResponse, requireAdmin } from "@/lib/admin-api";
 import { BackupError, backupDir, createBackup, currentBackupJob, listBackups } from "@/lib/ops/backup";
 import { z } from "zod";
@@ -29,14 +30,14 @@ export async function POST(request: Request) {
   }
   const parsed = backupSchema.safeParse(await request.json().catch(() => ({})));
   if (!parsed.success) {
-    return Response.json({ error: "Send includeModels as true or false." }, { status: 400 });
+    return Response.json({ error: requestT(request)("Send includeModels as true or false.") }, { status: 400 });
   }
   try {
     const backup = await createBackup({ includeModels: parsed.data.includeModels === true });
     return Response.json({ backup });
   } catch (error) {
     return Response.json(
-      { error: error instanceof Error ? error.message : "Backup failed." },
+      { error: error instanceof Error ? error.message : requestT(request)("Backup failed.") },
       { status: error instanceof BackupError ? error.status : 500 },
     );
   }

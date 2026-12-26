@@ -4,6 +4,7 @@ import { useId, useState } from "react";
 import { Eye, EyeOff, Hand, Heart, Plus, Sword, UserMinus, Zap } from "lucide-react";
 import { cn } from "@/lib/cn";
 import { useT } from "@/lib/locale";
+import { combatantName } from "@/lib/content/names";
 import { Select } from "@/components/ui/Select";
 import { NumberStepper } from "@/components/ui/NumberStepper";
 import { ADJUDICATIONS } from "@/lib/dm/invoke-catalog";
@@ -50,6 +51,7 @@ export function GmQuickActions({
   takeOut: TakeOut;
 }) {
   const t = useT();
+  const shownName = combatantName(row.entry, t.locale);
   const [amount, setAmount] = useState("");
   const [damageType, setDamageType] = useState("");
   const [condition, setCondition] = useState("");
@@ -108,7 +110,7 @@ export function GmQuickActions({
     }
     const data = await post("enemy-hp", plan.fix);
     if (data) {
-      setOutcome([{ text: t("{name} is at {hp} hit points.", { name: row.entry.name, hp: plan.fix.currentHp }), tone: "good" }]);
+      setOutcome([{ text: t("{name} is at {hp} hit points.", { name: shownName, hp: plan.fix.currentHp }), tone: "good" }]);
       setAmount("");
     }
   }
@@ -124,11 +126,11 @@ export function GmQuickActions({
   const formEntry = form ? findAdjudication(ADJUDICATIONS, form.name) : null;
 
   return (
-    <div className="reveal basis-full space-y-2 rounded-md border border-stone-800 bg-stone-950/70 p-2" role="group" aria-label={t("Quick actions for {name}", { name: row.entry.name })}>
+    <div className="reveal basis-full space-y-2 rounded-md border border-stone-800 bg-stone-950/70 p-2" role="group" aria-label={t("Quick actions for {name}", { name: shownName })}>
       {acts ? (
         <div className="flex flex-wrap items-center gap-1.5">
           <label className="sr-only" htmlFor={amountId}>
-            {t("Hit points for {name}", { name: row.entry.name })}
+            {t("Hit points for {name}", { name: shownName })}
           </label>
           <input
             id={amountId}
@@ -217,7 +219,7 @@ export function GmQuickActions({
             <button
               type="button"
               disabled={busy}
-              onClick={() => void post("board", { do: "visibility", refId: row.entry.id, hidden: !row.entry.hidden }).then((data) => data && setOutcome([{ text: row.entry.hidden ? t("{name} is revealed to the table.", { name: row.entry.name }) : t("{name} is hidden from the table.", { name: row.entry.name }), tone: "info" }]))}
+              onClick={() => void post("board", { do: "visibility", refId: row.entry.id, hidden: !row.entry.hidden }).then((data) => data && setOutcome([{ text: row.entry.hidden ? t("{name} is revealed to the table.", { name: shownName }) : t("{name} is hidden from the table.", { name: shownName }), tone: "info" }]))}
               className={cn(PILL, row.entry.hidden ? "border-amber-700 bg-amber-950/40 text-amber-100" : "border-stone-700 text-stone-300 hover:text-stone-100")}
             >
               {row.entry.hidden ? <Eye className="size-3.5" /> : <EyeOff className="size-3.5" />}

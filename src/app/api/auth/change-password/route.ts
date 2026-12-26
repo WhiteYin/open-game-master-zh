@@ -1,3 +1,4 @@
+import { requestT } from "@/lib/request-locale";
 import { z } from "zod";
 import {
   PasswordBusyError,
@@ -37,7 +38,7 @@ export async function POST(request: Request) {
   const parsed = changeSchema.safeParse(raw);
   if (!parsed.success) {
     return Response.json(
-      { error: parsed.error.issues[0]?.message || "Invalid input." },
+      { error: parsed.error.issues[0]?.message || requestT(request)("Invalid input.") },
       { status: 400 },
     );
   }
@@ -53,7 +54,7 @@ export async function POST(request: Request) {
   try {
     if (account.passwordHash !== NO_PASSWORD_SENTINEL) {
       if (!(await verifyPassword(parsed.data.currentPassword ?? "", account.passwordHash))) {
-        return Response.json({ error: "Current password is wrong." }, { status: 403 });
+        return Response.json({ error: requestT(request)("Current password is wrong.") }, { status: 403 });
       }
     }
     newHash = await hashPassword(parsed.data.newPassword);

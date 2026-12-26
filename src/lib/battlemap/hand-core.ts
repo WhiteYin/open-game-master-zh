@@ -10,7 +10,7 @@ import {
   type TurnBudget,
 } from "@/lib/dm/action-budget";
 import { canAct, type ActKind, type ActingEncounter, type CannotActReason } from "@/lib/dm/can-act";
-import { translate } from "@/lib/messages-logic";
+import { translate, type Locale } from "@/lib/messages-logic";
 import type { OrderEntry } from "@/lib/db/encounters";
 import type { IconRef } from "@/lib/icons";
 import type { SpellGlyph } from "@/lib/battlemap/spell-glyph-logic";
@@ -388,8 +388,8 @@ export const FRESH_TURN: HandTurn = {
 // The translator idiom the Hand's builders share: a caller with a locale
 // passes its t, everyone else reads the English line (see the top of
 // hand.ts, which carries its own copy for its own file).
-type T = (key: string, vars?: Record<string, string | number>) => string;
-const enT: T = (key, vars) => translate("en", key, vars);
+export type HandTranslator = ((key: string, vars?: Record<string, string | number>) => string) & { locale?: Locale };
+export const englishHand: HandTranslator = (key, vars) => translate("en", key, vars);
 
 // What the content pack says about a spell. Fetched by the component; the
 // authored rows cover a table without the pack.
@@ -400,6 +400,8 @@ export type SpellFact = {
   range: string;
   desc: string;
   higherLevel: string;
+  bundledText?: boolean;
+  reading?: { locale: Locale; desc: string; higherLevel: string };
   concentration: boolean;
   // A table's workshop spell: its own block (which the cast tools read before
   // any published row), the published spell it runs as (its area, its
@@ -490,7 +492,7 @@ export function addFlat(expression: string, bonus: number): string {
   return `${expression}${bonus > 0 ? "+" : "-"}${Math.abs(bonus)}`;
 }
 
-export function feet(range: string, t: T = enT): string {
+export function feet(range: string, t: HandTranslator = englishHand): string {
   const match = /^(\d+)\s*(feet|foot|ft)/i.exec(range.trim());
   if (match) return t("{feet} ft", { feet: match[1] });
   return range.trim() ? range.trim().replace(/^./, (c) => c.toUpperCase()) : "";
@@ -550,7 +552,7 @@ export function actingEncounter(turn: HandTurn, kind: ActKind): ActingEncounter 
 // (src/lib/dm/can-act.ts): dead, at 0 HP, incapacitated, surprised, the
 // order not rolled, or somebody else's turn. A reaction is asked as one, so
 // it is open on anyone's turn.
-export function standingGate(sheet: CharacterSheet, turn: HandTurn, kind: ActKind = "action", t: T = enT): Gate {
+export function standingGate(sheet: CharacterSheet, turn: HandTurn, kind: ActKind = "action", t: HandTranslator = englishHand): Gate {
   const verdict = canAct({ sheet, encounter: actingEncounter(turn, kind), kind });
   return verdict.ok ? null : { reason: standingReason(sheet, turn, kind, verdict, t), spent: false };
 }
@@ -591,7 +593,7 @@ const KIND_KEY: Record<ActKind, string> = {
 //   no_initiative                  → table.hand.gate.noInitiative
 //   not_your_turn                  → table.hand.gate.notYourTurn
 // A sentence the mirror has drifted from keeps the engine's English.
-function standingReason(sheet: CharacterSheet, turn: HandTurn, kind: ActKind, verdict: { reason: CannotActReason; error: string }, t: T): string {
+function standingReason(sheet: CharacterSheet, turn: HandTurn, kind: ActKind, verdict: { reason: CannotActReason; error: string }, t: HandTranslator): string {
   const what = t(KIND_KEY[kind]);
   const name = sheet.name;
   switch (verdict.reason) {
@@ -662,7 +664,7 @@ function standingReason(sheet: CharacterSheet, turn: HandTurn, kind: ActKind, ve
 const WAITING: ReadonlySet<string> = new Set(["not_your_turn", "no_initiative"]);
 const ACT_KINDS: ActKind[] = ["action", "attack", "bonus", "move", "free", "cast"];
 
-export function waitingHand(sheet: CharacterSheet, turn: HandTurn, t: T = enT): { note: string; sentences: Set<string> } | null {
+export function waitingHand(sheet: CharacterSheet, turn: HandTurn, t: HandTranslator = englishHand): { note: string; sentences: Set<string> } | null {
   let note = "";
   const sentences = new Set<string>();
   for (const kind of ACT_KINDS) {
@@ -687,7 +689,7 @@ export function waitingHand(sheet: CharacterSheet, turn: HandTurn, t: T = enT): 
 // exactly and carried into the reader's words. Mapping: the needs-both-hands
 // refusal → table.hand.gate.needsBothHands. Any other wording keeps the
 // engine's English.
-export function handsRulingReason(error: string, weapon: string, who: string, shieldName: string | null, t: T): string {
+export function handsRulingReason(error: string, weapon: string, who: string, shieldName: string | null, t: HandTranslator): string {
   if (
     shieldName &&
     error ===
@@ -710,7 +712,7 @@ export function handsRulingReason(error: string, weapon: string, who: string, sh
 //   earned by a light swing            → table.hand.attack.offhandEarned
 // The noun phrases live under table.hand.attack.offhand.word.*; the rest of
 // the sentence keys around them.
-export function offHandProblemReason(error: string, weapon: string, who: string, shieldName: string | null, dualWielder: boolean, t: T): string {
+export function offHandProblemReason(error: string, weapon: string, who: string, shieldName: string | null, dualWielder: boolean, t: HandTranslator): string {
   const word = {
     weapon: t("weapon", { context: "table.hand.attack.offhand.word.weapon" }),
     light: t("light weapon"),
@@ -779,7 +781,7 @@ export function budgetOf(turn: HandTurn, sheet: Pick<CharacterSheet, "id">, allo
 //   the bonus action gone → table.hand.gate.bonusSpent
 //   the reaction gone     → table.hand.gate.reactionSpent
 //   slowed, both halves spent → table.hand.gate.slowedBoth
-function spendActionReason(budget: TurnBudget, kind: "action" | "bonus" | "reaction", what: string, who: string, error: string, t: T, shown: string): string {
+function spendActionReason(budget: TurnBudget, kind: "action" | "bonus" | "reaction", what: string, who: string, error: string, t: HandTranslator, shown: string): string {
   const other = kind === "bonus" ? "action" : "bonus action";
   if (error === `${who} is slowed: an action or a bonus action this turn, not both, and the ${other} is already spent. ${what} does not happen.`) {
     return t("{name} is slowed: an action or a bonus action this turn, not both, and the {other} is already spent. {what} does not happen.", {
@@ -821,7 +823,7 @@ function spendActionReason(budget: TurnBudget, kind: "action" | "bonus" | "react
 // `what` is the card's name as the engine would name the spend ("Dash",
 // "Longsword"): Haste's extra action pays only for the ones it allows, so it
 // stays English. `shown` is the same name as the reader reads it.
-export function costGate(cost: HandCost, turn: HandTurn, sheet: CharacterSheet, what = "that", t: T = enT, shown = what): Gate {
+export function costGate(cost: HandCost, turn: HandTurn, sheet: CharacterSheet, what = "that", t: HandTranslator = englishHand, shown = what): Gate {
   if (cost === "reaction") {
     const blocked = conditionBlocksReactions(sheet.conditions);
     if (blocked) {
@@ -851,7 +853,7 @@ export function attackGate(
   allowed: number,
   sheet: Pick<CharacterSheet, "id" | "name">,
   options: AttackSpendOptions = {},
-  t: T = enT,
+  t: HandTranslator = englishHand,
 ): Gate {
   const tp = pluralOf(t);
   const result = spendAttack(budgetOf(turn, sheet, allowed), sheet.name, options);
@@ -910,7 +912,7 @@ export function lowestSlot(sheet: CharacterSheet, spellLevel: number): SlotPick 
   return picks[0] ?? null;
 }
 
-export function slotLine(slot: SlotPick, t: T = enT): string {
+export function slotLine(slot: SlotPick, t: HandTranslator = englishHand): string {
   return t("{kind} {level} · {left}/{max}", {
     kind: t(slot.pact ? "Pact" : "Slot"),
     level: slot.level,

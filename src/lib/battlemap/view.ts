@@ -91,7 +91,8 @@ export type { PlayerMapView } from "@/lib/battlemap/view-types";
 // notes ride to every seat, so they are written where they are built.
 function tableT(campaignId: string): (key: string, vars?: Record<string, string | number>) => string {
   const language = getCampaignById(campaignId)?.gameSettings.tableLanguage ?? "english";
-  return (key, vars) => translate(localeOfTableLanguage(language), key, vars);
+  const locale = localeOfTableLanguage(language);
+  return Object.assign((key: string, vars?: Record<string, string | number>) => translate(locale, key, vars), { locale });
 }
 
 // A token's side when it is not its kind's: the rim the board draws.

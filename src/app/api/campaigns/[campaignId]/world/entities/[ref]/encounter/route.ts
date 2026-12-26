@@ -1,3 +1,4 @@
+import { requestT } from "@/lib/request-locale";
 import { z } from "zod";
 import { isErrorResponse, requirePrepAuthority } from "@/lib/campaign-api";
 import { rosterLabel } from "@/lib/bestiary/index";
@@ -38,12 +39,12 @@ export async function POST(request: Request, { params }: { params: Promise<{ cam
   const ref = rawRef.includes("%") ? decodeURIComponent(rawRef) : rawRef;
   const parsed = bodySchema.safeParse(await request.json().catch(() => ({})));
   if (!parseRef(ref) || !parsed.success) {
-    return Response.json({ error: "No such entry or monster." }, { status: 400 });
+    return Response.json({ error: requestT(request)("No such entry or monster.") }, { status: 400 });
   }
   const entity = worldEntities(campaignId).find((entry) => entry.ref === ref);
   const bound = entity?.bound.find((record) => record.kind === "monster" && record.ref === parsed.data.monster && record.found);
   if (!entity || !bound) {
-    return Response.json({ error: "That stat block is not linked to this entry." }, { status: 404 });
+    return Response.json({ error: requestT(request)("That stat block is not linked to this entry.") }, { status: 404 });
   }
   const setting = context.campaign.gameSettings;
   const authors = { userIds: tableAuthors(campaignId) };
@@ -52,7 +53,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ cam
   if (parsed.data.templateId) {
     const template = getEncounterTemplate(parsed.data.templateId);
     if (!template || template.campaignId !== campaignId) {
-      return Response.json({ error: "No such encounter here." }, { status: 404 });
+      return Response.json({ error: requestT(request)("No such encounter here.") }, { status: 404 });
     }
     const roster = checkRoster(addToRoster(template.enemies, label));
     if ("error" in roster) {

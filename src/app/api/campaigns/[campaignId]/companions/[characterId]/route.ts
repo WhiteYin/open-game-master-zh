@@ -1,3 +1,4 @@
+import { requestT } from "@/lib/request-locale";
 import { z } from "zod";
 import { conscienceForbidsCommand } from "@/lib/dm/conscience";
 import { isErrorResponse, requireStoryAuthority } from "@/lib/campaign-api";
@@ -83,27 +84,27 @@ export async function PATCH(
   }
   const parsed = commandSchema.safeParse(await request.json().catch(() => ({})));
   if (!parsed.success) {
-    return Response.json({ error: "Say who commands them in fights: a player, or nobody for the GM." }, { status: 400 });
+    return Response.json({ error: requestT(request)("Say who commands them in fights: a player, or nobody for the GM.") }, { status: 400 });
   }
   const sheet = getSheetById(characterId);
   if (!sheet || sheet.campaignId !== campaignId || !commandable(sheet)) {
-    return Response.json({ error: "That is not a companion at this table." }, { status: 404 });
+    return Response.json({ error: requestT(request)("That is not a companion at this table.") }, { status: 404 });
   }
   const commander = parsed.data.commandedBy;
   if (commander && !commandingPlayers(context.campaign).includes(commander)) {
-    return Response.json({ error: "Only a player at the table can command a companion." }, { status: 400 });
+    return Response.json({ error: requestT(request)("Only a player at the table can command a companion.") }, { status: 400 });
   }
   // Where companions may turn, one who has warned the party takes nobody's
   // orders until its conscience climbs back (issue 503).
   if (commander && conscienceForbidsCommand(context.campaign, sheet)) {
     return Response.json(
-      { error: `${sheet.name} will not take orders while what the party did stands between them. Their conscience has to climb back first.` },
+      { error: requestT(request)("{name} will not take orders while what the party did stands between them. Their conscience has to climb back first.", { name: String(sheet.name) }) },
       { status: 409 },
     );
   }
   const updated = setCompanionCommander(sheet.id, commander);
   if (!updated) {
-    return Response.json({ error: "Could not change who commands them." }, { status: 500 });
+    return Response.json({ error: requestT(request)("Could not change who commands them.") }, { status: 500 });
   }
   publishPersisted(campaignId, "sheet_updated", { sheet: updated });
   const encounter = getActiveEncounter(campaignId);

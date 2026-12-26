@@ -1027,7 +1027,7 @@ export function exhaustionRollState(
 }
 
 // One-line summary for prompts and panels.
-export function describeExhaustion(level: number): string {
+export function describeExhaustion(level: number, t?: (key: string, vars?: Record<string, string | number>) => string): string {
   const effects = [
     level >= 1 ? "disadvantage on ability checks" : null,
     level >= 2 ? "speed halved" : null,
@@ -1037,6 +1037,8 @@ export function describeExhaustion(level: number): string {
     // SRD 5.1: "6: Death." Listed as level 5, a hero at 6 read as one who
     // could not move.
     level >= 6 ? "death" : null,
-  ].filter(Boolean);
-  return `exhaustion level ${level}${effects.length ? ` (${effects.join("; ")})` : ""}`;
+  ].filter((effect): effect is string => effect !== null);
+  const head = t ? t("exhaustion level {level}", { level }) : `exhaustion level ${level}`;
+  const words = t ? effects.map((effect) => t(effect)) : effects;
+  return words.length ? `${head} (${words.join("; ")})` : head;
 }

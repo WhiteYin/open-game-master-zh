@@ -1,3 +1,4 @@
+import { requestT } from "@/lib/request-locale";
 import { z } from "zod";
 import { PasswordBusyError, hashPassword, passwordBusyResponse, startSession } from "@/lib/auth";
 import { consumeAccountInvite } from "@/lib/db/account-invites";
@@ -37,7 +38,7 @@ export async function POST(request: Request) {
   const parsed = registerSchema.safeParse(raw);
   if (!parsed.success) {
     return Response.json(
-      { error: parsed.error.issues[0]?.message || "Invalid input." },
+      { error: parsed.error.issues[0]?.message || requestT(request)("Invalid input.") },
       { status: 400 },
     );
   }
@@ -52,7 +53,7 @@ export async function POST(request: Request) {
   const gate = checkLogin(throttle);
   if (gate.blocked) {
     return Response.json(
-      { error: `Too many attempts. Try again in ${gate.retryAfterSec}s.` },
+      { error: requestT(request)("Too many attempts. Try again in {retryAfterSec}s.", { retryAfterSec: String(gate.retryAfterSec) }) },
       { status: 429, headers: { "Retry-After": String(gate.retryAfterSec) } },
     );
   }
@@ -71,10 +72,10 @@ export async function POST(request: Request) {
       {
         // A device world's code never reaches a log: its app holds it.
         error: deviceWorld
-          ? "The app that hosts this world makes its first account. Open the app and choose Enter my world."
+          ? requestT(request)("The app that hosts this world makes its first account. Open the app and choose Enter my world.")
           : setupCode
-            ? "That setup code is not right. Copy it from the server log."
-            : "This server has no accounts yet. Enter the setup code from the server log to create the admin account.",
+            ? requestT(request)("That setup code is not right. Copy it from the server log.")
+            : requestT(request)("This server has no accounts yet. Enter the setup code from the server log to create the admin account."),
         needsSetup: true,
       },
       { status: 403 },
@@ -82,7 +83,7 @@ export async function POST(request: Request) {
   }
   const signupMode = resolveSignupMode(getGlobalConfig(), deviceWorld);
   if (!isFirstUser && signupMode === "closed") {
-    return Response.json({ error: "Signups are disabled." }, { status: 403 });
+    return Response.json({ error: requestT(request)("Signups are disabled.") }, { status: 403 });
   }
   // A room code that arrives with the signup must name a table that would
   // seat the player, whatever the signup rule: a code is the whole
@@ -97,7 +98,7 @@ export async function POST(request: Request) {
         {
           error:
             admitted.error === "No campaign with that invite code."
-              ? "That room code does not match a campaign on this server."
+              ? requestT(request)("That room code does not match a campaign on this server.")
               : admitted.error,
         },
         { status: 403 },
@@ -109,7 +110,7 @@ export async function POST(request: Request) {
   // nothing to seat a stranger at, so an account is not made for them.
   if (!isFirstUser && deviceWorld && !joinCode) {
     return Response.json(
-      { error: "Ask the host for the table's room code; that is the way into this world." },
+      { error: requestT(request)("Ask the host for the table's room code; that is the way into this world.") },
       { status: 403 },
     );
   }
@@ -119,7 +120,7 @@ export async function POST(request: Request) {
     // the same code still joins the campaign right after.
     if (!joinCode) {
       return Response.json(
-        { error: "This server needs an invite code to create an account." },
+        { error: requestT(request)("This server needs an invite code to create an account.") },
         { status: 403 },
       );
     }
@@ -137,11 +138,11 @@ export async function POST(request: Request) {
     throw error;
   }
   if (isFirstUser && countUsers() !== 0) {
-    return Response.json({ error: "This server has just been set up. Log in instead." }, { status: 409 });
+    return Response.json({ error: requestT(request)("This server has just been set up. Log in instead.") }, { status: 409 });
   }
   if (getUserByUsername(username)) {
     recordLoginFailure(throttle);
-    return Response.json({ error: "That username is taken." }, { status: 409 });
+    return Response.json({ error: requestT(request)("That username is taken.") }, { status: 409 });
   }
   // Spend the invite only after the cheap rejections, so a typo'd username
   // does not burn a single-use code.
@@ -149,7 +150,7 @@ export async function POST(request: Request) {
     if (!consumeAccountInvite(inviteCode)) {
       recordLoginFailure(throttle);
       return Response.json(
-        { error: "That invite code is not valid (or has been used up)." },
+        { error: requestT(request)("That invite code is not valid (or has been used up).") },
         { status: 403 },
       );
     }
@@ -160,7 +161,7 @@ export async function POST(request: Request) {
     : createUser(username, passwordHash, { isAdmin: isFirstUser });
   if (!user) {
     // Somebody else finished setting up the server since the check above.
-    return Response.json({ error: "This server has just been set up. Log in instead." }, { status: 409 });
+    return Response.json({ error: requestT(request)("This server has just been set up. Log in instead.") }, { status: 409 });
   }
   await startSession(user.id);
 

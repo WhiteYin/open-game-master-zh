@@ -140,7 +140,7 @@ export function LineageDetails({ slide }: { slide: LineageSlide }) {
     { key: t("Speed"), value: t("{speed} ft", { speed: slide.speed }) },
     ...(srd?.size ? [{ key: t("Size"), value: sizeWords(srd.size) }] : []),
     { key: t("Traits"), value: String(lines.length) },
-    ...(slide.source ? [{ key: t("Source"), value: slide.source }] : []),
+    ...(slide.source ? [{ key: t("Source"), value: t(slide.source) }] : []),
   ];
   const fits = lineageFits(slide);
   return (
@@ -154,7 +154,7 @@ export function LineageDetails({ slide }: { slide: LineageSlide }) {
           <div className="flex flex-wrap gap-1">
             {asiChips(slide.asi).map((chip) => (
               <span key={chip.label} className="creator-chip" data-size="md">
-                <AbilityText text={chip.ability} /> <span className="font-display text-[0.875rem] font-bold text-amber-100">{chip.bonus}</span>
+                <AbilityText text={t(chip.ability)} /> <span className="font-display text-[0.875rem] font-bold text-amber-100">{chip.bonus}</span>
               </span>
             ))}
           </div>
@@ -314,7 +314,7 @@ export function LineageCarousel({
                 {t("Recommended")}
               </span>
             ) : null}
-            {slide.group ? <span className="truncate font-mono text-[0.875rem] text-stone-500">{slide.group}</span> : null}
+            {slide.group ? <span className="truncate font-mono text-[0.875rem] text-stone-500">{t(slide.group)}</span> : null}
           </span>
           <button type="button" onClick={() => step(1)} className={navButton} aria-label={t("Next: {name}", { name: next.name })}>
             <span className="truncate">{next.name}</span>

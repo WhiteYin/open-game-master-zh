@@ -23,6 +23,7 @@ type Refusal = {
 };
 
 const REFUSALS: Record<Exclude<TableLanguage, "english">, Refusal> = {
+  chinese: { not: "不|没|别|无需|放弃|拒绝|禁止", joins: "但是|不过|然后|改为|而是|接着" },
   danish: { not: "ikke|ingen|intet|aldrig|uden|hverken|i stedet for", joins: "og|men|så" },
   dutch: { not: "niet|geen|nooit|zonder|noch|in plaats van", joins: "en|maar|dan|dus" },
   finnish: { not: "en|et|ei|emme|ette|eivät|enkä|eikä|älä|älkää|ilman|sijaan", joins: "ja|mutta|sitten" },
@@ -54,7 +55,10 @@ function patternsFor(language: Exclude<TableLanguage, "english">): { not: RegExp
   let made = patterns.get(language);
   if (!made) {
     const { not, joins } = REFUSALS[language];
-    made = { not: new RegExp(whole(not), "iu"), breaks: new RegExp(`([.!?;:,\\n…—–]|${whole(joins)})`, "iu") };
+    // Chinese clauses run together without spaces on either side of a verb.
+    made = language === "chinese"
+      ? { not: new RegExp(not, "u"), breaks: new RegExp(`([。！？；：，.!?;:,\\n…—–]|${joins})`, "u") }
+      : { not: new RegExp(whole(not), "iu"), breaks: new RegExp(`([.!?;:,\\n…—–]|${whole(joins)})`, "iu") };
     patterns.set(language, made);
   }
   return made;

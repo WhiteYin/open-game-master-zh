@@ -1,3 +1,4 @@
+import { requestT } from "@/lib/request-locale";
 import { z } from "zod";
 import { isErrorResponse, requireStoryAuthority } from "@/lib/campaign-api";
 import { correctionsField } from "@/lib/correction-reasons";
@@ -27,7 +28,7 @@ export async function POST(
   const raw = await request.json().catch(() => ({}));
   const parsed = retrySchema.safeParse(raw);
   if (!parsed.success) {
-    return Response.json({ error: "Invalid retry request." }, { status: 400 });
+    return Response.json({ error: requestT(request)("Invalid retry request.") }, { status: 400 });
   }
 
   const result = requestTurnRetry({ campaignId, turnId: parsed.data.turnId, userId: context.user.id });

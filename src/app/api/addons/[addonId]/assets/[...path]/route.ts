@@ -1,3 +1,4 @@
+import { requestT } from "@/lib/request-locale";
 import path from "node:path";
 import { findInstalledAddon } from "@/lib/addons/installed";
 import { addonDataDir } from "@/lib/addons/paths";
@@ -19,6 +20,6 @@ export async function GET(_request: Request, { params }: { params: Promise<{ add
   const { addonId, path: segments } = await params;
   const addon = findInstalledAddon(addonId);
   const dataDir = addon ? addonDataDir(addon.id) : null;
-  if (!addon || addon.status !== "ready" || !dataDir) return Response.json({ error: "Not found." }, { status: 404 });
+  if (!addon || addon.status !== "ready" || !dataDir) return Response.json({ error: requestT(_request)("Not found.") }, { status: 404 });
   return serveAddonFile(path.join(dataDir, "public"), segments, MAX_ASSET_BYTES);
 }

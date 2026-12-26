@@ -1,3 +1,4 @@
+import { requestT } from "@/lib/request-locale";
 import { z } from "zod";
 import { isErrorResponse, requireDm } from "@/lib/campaign-api";
 import { getCurrentLocation } from "@/lib/db/locations";
@@ -29,7 +30,7 @@ export async function POST(
   }
   const parsed = generateSchema.safeParse(await request.json().catch(() => ({})));
   if (!parsed.success) {
-    return Response.json({ error: "Say what the table should be about." }, { status: 400 });
+    return Response.json({ error: requestT(request)("Say what the table should be about.") }, { status: 400 });
   }
   const location = parsed.data.useLocation ? getCurrentLocation(campaignId) : null;
   const { entries, error } = await generateRollTable(context.campaign, {

@@ -225,7 +225,7 @@ export function BoundRecords({
             <ContentPick
               kind={adding === "monster" ? "monsters" : "items"}
               label={t("Pick a {one} from the rulebook", { one: t(WORD_KEYS[adding].one) })}
-              placeholder={adding === "monster" ? "Goblin, Owlbear..." : "Lantern, Rope..."}
+              placeholder={adding === "monster" ? t("Goblin, Owlbear...") : t("Lantern, Rope...")}
               onPick={(entry) => entry.slug && void link(adding, entry.slug)}
             />
             <span className="flex flex-wrap gap-1.5">

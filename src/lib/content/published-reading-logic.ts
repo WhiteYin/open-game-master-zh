@@ -12,6 +12,8 @@ type PrintedSources = Partial<Record<PrintedSection, AbilitySource[]>> & { legen
 type PrintedReading = { sources: PrintedSources; translated: PrintedBlock };
 export type ReadingRecord = {
   name?: string;
+  // Some editions of the gear pack differ only in title capitalization.
+  alternateName?: string;
   fields: StoredField[];
   formFields?: ReadingField[];
   traits?: { name: string; text: string; translatedName: string; translatedText: string }[];
@@ -19,7 +21,7 @@ export type ReadingRecord = {
   witnessPrints?: Record<string, string>;
   printed?: PrintedReading;
 };
-export type ContentReading = { fields: ReadingField[] } & Pick<ReadingRecord, "formFields" | "printed" | "traits">;
+export type ContentReading = { fields: ReadingField[]; creature?: PrintedSource } & Pick<ReadingRecord, "formFields" | "printed" | "traits">;
 export const readingSame = (a: unknown, b: unknown): boolean => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
 const SECTIONS = ["traits", "actions", "bonus", "reactions", "legendary"] as const;
 const abilitySame = (source: AbilitySource, ability: PrintedAbility) => source.engine === ability.engine && source.print === abilityPrint(ability);
@@ -69,7 +71,7 @@ export function projectReading<T>(item: T, table: Record<string, ReadingRecord>,
   const entry = item as { name?: string; source?: string; documentSlug?: string; slug?: string; data?: Record<string, unknown> };
   if (!["open5e", "srd", "bundled"].includes(entry.source ?? "") || !entry.data) return item;
   const record = table[`${entry.documentSlug}:${entry.slug}`];
-  if (!record || (record.name !== undefined && entry.name !== undefined && record.name !== entry.name) || (record.witnessPrints && !Object.entries(record.witnessPrints).every(([key, print]) => sourcePrint(entry.data?.[key]) === print))) return item;
+  if (!record || (record.name !== undefined && entry.name !== undefined && record.name !== entry.name && record.alternateName !== entry.name) || (record.witnessPrints && !Object.entries(record.witnessPrints).every(([key, print]) => sourcePrint(entry.data?.[key]) === print))) return item;
   const fields: ReadingField[] = record.fields.filter(field => sourcePrint(fieldAt(entry.data, field.path)) === field.source)
     .map(field => ({ path: field.path, english: fieldAt(entry.data, field.path), translated: field.translated }));
   const data = structuredClone(entry.data);
@@ -87,8 +89,29 @@ export function readingField(reading: ContentReading | undefined, field: string 
   const matches = [...(reading?.formFields ?? []), ...(reading?.fields ?? [])].filter(row => JSON.stringify(row.path) === path && row.english === value);
   return new Set(matches.map(row => row.translated)).size === 1 ? matches[0].translated : value;
 }
+// A field-based book can re-use a published ability on a workshop copy only
+// when both halves are unchanged. Its position may change on an edited copy.
+function printedFromFields(block: PrintedBlock, reading: ContentReading): PrintedBlock {
+  const result = { ...block };
+  const sections = { traits: "special_abilities", actions: "actions", bonus: "bonus_actions", reactions: "reactions", legendary: "legendary_actions" };
+  for (const key of SECTIONS) {
+    if (!block[key]) continue;
+    const fields = reading.fields.filter(f => f.path[0] === sections[key]);
+    result[key] = block[key].map(ability => {
+      const matches = fields.filter(f => f.path[2] === "name" && sourcePrint(f.english) === sourcePrint(ability.name));
+      const pairs = matches.flatMap(name => fields.filter(f => f.path[1] === name.path[1] && f.path[2] === "desc"
+        && sourcePrint(f.english) === sourcePrint(ability.desc)).map(desc => ({ name: name.translated, desc: desc.translated })));
+      return pairs.length === 1 ? { ...ability, ...pairs[0] } : ability;
+    });
+  }
+  if (block.legendaryDesc) result.legendaryDesc = readingField(reading, "legendary_desc", block.legendaryDesc);
+  return result;
+}
 export function readingPrinted(block: PrintedBlock, reading: ContentReading | undefined): PrintedBlock {
   const pair = reading?.printed, source = block.source;
+  if (!pair && source && reading?.creature?.name === source.name && reading.creature.document === source.document) {
+    return printedFromFields(block, reading);
+  }
   if (!pair || !source || source.name !== pair.sources.source?.name || source.document !== pair.sources.source?.document) return block;
   if (SECTIONS.every(key => sectionSame(block[key], pair.sources[key])) && printOf(block.legendaryDesc) === pair.sources.legendaryDesc) return { ...pair.translated, source };
   const result = { ...block };

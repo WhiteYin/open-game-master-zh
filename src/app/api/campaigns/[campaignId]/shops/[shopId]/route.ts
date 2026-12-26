@@ -1,3 +1,4 @@
+import { requestT } from "@/lib/request-locale";
 import { z } from "zod";
 import { isErrorResponse, requirePrepAuthority } from "@/lib/campaign-api";
 import { getClock } from "@/lib/db/clock";
@@ -38,12 +39,12 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ ca
   }
   const shop = getShop(shopId);
   if (!shop || shop.campaignId !== campaignId) {
-    return Response.json({ error: "No such shop." }, { status: 404 });
+    return Response.json({ error: requestT(request)("No such shop.") }, { status: 404 });
   }
   const { base, rest: body } = takeBase(await request.json().catch(() => ({})));
   const parsed = patchSchema.safeParse(body);
   if (!parsed.success) {
-    return Response.json({ error: "That is not a change a shop can take." }, { status: 400 });
+    return Response.json({ error: requestT(request)("That is not a change a shop can take.") }, { status: 400 });
   }
   // In a shared workshop: a save over another author's newer one is refused
   // with theirs to compare (src/lib/workshop/record-guard.ts).
@@ -82,7 +83,7 @@ export async function DELETE(_request: Request, { params }: { params: Promise<{ 
     return context;
   }
   if (!deleteShop(campaignId, shopId)) {
-    return Response.json({ error: "No such shop." }, { status: 404 });
+    return Response.json({ error: requestT(_request)("No such shop.") }, { status: 404 });
   }
   publishEphemeral(campaignId, "shops_updated", { at: Date.now() });
   return Response.json({ ok: true });

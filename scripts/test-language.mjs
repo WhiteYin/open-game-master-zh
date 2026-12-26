@@ -48,6 +48,12 @@ test("a clause becomes a sentence without a second full stop (issue 644)", () =>
   assert.equal(asSentence('he said "go."'), 'he said "go."');
 });
 
+test("Chinese narration is segmented for recall and only English passages need a retry", () => {
+  assert.ok(stems("我检查地上的印章。", "chinese").includes("印章"));
+  assert.ok(!mostlyEnglishNarration("Brakk 在 Thornwatch Gate 发现了一枚印章。", "chinese"));
+  assert.ok(mostlyEnglishNarration("The guard at the gate asks you to bring him the broken seal.", "chinese"));
+});
+
 test("every table language has a stemmer and a stop list", () => {
   for (const language of TABLE_LANGUAGES) {
     assert.ok(stopWordsFor(language).size > 50, language);

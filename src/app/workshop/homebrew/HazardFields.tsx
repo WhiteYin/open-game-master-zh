@@ -96,7 +96,7 @@ function TrapBlock({ block, put }: { block: Mech; put: (patch: Mech) => void }) 
       <MechGroup title={t("How it works")} summary={String(block.trigger ?? "") || t("its trigger")} open>
         <SelectField label={t("Kind")} value={String(block.kind ?? "mechanical")} options={[{ value: "mechanical", label: t("mechanical") }, { value: "magic", label: t("magic") }]} onChange={(kind) => put({ kind })} />
         <div className="col-span-2 sm:col-span-3">
-          <TextField label={t("Trigger")} value={String(block.trigger ?? "")} onChange={(trigger) => put({ trigger })} placeholder="a pressure plate under the third flagstone" maxLength={200} hint={t("For the GM's narration: the GM springs it when this happens.")} />
+          <TextField label={t("Trigger")} value={String(block.trigger ?? "")} onChange={(trigger) => put({ trigger })} placeholder={t("a pressure plate under the third flagstone")} maxLength={200} hint={t("For the GM's narration: the GM springs it when this happens.")} />
         </div>
         <NumberField label={t("Spot DC")} value={num(spot.dc, 0) || ""} min={1} max={30} onChange={(dc) => put({ spot: dc === "" ? undefined : { dc, skill: String(spot.skill ?? "perception") } })} />
         <SelectField label={t("Spotted with")} value={String(spot.skill ?? "perception")} options={["perception", "investigation", "arcana"].map((value) => ({ value, label: value }))} onChange={(skill) => put({ spot: { dc: num(spot.dc, 10), skill } })} hint={spot.skill === "arcana" ? t("A note for the GM: the table finds a trap by Perception or Investigation only, so an Arcana check is the GM's to call.") : undefined} />
@@ -194,14 +194,14 @@ function DiseaseBlock({ block, put }: { block: Mech; put: (patch: Mech) => void 
   const rest = sub(block.rest);
   return (
     <>
-      <MechGroup title={t("Catching it")} summary={(hasMessage(locale, "DC {dc} {ability}, symptoms in {duration}") ? t("DC {dc} {ability}, symptoms in {duration}", { dc: num(infect.dc, 11), ability: t(String(infect.ability ?? "con").toUpperCase()), duration: `${String(onset.dice ?? "1d4")} ${t(String(onset.unit ?? "days"))}` }) : `DC ${num(infect.dc, 11)} ${String(infect.ability ?? "con").toUpperCase()}, symptoms in ${String(onset.dice ?? "1d4")} ${String(onset.unit ?? "days")}`)} open>
+      <MechGroup title={t("Catching it")} summary={(hasMessage(locale, "DC {dc} {ability}, symptoms in {duration}") ? t("DC {dc} {ability}, symptoms in {duration}", { dc: num(infect.dc, 11), ability: t(String(infect.ability ?? "con").toUpperCase()), duration: `${String(onset.dice ?? "1d4")} ${t(String(onset.unit ?? "days"))}` }) : t("DC {value} {value2}, symptoms in {value3} {value4}", { value: String(num(infect.dc, 11)), value2: String(String(infect.ability ?? "con").toUpperCase()), value3: String(String(onset.dice ?? "1d4")), value4: String(String(onset.unit ?? "days")) }))} open>
         <SelectField label={t("Save", { context: "workshop.bestiary.attack.save" })} value={String(infect.ability ?? "con")} options={ABILITIES} onChange={(ability) => put({ infect: { ...infect, ability } })} />
         <NumberField label={t("DC")} value={num(infect.dc, 11)} min={1} max={30} onChange={(dc) => put({ infect: { ability: infect.ability ?? "con", dc: dc === "" ? 11 : dc } })} />
         <TextField label={t("Symptoms after")} value={String(onset.dice ?? "1d4")} onChange={(dice) => put({ onset: { unit: onset.unit ?? "days", dice } })} placeholder="1d4" maxLength={40} />
         <SelectField label={t("Of")} value={String(onset.unit ?? "days")} options={[{ value: "hours", label: t("hours") }, { value: "days", label: t("days") }]} onChange={(unit) => put({ onset: { dice: onset.dice ?? "1d4", unit } })} />
       </MechGroup>
       <MechGroup title={t("The symptoms")} summary={[String(block.condition ?? ""), num(block.exhaustion) ? `${num(block.exhaustion)} ${t("exhaustion")}` : ""].filter(Boolean).join(", ") || t("none yet")} open>
-        <TextField label={t("Condition it shows as")} value={String(block.condition ?? "")} onChange={(condition) => put({ condition })} placeholder="marsh fever" maxLength={40} />
+        <TextField label={t("Condition it shows as")} value={String(block.condition ?? "")} onChange={(condition) => put({ condition })} placeholder={t("marsh fever")} maxLength={40} />
         <NumberField label={t("Levels of exhaustion")} value={num(block.exhaustion)} min={0} max={5} onChange={(exhaustion) => put({ exhaustion: exhaustion === "" ? 0 : exhaustion })} />
         <div className="col-span-2 space-y-1">
           <span className="text-[11px] text-stone-400">{t("And while sick")}</span>

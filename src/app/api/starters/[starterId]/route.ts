@@ -1,3 +1,4 @@
+import { requestT } from "@/lib/request-locale";
 import { z } from "zod";
 import { currentUser, unauthorized } from "@/lib/auth";
 import { deleteUserStarter, renameUserStarter } from "@/lib/db/user-starters";
@@ -18,11 +19,11 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ st
   const { starterId } = await params;
   const parsed = renameSchema.safeParse(await request.json().catch(() => ({})));
   if (!parsed.success) {
-    return Response.json({ error: "A starter's name is 1 to 80 letters." }, { status: 400 });
+    return Response.json({ error: requestT(request)("A starter's name is 1 to 80 letters.") }, { status: 400 });
   }
   const renamed = renameUserStarter(user.id, starterId, parsed.data.name);
   if (!renamed) {
-    return Response.json({ error: "No such starter of yours." }, { status: 404 });
+    return Response.json({ error: requestT(request)("No such starter of yours.") }, { status: 404 });
   }
   return Response.json({ starter: renamed });
 }
@@ -34,7 +35,7 @@ export async function DELETE(_request: Request, { params }: { params: Promise<{ 
   }
   const { starterId } = await params;
   if (!deleteUserStarter(user.id, starterId)) {
-    return Response.json({ error: "No such starter of yours." }, { status: 404 });
+    return Response.json({ error: requestT(_request)("No such starter of yours.") }, { status: 404 });
   }
   return Response.json({ ok: true });
 }

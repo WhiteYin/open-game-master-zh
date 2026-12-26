@@ -1,5 +1,6 @@
 "use client";
 
+import { useT } from "@/lib/locale";
 import { Switch } from "@/components/ui/Switch";
 import type { AddonCredit } from "@/lib/addons/credits";
 import { modifiesLabel, type AddonModifies } from "@/lib/addons/manifest-parts";
@@ -22,14 +23,15 @@ export function formatBytes(bytes: number): string {
 }
 
 export function CreditLine({ credit, className }: { credit: AddonCredit | undefined; className?: string }) {
+  const uiText = useT();
   if (!credit || (!credit.author && !credit.repo)) return null;
   const owner = credit.repo.split("/")[0];
   return (
     <p className={cn("text-[11px] leading-4 text-stone-500", className)}>
-      {credit.author ? <>by {credit.author}</> : null}
+      {credit.author ? <>{uiText("by")} {credit.author}</> : null}
       {owner ? (
         <>
-          {credit.author ? " (" : "by "}
+          {credit.author ? " (" : uiText("by ")}
           <a href={credit.profile} target="_blank" rel="noreferrer" className="text-amber-200/80 hover:text-amber-200 focus-visible:outline-2 focus-visible:outline-amber-300">
             @{owner}
           </a>
@@ -43,13 +45,13 @@ export function CreditLine({ credit, className }: { credit: AddonCredit | undefi
         <>
           {" · "}
           <a href={credit.url} target="_blank" rel="noreferrer" className="text-amber-200/80 hover:text-amber-200 focus-visible:outline-2 focus-visible:outline-amber-300">
-            Its page
+            {uiText("Its page")}
           </a>
         </>
       ) : null}
       {credit.also.length ? (
         <>
-          {" · parts from "}
+          {uiText(" · parts from ")}
           {credit.also.map((repo, index) => (
             <span key={repo}>
               {index ? ", " : ""}
@@ -65,10 +67,11 @@ export function CreditLine({ credit, className }: { credit: AddonCredit | undefi
 }
 
 export function ModifiesLine({ modifies, className }: { modifies: AddonModifies[] | undefined; className?: string }) {
+  const uiText = useT();
   if (!modifies?.length) return null;
   return (
     <p className={cn("text-[11px] leading-4 text-stone-500", className)}>
-      Changes:{" "}
+      {uiText("Changes:")}{" "}
       {modifies.map((entry) => `${modifiesLabel(entry.what)} (${entry.how === "replace" ? "replaces them" : "adds to them"})`).join("; ")}.
     </p>
   );
@@ -99,14 +102,15 @@ export function PartsPicker({
   // Sizes from the list, before install: the most a part can take.
   upTo?: boolean;
 }) {
+  const uiText = useT();
   if (!parts.length) return null;
   const picked = parts.filter((part) => chosen.includes(part.id));
   const total = picked.reduce((sum, part) => sum + part.bytes, 0);
   return (
     <fieldset className="mt-2 rounded-lg border border-stone-800/80 bg-stone-950/40 p-2.5">
-      <legend className="px-1 text-[11px] text-stone-300">Parts to download</legend>
+      <legend className="px-1 text-[11px] text-stone-300">{uiText("Parts to download")}</legend>
       <p className="text-[11px] leading-4 text-stone-500">
-        Each part downloads on its own: pick the ones your tables play. You can change this later on its card.
+        {uiText("Each part downloads on its own: pick the ones your tables play. You can change this later on its card.")}
       </p>
       <ul className="mt-1.5 divide-y divide-stone-800/70">
         {parts.map((part) => {
@@ -118,7 +122,7 @@ export function PartsPicker({
               <span id={labelId} className={cn("min-w-0 text-xs", unavailable ? "text-stone-500" : "text-stone-200")}>
                 {part.title}
                 <span className="ml-1.5 text-[10px] text-stone-500 tabular-nums">
-                  {part.bytes ? `${upTo ? "up to " : ""}${formatBytes(part.bytes)}` : ""}
+                  {part.bytes ? `${upTo ? uiText("up to ") : ""}${formatBytes(part.bytes)}` : ""}
                 </span>
                 {part.description ? <span className="block text-[11px] leading-4 text-stone-500">{part.description}</span> : null}
                 {unavailable && part.reason ? <span className="block text-[11px] leading-4 text-amber-300/90">{part.reason}</span> : null}
@@ -126,7 +130,7 @@ export function PartsPicker({
               <Switch
                 on={on && !unavailable}
                 onChange={(next) => onChange(next ? [...chosen, part.id] : chosen.filter((id) => id !== part.id))}
-                label={`Download ${part.title}`}
+                label={uiText("Download {title}", { title: String(part.title) })}
                 disabled={disabled || unavailable}
               />
             </li>
@@ -135,8 +139,8 @@ export function PartsPicker({
       </ul>
       <p className="mt-1 text-[10px] text-stone-500" role="status">
         {picked.length
-          ? `${picked.length} of ${parts.length} chosen, ${upTo ? "up to " : "about "}${formatBytes(total)}.`
-          : `None of its ${parts.length} parts chosen.`}
+          ? uiText("{length} of {length2} chosen, {value}{value4}.", { length: String(picked.length), length2: String(parts.length), value: String(upTo ? "up to " : "about "), value4: String(formatBytes(total)) })
+          : uiText("None of its {length} parts chosen.", { length: String(parts.length) })}
       </p>
     </fieldset>
   );

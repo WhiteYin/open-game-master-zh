@@ -16,18 +16,27 @@ import { resourceDef } from "@/lib/srd/class-resources";
 import { gateHolds, heldAuthored } from "@/lib/srd/authored-effects";
 import { findNamed, textKey } from "@/lib/language/text-logic";
 import type { Gate } from "@/lib/battlemap/hand-core";
-import { translate } from "@/lib/messages-logic";
+import { combatantName, contentName } from "@/lib/content/names";
+import { chipName, handRuleSummary } from "@/lib/battlemap/hand-display";
+import { resourceDisplayName, resourceGuidance } from "@/lib/srd/class-resources-fr";
+import { englishHand as enT, type HandTranslator as Translator } from "@/lib/battlemap/hand-core";
 import { heldFeatureActions } from "@/lib/srd/workshop-actions";
 import { actionTriggerSpec } from "@/lib/srd/feature-actions";
 import { actionCard } from "@/lib/battlemap/hand-actions";
 
-// Like hand-react.ts, the card's own words (table.hand.trigger.*) are read
-// with the translator of the component that draws the hand, so a language
-// switch rewords them with everything else. Pure otherwise: the ids, the
-// gates and the intents are untouched. The trigger `what` lines stay the
-// trigger table's own English — the engine matches them.
-type Translator = (key: string, vars?: Record<string, string | number>) => string;
-const enT: Translator = (key, vars) => translate("en", key, vars);
+// The engine matches the original trigger and the action names. Only
+// translate the prompt and the words printed on the resulting card.
+function triggerPrompt(t: Translator, event: TriggerEvent, spec: TriggerSpec) {
+  const enemy = event.enemy ?? ((event.kind === "hit" || event.kind === "miss") && Boolean(event.creatureId));
+  const name = enemy ? combatantName({ kind: "enemy", name: event.creatureName }, t.locale ?? "en") : event.creatureName;
+  return t("{name}: {what}", { name, what: t(spec.what) });
+}
+
+function featureName(t: Translator, name: string, id: string) {
+  const locale = t.locale ?? "en";
+  const chip = chipName(name, locale);
+  return resourceDisplayName(id, locale) ?? (chip !== name ? chip : t(name));
+}
 
 // A hit as the trigger table reads it. The view keeps no advantage, so a
 // roll's edge (Restore Balance) is the engine's to see; the card waits for it.
@@ -48,12 +57,14 @@ const costOf = (action: string | undefined): HandCost => (action === "reaction" 
 
 function card(sheet: CharacterSheet, turn: HandTurn, input: { id: string; name: string; cost: HandCost; spec: TriggerSpec; event: TriggerEvent; intent: HandCard["intent"]; rules: string; resource: string; onAlly?: boolean; aimEnemy?: boolean; anyTurn?: boolean }, t: Translator = enT): HandCard {
   const { event, spec } = input;
+  const name = featureName(t, input.name, input.id);
   // `aimEnemy`: the player picks the creature (Master of Hexes' new quarry).
   const target: HandTarget = input.onAlly ? "ally" : input.aimEnemy || (spec.aimsAt && event.creatureId) ? "enemy" : "none";
   const base: HandCard = {
     id: `reaction:${textKey(input.name).replace(/\s+/g, "-")}:${event.id}`,
     type: "ward",
-    name: input.name,
+    name,
+    ...(name !== input.name ? { engineName: input.name } : {}),
     cost: input.cost,
     range: target === "none" ? t("Self", { context: "table.hand.react.selfRange" }) : "",
     dice: "",
@@ -73,14 +84,14 @@ function card(sheet: CharacterSheet, turn: HandTurn, input: { id: string; name: 
     spent: false,
     compose: false,
     intent: input.intent,
-    prompt: t("{name}: {what}", { name: event.creatureName, what: spec.what }),
+    prompt: triggerPrompt(t, event, spec),
     ...(event.creatureId ? { answers: { characterId: event.characterId || sheet.id, attackerId: event.creatureId, attacker: event.creatureName } } : {}),
   };
   // `anyTurn`: a spend that costs nothing of the turn and answers a record on
   // anyone's turn (Empowered Healing after an ally's healing roll) is asked as
   // a reaction is, and spends none (ar-ws-empowered-healing.ts asks the same).
   const kind = input.cost === "reaction" || input.anyTurn ? "reaction" : input.cost === "bonus" ? "bonus" : input.cost === "free" ? "free" : "action";
-  return gated(base, standingGate(sheet, turn, kind), costGate(input.cost, turn, sheet, input.name));
+  return gated(base, standingGate(sheet, turn, kind, t), costGate(input.cost, turn, sheet, input.name, t, name));
 }
 
 // Every trigger card the moment offers this character, one per open trigger.
@@ -122,7 +133,7 @@ export function triggerCards(
         spec,
         event,
         intent: cost === "reaction" ? { card: "reaction", feature: def.displayName } : { card: "feature", resourceId: id },
-        rules: def.guidance.split(". ")[0].replace(/\.?$/, "."),
+        rules: handRuleSummary(resourceGuidance(id, t.locale ?? "en") ?? def.guidance, t.locale ?? "en"),
         resource: def.atWill ? "" : t("Uses {left}/{max}", { left: state.max - state.used, max: state.max }),
         onAlly,
       }, t));
@@ -137,7 +148,7 @@ export function triggerCards(
     for (const event of openFor(spec, events, context(triggerKey(textKey(held.action.name), sheet.id))).slice(-1)) {
       // The engine lays a reaction's area, and picks its further creatures,
       // from the trigger (feature-action-reach.ts): nothing to pick here.
-      const { area: _area, shares: _shares, ...dealt } = actionCard(sheet, turn, held, {}, t);
+      const { area: _area, shares: _shares, ...dealt } = actionCard(sheet, turn, held, {}, t, t.locale ?? "en");
       void _area;
       void _shares;
       const laid = held.action.target.kind === "area";
@@ -146,7 +157,7 @@ export function triggerCards(
       cards.push({
         ...base,
         id: `reaction:${textKey(held.action.name).replace(/\s+/g, "-")}:${event.id}`,
-        prompt: t("{name}: {what}", { name: event.creatureName, what: spec.what }),
+        prompt: triggerPrompt(t, event, spec),
         ...(aimed ? { answers: { characterId: event.characterId || sheet.id, attackerId: event.creatureId!, attacker: event.creatureName } } : {}),
       });
     }
@@ -158,7 +169,7 @@ export function triggerCards(
       const spec = triggerSpecFor(spend.name);
       if (!spec || !gateHolds(spend.gate, sheet, held)) continue;
       for (const event of openFor(spec, events, context(triggerKey(textKey(spend.name), sheet.id))).slice(-1)) {
-        cards.push(card(sheet, turn, { id: spend.name, name: spend.name, cost: costOf(spend.action), spec, event, intent: { card: "feature", resourceId: spend.name }, rules: `${spend.name} answers ${spec.what}.`, resource: "", aimEnemy: spend.does.kind === "buff" && Boolean(spend.does.quarry), anyTurn: spend.does.kind === "reroll_heal" }));
+        cards.push(card(sheet, turn, { id: spend.name, name: spend.name, cost: costOf(spend.action), spec, event, intent: { card: "feature", resourceId: spend.name }, rules: t("{name} answers {what}.", { name: featureName(t, spend.name, spend.name), what: t(spec.what) }), resource: "", aimEnemy: spend.does.kind === "buff" && Boolean(spend.does.quarry), anyTurn: spend.does.kind === "reroll_heal" }, t));
       }
     }
     for (const reaction of held.entry.reactions ?? []) {
@@ -186,7 +197,7 @@ export function triggerCards(
         // An attack made with the reaction reaches only so far (Slayer's
         // Counter's weapon attack), as authored-reactions.ts refuses it beyond.
         if (does.kind === "attack" && does.rangeFt && event.creatureId && !near(event.creatureId, does.rangeFt)) continue;
-        cards.push(card(sheet, turn, { id: reaction.name, name: reaction.name, cost: "reaction", spec, event, intent: { card: "reaction", feature: reaction.name }, rules: t("{name} answers {what}.", { name: reaction.name, what: spec.what }), resource: "" }, t));
+        cards.push(card(sheet, turn, { id: reaction.name, name: reaction.name, cost: "reaction", spec, event, intent: { card: "reaction", feature: reaction.name }, rules: t("{name} answers {what}.", { name: featureName(t, reaction.name, reaction.name), what: t(spec.what) }), resource: "" }, t));
       }
     }
   }
@@ -214,11 +225,12 @@ const COMES_UP_WHEN = [
 // `runsAs`: the published spell a workshop copy runs as, whose moment the
 // copy's card comes up for too (hand-react.ts heldAs).
 export function waitsForTrigger(spell: string, fromRing = true, t: Translator = enT, runsAs?: string): Gate {
+  const shown = contentName("spells", spell, t.locale ?? "en");
   const moment = findNamed(COMES_UP_WHEN, runsAs ?? spell, (row) => [row.spell]);
   return {
     reason: moment
-      ? t("{spell} is cast as a reaction: its card comes up when {when}.", { spell, when: t(moment.whenKey) })
-      : t("{spell} is cast as a reaction: say so in your own words when its trigger comes{ring}.", { spell, ring: fromRing ? t(", and it is cast from the ring") : "" }),
+      ? t("{spell} is cast as a reaction: its card comes up when {when}.", { spell: shown, when: t(moment.whenKey) })
+      : t("{spell} is cast as a reaction: say so in your own words when its trigger comes{ring}.", { spell: shown, ring: fromRing ? t(", and it is cast from the ring") : "" }),
     spent: false,
   };
 }

@@ -162,9 +162,9 @@ export function ChargesBlock({ data, set }: Props) {
         {regain ? <CheckField label={t("Comes back at dusk, not dawn")} checked={charges.regainAtDusk === true} onChange={(on) => put({ regainAtDusk: on || undefined })} /> : null}
       </div>
       {/* The staffs' last-charge d20 (SRD 5.1): a 1 can leave a plain item, a 20 refill it. */}
-      <TextField label={t("Last charge, on a 1 it becomes")} value={String(charges.lastChargeBecomes ?? "")} onChange={(item) => put({ lastChargeBecomes: item || undefined })} placeholder="Quarterstaff" maxLength={60} hint={t("The plain item left when the last charge's d20 shows 1. Leave empty if a 1 destroys it or does nothing.")} />
+      <TextField label={t("Last charge, on a 1 it becomes")} value={String(charges.lastChargeBecomes ?? "")} onChange={(item) => put({ lastChargeBecomes: item || undefined })} placeholder={t("Quarterstaff")} maxLength={60} hint={t("The plain item left when the last charge's d20 shows 1. Leave empty if a 1 destroys it or does nothing.")} />
       <TextField label={t("Last charge, on a 20 it regains")} value={String(charges.lastChargeRegain ?? "")} onChange={(dice) => put({ lastChargeRegain: dice || undefined })} placeholder="1d8+2" maxLength={20} hint={t("Dice of charges back when the last charge's d20 shows 20.")} />
-      <TextField label={t("Once a day it can")} value={String(charges.daily ?? "")} onChange={(daily) => put({ daily: daily || undefined })} placeholder="turn resistance into immunity for 10 minutes" maxLength={200} className="col-span-2 sm:col-span-4" />
+      <TextField label={t("Once a day it can")} value={String(charges.daily ?? "")} onChange={(daily) => put({ daily: daily || undefined })} placeholder={t("turn resistance into immunity for 10 minutes")} maxLength={200} className="col-span-2 sm:col-span-4" />
     </MechGroup>
   );
 }
@@ -250,7 +250,7 @@ export function ChecksBlock({ data, set }: Props) {
         <NumberField key={skill} label={skill.replace(/_/g, " ")} value={skillBonus[skill]} min={-10} max={10} onChange={(value) => put({ skillBonus: clean({ ...skillBonus, [skill]: value === "" ? undefined : value }) })} />
       ))}
       {locks ? (
-        <NumberField label="picking locks" value={num(checks.lockBonus)} min={-10} max={10} onChange={(value) => put({ lockBonus: value === "" ? undefined : value })} hint="A Dexterity check to pick a lock, with thieves' tools or without." />
+        <NumberField label={t("picking locks")} value={num(checks.lockBonus)} min={-10} max={10} onChange={(value) => put({ lockBonus: value === "" ? undefined : value })} hint={t("A Dexterity check to pick a lock, with thieves' tools or without.")} />
       ) : null}
       <div className="col-span-2 sm:col-span-4">
         <span className="text-[11px] text-stone-400">{t("Advantage on")}</span>

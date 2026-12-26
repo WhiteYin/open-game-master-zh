@@ -633,7 +633,7 @@ export function InfoBody({
       ) : null}
       <div className={cn("space-y-2 leading-relaxed text-stone-400", large ? "text-base" : "text-sm")}>
         {note ? <div className="rounded border border-amber-300/20 bg-amber-300/5 px-2.5 py-1.5 text-stone-300">{renderRules(note)}</div> : null}
-        {reference && reference.kind !== "items" && hasPublicationCatalog(t.locale) ? (
+        {reference && reference.kind !== "items" && hasPublicationCatalog(t.locale, reference.kind) ? (
           <ContentBody reference={reference} fallbackText={text} />
         ) : text?.trim() ? (
           renderRules(text)

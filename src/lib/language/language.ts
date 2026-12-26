@@ -25,6 +25,7 @@ import { STOP_LIST as swedish } from "./stop-words/swedish.ts";
 import { STOP_LIST as turkish } from "./stop-words/turkish.ts";
 
 const STEMMERS: Record<TableLanguage, (word: string) => string> = {
+  chinese: (word) => word,
   danish: snowball.danish,
   dutch: snowball.dutch,
   english: snowball.english,
@@ -44,6 +45,7 @@ const STEMMERS: Record<TableLanguage, (word: string) => string> = {
 };
 
 const STOP_LISTS: Record<TableLanguage, string> = {
+  chinese: "的 了 是 在 着 地 得 和 与 也 都 我 你 他 她 它 我们 你们 他们 她们 它们 一个 一些 这 那 就 把 被 对 从 吗 呢 啊 吧 于 而 或 或者 因为 所以 然而 但是 以及 并 并且 这个 那个 这些 那些 的话 这样 那样 还是 如果 则 只要 由于 之 其 该 所 作为",
   danish,
   dutch,
   english,
@@ -119,8 +121,19 @@ function memoStem(word: string, language: TableLanguage): string {
 
 // A text's words in lower case, each whole ("dell'oracolo", "don't"): what a
 // stemmer and a stop list read.
+let chineseWords: Intl.Segmenter | undefined;
+
 export function stemmerWords(text: string, language: TableLanguage = "english"): string[] {
-  return words(text).map((word) => tableLowerCase(word, language));
+  const tokens = words(text);
+  if (language === "chinese") {
+    // Split only runs containing Han, leaving signed bonuses and spell IDs intact.
+    chineseWords ??= new Intl.Segmenter("zh-CN", { granularity: "word" });
+    const segmenter = chineseWords;
+    return tokens.flatMap((token) => /\p{Script=Han}/u.test(token)
+      ? Array.from(segmenter.segment(token.toLowerCase())).filter((part) => part.isWordLike).map((part) => part.segment)
+      : [token.toLowerCase()]);
+  }
+  return tokens.map((word) => tableLowerCase(word, language));
 }
 
 export function stems(text: string, language: TableLanguage): string[] {

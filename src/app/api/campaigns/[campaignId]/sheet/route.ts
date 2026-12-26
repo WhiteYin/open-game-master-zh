@@ -639,7 +639,7 @@ export async function PATCH(
   if (typeof parsed.data.level === "number" && !levelingUp && !companionPortrait) {
     return Response.json(
       {
-        error: `${sheet.name} is already level ${sheet.level}. ${sheet.level >= 20 ? "No character passes level 20." : `A level-up names the next level, ${sheet.level + 1}.`}`,
+        error: requestT(request)("{name} is already level {level}. {value}", { name: String(sheet.name), level: String(sheet.level), value: String(sheet.level >= 20 ? "No character passes level 20." : `A level-up names the next level, ${sheet.level + 1}.`) }),
         level: sheet.level,
       },
       { status: 403 },
@@ -649,7 +649,7 @@ export async function PATCH(
     return Response.json(
       {
         error:
-          "Only portrait, notes, backstory, personality, and hopes for the story can be changed here outside of a level-up. Ask the party lead to adjust other stats.",
+          requestT(request)("Only portrait, notes, backstory, personality, and hopes for the story can be changed here outside of a level-up. Ask the party lead to adjust other stats."),
       },
       { status: 403 },
     );
@@ -662,7 +662,7 @@ export async function PATCH(
   if (levelingUp) {
     if (companionPortrait) {
       return Response.json(
-        { error: "Only a companion's portrait can be changed from here." },
+        { error: requestT(request)("Only a companion's portrait can be changed from here.") },
         { status: 403 },
       );
     }

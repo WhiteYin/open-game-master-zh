@@ -1,3 +1,4 @@
+import { requestT } from "@/lib/request-locale";
 import { z } from "zod";
 import { currentUser, unauthorized } from "@/lib/auth";
 import {
@@ -44,18 +45,18 @@ export async function POST(request: Request) {
     return unauthorized();
   }
   if (user.mustChangePassword) {
-    return Response.json({ error: "Set a new password to continue." }, { status: 403 });
+    return Response.json({ error: requestT(request)("Set a new password to continue.") }, { status: 403 });
   }
   const parsed = postSchema.safeParse(await request.json().catch(() => ({})));
   if (!parsed.success) {
-    return Response.json({ error: "Invalid ruleset." }, { status: 400 });
+    return Response.json({ error: requestT(request)("Invalid ruleset.") }, { status: 400 });
   }
 
   if ("captureFrom" in parsed.data) {
     // Membership is the gate: you may capture the rules of a table you sit
     // at, which includes a workshop you own.
     if (!getCampaignForUser(parsed.data.captureFrom, user.id)) {
-      return Response.json({ error: "Campaign not found." }, { status: 404 });
+      return Response.json({ error: requestT(request)("Campaign not found.") }, { status: 404 });
     }
     const ruleset = captureRulesetFromCampaign(
       user.id,
@@ -65,7 +66,7 @@ export async function POST(request: Request) {
     );
     return ruleset
       ? Response.json({ ruleset }, { status: 201 })
-      : Response.json({ error: "Could not capture those rules." }, { status: 400 });
+      : Response.json({ error: requestT(request)("Could not capture those rules.") }, { status: 400 });
   }
 
   const refusal = homebrewIdsRefusal(user.id, parsed.data.homebrewIds);

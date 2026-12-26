@@ -225,6 +225,28 @@ const PREGEN_TEXT_FR: Record<string, { tagline: string; blurb: string; backstory
 
 const PREGEN_TEXT: Partial<Record<Locale, typeof PREGEN_TEXT_FR>> = {
   fr: PREGEN_TEXT_FR,
+  zh: {
+    brakk: {
+      tagline: "布拉克，人类野蛮人",
+      blurb: "先动手，后问话。挥起巨斧，扛住攻击，挡在队友身前保护他们。",
+      backstory: "布拉克在高山隘口长大。牲畜死光后，他下山来到平原，再也没找到回去的理由。",
+    },
+    kara: {
+      tagline: "卡拉，人类战士",
+      blurb: "长剑、盾牌和链甲。她是队伍里最可靠的人，难以击中，更难撼动。每遇到一扇门，她总有办法。",
+      backstory: "卡拉在河畔一位男爵的卫队里服役十年。男爵没钱了，她便退了役，却仍习惯向人敬礼。",
+    },
+    vex: {
+      tagline: "维克斯，人类游荡者",
+      blurb: "擅长开锁、潜行和使用刺剑。走在队伍前面，抢先发现陷阱，直击敌人要害。",
+      backstory: "维克斯赶在债主追来之前离开了城里的公会。随身带着两张债主名单，短的那张记的是自己的债主。",
+    },
+    sera: {
+      tagline: "塞拉，人类生命领域牧师",
+      blurb: "手持硬头锤与盾牌，精通治疗。她用疗伤术和祝福术支援队友，也能独自守住阵线。",
+      backstory: "塞拉是礼拜堂收养的孤儿。她很早就懂得，沉着的声音和一双更稳的手，往往比布道更管用。",
+    },
+  },
   tr: {
     brakk: {
       tagline: "Brakk, insan barbar",

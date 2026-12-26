@@ -17,11 +17,47 @@ import { longRangeTilesOf } from "@/lib/dm/attack-rules";
 import type { AttackKind } from "@/lib/dm/pc-attack-profile";
 import type { CharacterSheet } from "@/lib/schemas/sheet";
 import type { CombatRiders } from "@/lib/srd/feature-effects";
-import { addFlat, type HandCard, type HandTurn } from "@/lib/battlemap/hand-core";
-import { translate } from "@/lib/messages-logic";
+import { damageTypeWord } from "@/lib/dm/damage-logic";
+import { contentName } from "@/lib/content/names";
+import { chipName, conditionWord } from "@/lib/battlemap/hand-display";
+import { addFlat, englishHand as enT, type HandTranslator as T, type HandCard, type HandTurn } from "@/lib/battlemap/hand-core";
 
-type T = (key: string, vars?: Record<string, string | number>) => string;
-const enT: T = (key, vars) => translate("en", key, vars);
+// The engine also writes these notes to the GM's tool result. Read its
+// known forms on the card without rewriting homebrew labels or dice.
+function attackSource(t: T, source: string): string {
+  if (t.locale !== "zh") return source;
+  const item = contentName("items", source, "zh");
+  if (item !== source) return item;
+  const condition = conditionWord(source, t, "zh");
+  return condition !== source ? condition : t(chipName(source, "zh"));
+}
+
+export function attackNote(note: string, t: T): string {
+  if (t.locale !== "zh") return `${note}.`;
+  const hit = /^(?:(.+): )?([+-]\d+(?:d\d+)?) to (hit and damage|hit|the attack roll)$/.exec(note);
+  if (hit) {
+    const source = hit[1] ? hit[1].split(", ").map((name) => attackSource(t, name)).join("、") : "";
+    const value = hit[3] === "hit and damage" ? t("Hit and damage {bonus}", { bonus: hit[2] }) : t("{bonus} to hit", { bonus: hit[2] });
+    return source ? t("{source}: {effect}.", { source, effect: value }) : t("{effect}.", { effect: value });
+  }
+  const advantage = /^(.+): (advantage|disadvantage) on this attack$/.exec(note);
+  if (advantage) return t("{source}: {edge} on this attack.", { source: attackSource(t, advantage[1]), edge: t(advantage[2]) });
+  const damage = /^(.+): ([+-]?\d+(?:d\d+)?)(?: ([a-z]+))? damage$/.exec(note);
+  if (damage) return t("{source}: {dice}{type} damage.", {
+    source: attackSource(t, damage[1]), dice: damage[2], type: damage[3] ? " " + damageTypeWord(damage[3], "zh") : "",
+  });
+  const staff = /^Shillelagh: (.+) deals 1d8 with the spellcasting ability, and is magical$/.exec(note);
+  if (staff) return t("Shillelagh: {weapon} deals 1d8 with the spellcasting ability, and is magical.", { weapon: contentName("weapons", staff[1], "zh") });
+  const monk = /^Martial Arts: (\d+d\d+)( with DEX)?$/.exec(note);
+  if (monk) return monk[2] ? t("Martial Arts: {dice} with DEX.", { dice: monk[1] }) : t("Martial Arts: {dice}.", { dice: monk[1] });
+  const brawler = /^Tavern Brawler: the unarmed strike deals (.+)$/.exec(note);
+  if (brawler) return t("Tavern Brawler: the unarmed strike deals {dice}.", { dice: brawler[1] });
+  const both = /^two-handed: (.+)$/.exec(note);
+  if (both) return t("Two-handed: {dice}.", { dice: both[1] });
+  const spent = /^(.+) is spent by this roll$/.exec(note);
+  if (spent) return t("{source} is spent by this roll.", { source: attackSource(t, spent[1]) });
+  return t(`${note}.`);
+}
 
 export type AttackDamageLine = {
   // The expression the hit rolls, before Sneak Attack and a target's own
@@ -53,10 +89,10 @@ export function attackDamageLine(
   if (read.rageBonus) notes.push(t("Rage +{bonus}.", { bonus: read.rageBonus }));
   for (const rider of read.abilityRiders) {
     damage = addFlat(damage, rider.amount);
-    notes.push(`${rider.feature} +${rider.amount}.`);
+    notes.push(`${attackSource(t, rider.feature)} +${rider.amount}${t.locale === "zh" ? "。" : "."}`);
   }
   damage = `${damage}${read.onHit.suffix}`;
-  notes.push(...read.onHit.notes.map((note) => `${note}.`));
+  notes.push(...read.onHit.notes.map((note) => attackNote(note, t)));
   const spent = new Set(turn.marks ?? []);
   for (const rider of read.featureRiders) {
     if (rider.oncePerTurn && spent.has(`rider:${rider.feature.toLowerCase()}`)) continue;
@@ -64,11 +100,11 @@ export function attackDamageLine(
     notes.push(
       rider.oncePerTurn
         ? t("{feature} +{dice}{type} on the first hit this turn.", {
-            feature: rider.feature,
+            feature: attackSource(t, rider.feature),
             dice: rider.dice,
-            type: rider.type ? ` ${t(rider.type)}` : "",
+            type: rider.type ? ` ${t.locale === "zh" ? damageTypeWord(rider.type, "zh") : t(rider.type)}` : "",
           })
-        : `${rider.feature} +${rider.dice}${rider.type ? ` ${t(rider.type)}` : ""}.`,
+        : `${attackSource(t, rider.feature)} +${rider.dice}${rider.type ? ` ${t.locale === "zh" ? damageTypeWord(rider.type, "zh") : t(rider.type)}` : ""}.`,
     );
   }
   return { damage, notes };
@@ -80,7 +116,7 @@ export function attackDamageLine(
 // `aura`: what an ally's aura adds where this character stands, as the board
 // view sends it (HandBoardFacts.attackAura: Warlord of the Wastes' +1).
 // `swing`: the weapon the card swings, for a feature's die on a weapon's roll.
-export function attackRollLine(sheet: CharacterSheet, toHit: number, aura?: AttackAura | null, swing?: { base?: string }): Pick<HandCard, "toHit" | "toHitDice" | "rollAdvantage"> & { notes: string[] } {
+export function attackRollLine(sheet: CharacterSheet, toHit: number, aura?: AttackAura | null, swing?: { base?: string }, t: T = enT): Pick<HandCard, "toHit" | "toHitDice" | "rollAdvantage"> & { notes: string[] } {
   const extras = attackRollExtras(sheet, null, swing);
   const split = splitRollSuffix(extras.diceSuffix);
   const shed = attackAuraExtras(aura);
@@ -88,17 +124,17 @@ export function attackRollLine(sheet: CharacterSheet, toHit: number, aura?: Atta
     toHit: toHit + split.flat + (shed?.flat ?? 0),
     ...(split.dice ? { toHitDice: split.dice } : {}),
     ...(extras.advantageSources.length ? { rollAdvantage: extras.advantageSources } : {}),
-    notes: [...extras.notes, ...(shed ? [shed.note] : [])].map((note) => `${note}.`),
+    notes: [...extras.notes, ...(shed ? [shed.note] : [])].map((note) => attackNote(note, t)),
   };
 }
 
 // A spell attack's lines: the roll as a weapon's (Bless), and the dice a
 // held condition rides on its hit (Hex), which pc_attack adds to a spell
 // attack too. Chill Touch's card said 4d8 while the hexed target took 4d8+1d6.
-export function spellAttackLines(sheet: CharacterSheet, toHit: number, melee: boolean, aura?: AttackAura | null): ReturnType<typeof attackRollLine> & { onHit: string } {
-  const rolled = attackRollLine(sheet, toHit, aura);
+export function spellAttackLines(sheet: CharacterSheet, toHit: number, melee: boolean, aura?: AttackAura | null, t: T = enT): ReturnType<typeof attackRollLine> & { onHit: string } {
+  const rolled = attackRollLine(sheet, toHit, aura, undefined, t);
   const onHit = attackOnHitDice(sheet, "spell", melee);
-  return { ...rolled, notes: [...rolled.notes, ...onHit.notes.map((note) => `${note}.`)], onHit: onHit.suffix };
+  return { ...rolled, notes: [...rolled.notes, ...onHit.notes.map((note) => attackNote(note, t))], onHit: onHit.suffix };
 }
 
 // How far a weapon reaches, in the card's range line, and the feet the

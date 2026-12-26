@@ -1,5 +1,6 @@
 "use client";
 
+import { useT } from "@/lib/locale";
 import { useMemo, useState } from "react";
 import { cn } from "@/lib/cn";
 import { NumberStepper } from "@/components/ui/NumberStepper";
@@ -14,6 +15,7 @@ import { CALCULATORS, type CalcInput } from "@/lib/reference/calculators";
 // which input produced it.
 
 export function CalculatorsPanel() {
+  const uiText = useT();
   const [openId, setOpenId] = useState(CALCULATORS[0]?.id ?? "");
   const [inputs, setInputs] = useState<Record<string, CalcInput>>(() =>
     Object.fromEntries(CALCULATORS.map((calculator) => [calculator.id, { ...calculator.defaults }])),
@@ -32,7 +34,7 @@ export function CalculatorsPanel() {
 
   return (
     <div>
-      <div data-pill-group="" role="group" aria-label="Calculator" className="stagger-pop mb-3 flex flex-wrap gap-1.5">
+      <div data-pill-group="" role="group" aria-label={uiText("Calculator")} className="stagger-pop mb-3 flex flex-wrap gap-1.5">
         {CALCULATORS.map((entry) => (
           <button
             key={entry.id}

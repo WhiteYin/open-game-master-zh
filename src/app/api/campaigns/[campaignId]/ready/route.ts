@@ -1,3 +1,4 @@
+import { requestT } from "@/lib/request-locale";
 import { z } from "zod";
 import { isErrorResponse, requireMember } from "@/lib/campaign-api";
 import { setMemberReady } from "@/lib/db/campaigns";
@@ -21,7 +22,7 @@ export async function POST(
   const raw = await request.json().catch(() => ({}));
   const parsed = readySchema.safeParse(raw);
   if (!parsed.success) {
-    return Response.json({ error: "Invalid input." }, { status: 400 });
+    return Response.json({ error: requestT(request)("Invalid input.") }, { status: 400 });
   }
 
   setMemberReady(campaignId, context.user.id, parsed.data.ready);

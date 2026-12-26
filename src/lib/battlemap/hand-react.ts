@@ -46,9 +46,12 @@ import type { ToolError } from "@/lib/dm/tool-errors";
 import { findNamed, textKey } from "@/lib/language/text-logic";
 import { vowedFoe } from "@/lib/srd/vow-of-enmity";
 import { choiceIn, holdsFeature, isConditionNamed, isNamed } from "@/lib/srd/feature-names";
-import { pluralOf, translate } from "@/lib/messages-logic";
+import { damageTypeWord } from "@/lib/dm/damage-logic";
+import { handRuleSummary, hitWords } from "@/lib/battlemap/hand-display";
+import { resourceDisplayName, resourceGuidance } from "@/lib/srd/class-resources-fr";
+import { pluralOf, translate, type Locale } from "@/lib/messages-logic";
 
-type Translator = (key: string, vars?: Record<string, string | number>) => string;
+type Translator = ((key: string, vars?: Record<string, string | number>) => string) & { locale?: Locale };
 const enT: Translator = (key, vars) => translate("en", key, vars);
 
 // A Battle Master maneuver's card wears its painting.
@@ -95,16 +98,17 @@ function base(
 }
 
 function what(t: Translator, hit: PublicLastHit, whom: string): string {
+  const type = hit.type ? damageTypeWord(hit.type, t.locale ?? "en") : "";
   if (hit.source === "fall") return t("{whom} fell for {damage}", { whom, damage: hit.damage });
-  if (hit.source === "effect") return t("{whom} took {damage}{type} damage", { whom, damage: hit.damage, type: hit.type ? ` ${hit.type}` : "" });
+  if (hit.source === "effect") return t("{whom} took {damage}{type} damage", { whom, damage: hit.damage, type: type ? ` ${type}` : "" });
   // The hit named is the one Uncanny Dodge would halve; a multiattack's
   // other hits are counted, not added to its damage.
   const others = (hit.hits ?? 1) > 1 ? t(", the heaviest of {count} hits", { count: hit.hits ?? 1 }) : "";
   const line = hit.damage
     ? hit.type
-      ? t("{attacker}'s {attack} hit {whom} for {damage} {type}", { attacker: hit.attacker, attack: hit.attack, whom, damage: hit.damage, type: hit.type })
-      : t("{attacker}'s {attack} hit {whom} for {damage}", { attacker: hit.attacker, attack: hit.attack, whom, damage: hit.damage })
-    : t("{attacker}'s {attack} hit {whom}", { attacker: hit.attacker, attack: hit.attack, whom });
+      ? t("{attacker}'s {attack} hit {whom} for {damage} {type}", { ...hitWords(t, hit), whom, damage: hit.damage, type })
+      : t("{attacker}'s {attack} hit {whom} for {damage}", { ...hitWords(t, hit), whom, damage: hit.damage })
+    : t("{attacker}'s {attack} hit {whom}", { ...hitWords(t, hit), whom });
   return line + others;
 }
 
@@ -112,7 +116,7 @@ function what(t: Translator, hit: PublicLastHit, whom: string): string {
 // who made them and what they dealt.
 function whatAll(t: Translator, covered: PublicLastHit[], whom: string): string {
   const [first, ...rest] = covered;
-  const then = rest.map((hit) => `${t("{attacker}'s {attack}", { attacker: hit.attacker, attack: hit.attack })}${hit.damage ? t(" for {damage}", { damage: hit.damage }) : ""}`);
+  const then = rest.map((hit) => `${t("{attacker}'s {attack}", hitWords(t, hit))}${hit.damage ? t(" for {damage}", { damage: hit.damage }) : ""}`);
   return `${what(t, first, whom)}${then.length ? t(", then {list}", { list: then.join(t(" and ", { context: "table.hand.join.and" })) }) : ""}`;
 }
 
@@ -172,7 +176,7 @@ function spellReaction(
     prompt,
     target,
     aimedIntent({ card: "reaction", feature: spell, spell, slotLevel: slot?.level ?? null }, hit),
-    { type: "spell", rules: typeof rules === "function" ? rules(level) : rules, resource: free?.free ? free.line : slot ? slotLine(slot, t) : t("No slots"), icon: { kind: "spell", key: spell, family: null }, ...spellFace(spell, target), ...(target !== "none" && facts?.range.kind === "feet" ? { range: reachLabel(facts.range.feet, t) } : {}), ...answering(hit) },
+    { type: "spell", rules: typeof rules === "function" ? rules(level) : rules, resource: free?.free ? free.line : slot ? slotLine(slot, t) : t("No slots"), icon: { kind: "spell", key: spell, family: null }, ...spellFace(spell, target, t), ...(target !== "none" && facts?.range.kind === "feet" ? { range: reachLabel(facts.range.feet, t) } : {}), ...answering(hit) },
   );
   const problem = (refusal: ToolError | null): Gate => (refusal ? { reason: refusal.error, spent: false } : null);
   const fallen = droppedByThisHit(sheet, hit) && reactionTimingOf(published) === "answers";
@@ -190,8 +194,8 @@ function spellReaction(
 
 // A reaction spell card's glyph and the words beside it, as a spell card
 // from the fan wears them (issue 845).
-function spellFace(spell: string, target: HandTarget): Pick<HandCard, "glyph" | "targetWords"> {
-  const words = spellTargetWords({ target });
+function spellFace(spell: string, target: HandTarget, t: Translator): Pick<HandCard, "glyph" | "targetWords"> {
+  const words = spellTargetWords({ target }, t);
   return { glyph: namedSpellGlyph(spell), ...(words ? { targetWords: words } : {}) };
 }
 
@@ -228,14 +232,14 @@ function ringReactions(
           {
             type: "spell",
             rules: typeof rules === "function" ? rules(entry.level) : rules,
-            resource: t("Level {level}", { level: entry.level }),
+            resource: t("Level {level}", { level: entry.level, context: "table.hand.group.spellLevel" }),
             icon: { kind: "spell", key: spell, family: null },
-            ...spellFace(spell, target),
+            ...spellFace(spell, target, t),
             ...(target !== "none" && facts?.range.kind === "feet" ? { range: reachLabel(facts.range.feet, t) } : {}),
             ...answering(hit),
           },
         ),
-        ringBarrierGate(sheet, ring),
+        ringBarrierGate(sheet, ring, t),
         fallen ? stoodGate(sheet, turn, hit, t) : standingGate(sheet, turn, "reaction", t),
         costGate("reaction", turn, fallen ? asTheyStood(sheet, hit) : sheet, spell, t),
       ),
@@ -389,7 +393,7 @@ export function reactionCards(
     const state = sheet.resources[id];
     return Boolean(state) && state.max > state.used;
   };
-  const rulesOf = (guidance: string) => guidance.split(". ")[0].replace(/\.?$/, ".");
+  const locale = t.locale ?? "en";
 
   const mine = hits.filter((hit) => hit.characterId === sheet.id && hit.hit);
   // A bonus to AC that holds only when something does (situational-bonus.ts):
@@ -459,9 +463,9 @@ export function reactionCards(
         });
       }
       if (hit.attackerId && !answered(hit, "Hellish Rebuke")) {
-        const rebuke = spellReaction(t, sheet, turn, "Hellish Rebuke", prompt, (level) => t("{attacker} makes a DEX save against {dice} fire.", { attacker: hit.attacker, dice: `${level + 1}d10` }), "enemy", hit, tail(hit), spells);
+        const rebuke = spellReaction(t, sheet, turn, "Hellish Rebuke", prompt, (level) => t("{attacker} makes a DEX save against {dice} fire.", { attacker: hitWords(t, hit).attacker, dice: `${level + 1}d10` }), "enemy", hit, tail(hit), spells);
         if (rebuke) cards.push(rebuke);
-        cards.push(...ringReactions(t, sheet, turn, "Hellish Rebuke", prompt, (level) => t("{attacker} makes a DEX save against {dice} fire.", { attacker: hit.attacker, dice: `${level + 1}d10` }), "enemy", hit, tail(hit)));
+        cards.push(...ringReactions(t, sheet, turn, "Hellish Rebuke", prompt, (level) => t("{attacker} makes a DEX save against {dice} fire.", { attacker: hitWords(t, hit).attacker, dice: `${level + 1}d10` }), "enemy", hit, tail(hit)));
       }
     }
     if (hit.source === "fall" && holdsFeature(sheet, "slow fall")) {
@@ -494,7 +498,7 @@ export function reactionCards(
   const vowed = vowedFoe(sheet);
   if (vowed && holdsFeature(sheet, "soul of vengeance")) {
     for (const hit of hits.filter((entry) => entry.source === "attack" && entry.attackerId === vowed && inReach(feet, entry.attackerId, SOUL_OF_VENGEANCE_FT))) {
-      feature(hit, "Soul of Vengeance", t("{attacker} attacked under your vow", { attacker: hit.attacker }), t("A melee attack back at the creature under your vow."), "enemy", { range: reachLabel(SOUL_OF_VENGEANCE_FT, t) });
+      feature(hit, "Soul of Vengeance", t("{attacker} attacked under your vow", { attacker: hitWords(t, hit).attacker }), t("A melee attack back at the creature under your vow."), "enemy", { range: reachLabel(SOUL_OF_VENGEANCE_FT, t) });
     }
   }
 
@@ -510,8 +514,8 @@ export function reactionCards(
         id,
         held.name,
         save.characterId === sheet.id && self === "you"
-          ? t("You made the {ability} save {forcer} forced", { ability: save.ability.toUpperCase(), forcer: save.forcer })
-          : t("{saver} made the {ability} save {forcer} forced", { saver, ability: save.ability.toUpperCase(), forcer: save.forcer }),
+          ? t("You made the {ability} save {forcer} forced", { ability: t(save.ability.toUpperCase()), forcer: save.forcer })
+          : t("{saver} made the {ability} save {forcer} forced", { saver, ability: t(save.ability.toUpperCase()), forcer: save.forcer }),
         "enemy",
         { card: "reaction", feature: held.name },
         {
@@ -527,26 +531,27 @@ export function reactionCards(
   for (const counter of HIT_ANSWER_COUNTERS) {
     const def = resourceDef(counter.id);
     if (!def || !counterLeft(counter.id)) continue;
+    const rules = handRuleSummary(resourceGuidance(counter.id, locale) ?? def.guidance, locale);
     if (counter.whileHolding && !sheet.conditions.some((entry) => textKey(entry) === counter.whileHolding)) continue;
     if (counter.atZero && sheet.currentHp > 0) continue;
     const dropped = sheet.currentHp <= 0;
     if (dropped && sheet.deathSaves?.dead) continue;
     // Warding Maneuver's melee weapon or shield, as the engine asks it.
     const gate: Gate = counter.armed && !wieldsMeleeOrShield(sheet)
-      ? { reason: t("{feature} needs {name} wielding a melee weapon or a shield.", { feature: def.displayName, name: sheet.name }), spent: false }
+      ? { reason: t("{feature} needs {name} wielding a melee weapon or a shield.", { feature: resourceDisplayName(counter.id, locale) ?? def.displayName, name: sheet.name }), spent: false }
       : null;
     for (const hit of mine) {
       if (counter.attackOnly && hit.source !== "attack") continue;
       // Taken as the hit that drops them lands: one that found them down
       // already is not it (reaction-counters.ts droppedByFreshHit).
       if (counter.atZero && hit.stood && !hit.stood.up) continue;
-      feature(hit, def.displayName, what(t, hit, self), rulesOf(def.guidance), "none", { fallen: dropped && (counter.atZero || counter.answersDrop), gate });
+      feature(hit, def.displayName, what(t, hit, self), rules, "none", { fallen: dropped && (counter.atZero || counter.answersDrop), gate });
     }
     if (counter.ally) {
       for (const hit of hits) {
         const ally = party.find((entry) => entry.id === hit.characterId);
         if (ally && ally.id !== sheet.id && hit.hit && hit.source === "attack" && inReach(feet, hit.characterId, counter.rangeFt) && !hidden(unseenMap, hit.characterId)) {
-          feature(hit, def.displayName, what(t, hit, ally.name), rulesOf(def.guidance), "ally", { gate, range: reachLabel(counter.rangeFt, t) });
+          feature(hit, def.displayName, what(t, hit, ally.name), rules, "ally", { gate, range: reachLabel(counter.rangeFt, t) });
         }
       }
     }
@@ -646,9 +651,9 @@ export function reactionCards(
   // turn's end, a save forced, damage, a cast (hand-react-triggers.ts).
   cards.push(...triggerCards(sheet, turn, hits, saveList, (id, reach) => inReach(feet, id, reach), unseen, t));
   // A ward of Bastion of Law the character carries, spent off an open blow (hand-ar-ws-ward.ts).
-  cards.push(...wardCards(sheet, turn, hits));
+  cards.push(...wardCards(sheet, turn, hits, t));
   // The move a Glamour bard's mantle lends (hand-feature-doors.ts).
-  cards.push(...mantleStrideCards(sheet, turn));
+  cards.push(...mantleStrideCards(sheet, turn, t));
   return cards;
 }
 

@@ -185,7 +185,7 @@ export function MapLayersPanel({
                             >
                               {entry.name}
                               <span className="ml-1 text-[9px] text-stone-500">{entry.detail}</span>
-                              {entry.dmOnly ? <span className="ml-1 text-[9px] text-violet-300">GM</span> : null}
+                              {entry.dmOnly ? <span className="ml-1 text-[9px] text-violet-300">{t("GM")}</span> : null}
                             </button>
                             {canEdit && entry.ref.kind !== "doors" ? (
                               <button

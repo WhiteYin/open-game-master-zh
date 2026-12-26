@@ -67,9 +67,26 @@ const STARTER_ONE_SHOT_TR = {
   ].join("\n\n"),
 };
 
+const STARTER_ONE_SHOT_ZH = {
+  title: "马罗渡口的哑钟",
+  tagline: "为新手准备的一晚冒险，备有预设英雄。",
+  description:
+    "马罗渡口是个只有四十口人的河边村庄。两百年来，山丘上的礼拜堂每到整点便会敲钟。三个夜晚前，钟声突然停了。守堂人从此不见踪影，渡船入夜也不再开行。村议会悬赏查明缘由，每人可得二十枚金币。你们在黄昏抵达，河面刚刚起雾。",
+  theme: "雾锁的河村、山丘上的礼拜堂和堂下的墓穴",
+  outline: [
+    "单次冒险，一晚三幕。场景简短，每隔几段就让队伍做一次决定，第三幕结束故事。全程维持 1 级，不升级。",
+    "真相：守堂人奥尔多·梅林为偿还走私贩的债，偷了礼拜堂的钟。姻亲、摆渡人塔姆帮他把钟放进堂下积水的墓穴，打算运到下游卖掉。第二晚奥尔多独自回去搬钟，惊动亡者，死后成了在墓穴游荡的食尸鬼。塔姆心虚害怕，正在撒谎。",
+    "第一幕，暮色中的村庄。精明而疲惫的赫斯克大娘代表村议会提出委托。守堂人的空屋里有账本，几笔欠款被划掉，旁边画着走私贩的鱼钩标记。渡口的塔姆躲避众人的目光。对他游说或洞悉成功，便能得知欠债一事。失败时队伍仍可带着账本去礼拜堂。鼓励探究，别让线索断掉。",
+    "第二幕，礼拜堂与墓穴。钟绳切口平整，拖痕通往墓穴阶梯，底层黑水没膝。依次遭遇藏骨室的巨鼠群、阶梯上的绳套陷阱（察觉 DC 12 可发现，触发造成 1d6 伤害），以及钟室里守着铜钟的食尸鬼奥尔多。四位 1 级英雄足以应战，若只有两三人，给他们诱敌入水或闩门的机会。奥尔多颈上仍挂着守堂人的钥匙。提前暗示食尸鬼能使人麻痹。",
+    "第三幕，真相大白。找回钟后，由英雄决定怎样讲述真相。揭发塔姆，议会就会放逐他，渡口得另找人手。包庇他，钟声虽会再响，债务却会追到下游，留待下次冒险。无论如何，黎明钟声响起。以钟声飘过河面收尾，问每位玩家打算怎么花那二十枚金币。",
+    "基调是河畔的哥特式微恐，借雾气与灯光营造气氛，避免血腥描写。人物有议员赫斯克大娘、摆渡人塔姆·里尔、守堂人奥尔多·梅林，以及开旅店的佩尔寡妇。她知道村里所有人的闲事，愿用消息换人帮忙修炉子。",
+  ].join("\n\n"),
+};
+
 // The seed the creator reads: the request’s language, English by default,
 // so an English table’s stored premise and spine stay English.
 export function starterSeedFor(locale: Locale) {
+  if (locale === "zh") return { ...STARTER_ONE_SHOT, ...STARTER_ONE_SHOT_ZH };
   if (locale === "fr") return { ...STARTER_ONE_SHOT, ...STARTER_ONE_SHOT_FR };
   if (locale === "tr") return { ...STARTER_ONE_SHOT, ...STARTER_ONE_SHOT_TR };
   return STARTER_ONE_SHOT;
@@ -91,6 +108,7 @@ export function createStarterCampaign(userId: string, options: { solo: boolean; 
       genre: "high_fantasy",
       campaignLength: "short",
       ...(options.locale === "tr" ? { tableLanguage: "turkish" } : {}),
+      ...(options.locale === "zh" ? { tableLanguage: "chinese" } : {}),
       ttsEnabled: options.narration ?? true,
       // The outline is written below, before anyone presses Begin, so the
       // setup pass stands aside (src/lib/dm/setup.ts runs only for a table

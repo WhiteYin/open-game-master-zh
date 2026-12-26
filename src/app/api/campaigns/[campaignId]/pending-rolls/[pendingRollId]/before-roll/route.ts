@@ -56,20 +56,20 @@ export async function POST(
   const { use } = parsed.data;
   const feature = BEFORE_ROLL_FEATURES[use];
   if (pending.thrown) {
-    return Response.json({ error: `The dice have already landed, and ${feature} is used before the roll.` }, { status: 409 });
+    return Response.json({ error: requestT(request)("The dice have already landed, and {feature} is used before the roll.", { feature: String(feature) }) }, { status: 409 });
   }
   const sheet = pending.characterId ? getSheetById(pending.characterId) : null;
   // Whoever plays the character now: a stand-in for its own player (issue
   // 997) is asked for its rolls, and plays its features on them.
   if (!sheet || playerIdOf(sheet) !== context.user.id) {
-    return Response.json({ error: `Only the character's own player uses their ${feature}.` }, { status: 403 });
+    return Response.json({ error: requestT(request)("Only the character's own player uses their {feature}.", { feature: String(feature) }) }, { status: 403 });
   }
   // Asked again as the button is pressed: the use, the reaction, the omen
   // and, for Restore Balance, the disadvantage the roll is about to have.
   const used = pending.carry?.before ?? [];
   const offered = ownBeforeRollChoices(sheet, { kind: pending.kind, expression: pending.expression, reactionFree: reactionFreeFor(campaignId, sheet.id), used });
   if (pending.attack || !offered.some((choice) => choice.id === use)) {
-    return Response.json({ error: `${feature} is not on offer for this roll: it is spent, the reaction is, or the roll has nothing for it to change.` }, { status: 409 });
+    return Response.json({ error: requestT(request)("{feature} is not on offer for this roll: it is spent, the reaction is, or the roll has nothing for it to change.", { feature: String(feature) }) }, { status: 409 });
   }
   const expression = use === "restore_balance" ? singleD20Expression(pending.expression) : `${pending.expression}+1d${OMEN_SIDES}`;
   // The roll first, so a roll resolved a moment ago never costs the use.

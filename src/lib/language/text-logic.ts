@@ -624,6 +624,13 @@ const TABLE_NARRATION_SIGNALS: Record<string, Set<string>> = {
 };
 
 export function mostlyEnglishNarration(text: string, language: string): boolean {
+  // The opening turn of a language switch may echo a whole English scene.
+  // Keep mixed prose with established character names out of the retry.
+  if (language === "chinese") {
+    const han = text.match(/\p{Script=Han}/gu)?.length ?? 0;
+    const latin = text.match(/[a-z]/gi)?.length ?? 0;
+    return latin >= 36 && latin > han * 10 && words(text).filter((word) => EN_NARRATION_SIGNALS.has(word.toLowerCase())).length >= 3;
+  }
   const own = Object.hasOwn(TABLE_NARRATION_SIGNALS, language) ? TABLE_NARRATION_SIGNALS[language] : null;
   if (!own) return false;
   const tokens = words(text).map((token) => language === "turkish" ? tableLowerCase(token, language) : textKey(token));

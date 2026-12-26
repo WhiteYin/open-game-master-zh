@@ -1,3 +1,4 @@
+import { requestT } from "@/lib/request-locale";
 import { currentUser, unauthorized } from "@/lib/auth";
 import { getWorkshopForUser } from "@/lib/db/workshops";
 import { listWorkshopSnapshots } from "@/lib/db/workshop-snapshots";
@@ -15,7 +16,7 @@ export async function GET(_request: Request, { params }: { params: Promise<{ wor
   }
   const { workshopId } = await params;
   if (!getWorkshopForUser(workshopId, user.id)) {
-    return Response.json({ error: "Workshop not found." }, { status: 404 });
+    return Response.json({ error: requestT(_request)("Workshop not found.") }, { status: 404 });
   }
   return Response.json({ snapshots: listWorkshopSnapshots(workshopId) });
 }

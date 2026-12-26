@@ -1,3 +1,4 @@
+import { requestT } from "@/lib/request-locale";
 import { z } from "zod";
 import { currentUser, unauthorized } from "@/lib/auth";
 import { previewSources, runRulesDesk } from "@/lib/reference/desk";
@@ -33,7 +34,7 @@ export async function POST(request: Request) {
   const raw = await request.json().catch(() => ({}));
   const parsed = askSchema.safeParse(raw);
   if (!parsed.success) {
-    return Response.json({ error: "Ask a question first." }, { status: 400 });
+    return Response.json({ error: requestT(request)("Ask a question first.") }, { status: 400 });
   }
   const result = await runRulesDesk({ userId: user.id, question: parsed.data.question });
   if ("error" in result) {

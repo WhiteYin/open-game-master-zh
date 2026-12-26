@@ -127,7 +127,7 @@ function ArtSlot({
           <p className="truncate text-xs text-stone-200">{label}</p>
           <p className="text-[10px] text-stone-500">
             {t(KIND_KEY[slot.kind])}
-            {dataUrl ? `, ${Math.max(1, Math.round(dataUrlBytes(dataUrl) / 1024))} KB` : ""}
+            {dataUrl ? t(", {value} KB", { value: String(Math.max(1, Math.round(dataUrlBytes(dataUrl) / 1024))) }) : ""}
           </p>
         </div>
         {dataUrl ? (

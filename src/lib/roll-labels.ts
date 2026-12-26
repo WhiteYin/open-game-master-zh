@@ -13,7 +13,7 @@ import { hasMessage, type Locale } from "./i18n/translate.ts";
 // shows them passes its translator.
 
 import type { HazardKind, StoredRoll } from "@/lib/db/rolls";
-import { contentName } from "@/lib/content/names";
+import { combatantName, contentName } from "@/lib/content/names";
 import { textKey } from "@/lib/language/text-logic";
 import type { RollParts } from "@/lib/roll-parts";
 import { storedSkillLabel, SRD_SKILLS, skillLabel } from "@/lib/srd/skill-labels";
@@ -33,7 +33,7 @@ export function personsNoteWords(t: T, raw: string, rolls: readonly (Worded & Pi
   const byId = new Map(rolls.map(roll => [roll.id, roll]));
   const reading = rollsSentence(source, run => {
     const roll = byId.get(run.firstId)!;
-    const named = rollerName(roll, sheetName(roll.characterId));
+    const named = shownRoller(t, roll, sheetName(roll.characterId));
     const who = named ?? t(roll.requestedBy === "dm" ? "The GM" : "A player");
     const detail = run.detail ? rollDetailWords(t, roll, rollFront(roll, sheetName(roll.characterId))) : "";
     const kinds = run.kinds.map(kind => t(kind, { context: "roll.record.kind" })).join(t(" and "));
@@ -64,7 +64,12 @@ function personsChangeWords(t: T, raw: string): string {
     for (const [pattern, key, fields] of patterns) {
       const match = pattern.exec(rest);
       if (!match) continue;
-      read.push(t(key, Object.fromEntries(fields.map((field, index) => [field, match[index + 1]]))));
+      const values = Object.fromEntries(fields.map((field, index) => [field, match[index + 1]]));
+      if (values.names && t.locale === "zh") {
+        // Only the falls/flees lists are enemies. HP lines name heroes.
+        values.names = values.names.split(/, | and /).map((name) => combatantName({ kind: "enemy", name }, "zh")).join("、");
+      }
+      read.push(t(key, values));
       rest = rest.slice(match[0].length);
       consumed = true;
       break;
@@ -232,6 +237,7 @@ function shownRoller(t: T, roll: Pick<StoredRoll, "attacker">, sheetName: string
   if (by?.kind === "hazard" && by.hazard === "gm") {
     return t("The GM");
   }
+  if (by?.kind === "enemy") return combatantName(by, t.locale ?? "en");
   return rollerName(roll, sheetName);
 }
 
@@ -266,7 +272,9 @@ export function rollKindLabel(t: T, kind: string): string {
 export function rollCardLabel(t: T, roll: Worded, sheetName: string | undefined): string {
   const who = shownRoller(t, roll, sheetName);
   const detail = rollDetailWords(t, roll, who ? rollFront(roll, sheetName) : null, spaced);
-  return `${who ? `${who} · ` : ""}${rollKindLabel(t, roll.kind)}${detail ? ` (${detail})` : ""}`;
+  const kind = rollKindLabel(t, roll.kind);
+  const suffix = detail && (t.locale !== "zh" || detail !== kind) ? ` (${detail})` : "";
+  return `${who ? `${who} · ` : ""}${kind}${suffix}`;
 }
 
 // Cinematic mode's roll pill, up to the dice: "Goblin · Club vs Aria".

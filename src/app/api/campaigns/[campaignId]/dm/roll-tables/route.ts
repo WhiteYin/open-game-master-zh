@@ -1,3 +1,4 @@
+import { requestT } from "@/lib/request-locale";
 import { z } from "zod";
 import { readProvenance } from "@/lib/provenance/provenance-logic";
 import { isErrorResponse, requireDm } from "@/lib/campaign-api";
@@ -49,11 +50,11 @@ export async function POST(
   }
   const parsed = createSchema.safeParse(await request.json().catch(() => ({})));
   if (!parsed.success) {
-    return Response.json({ error: "A table needs a name and some rows." }, { status: 400 });
+    return Response.json({ error: requestT(request)("A table needs a name and some rows.") }, { status: 400 });
   }
   const entries = parseRollTable(parsed.data.text).slice(0, TABLE_MAX_ENTRIES);
   if (!entries.length) {
-    return Response.json({ error: "No rows found in that." }, { status: 400 });
+    return Response.json({ error: requestT(request)("No rows found in that.") }, { status: 400 });
   }
   // A row that rolls back onto this table, or a count the dice cannot roll,
   // is refused here where the author can fix it (roll-table-nest-logic.ts).

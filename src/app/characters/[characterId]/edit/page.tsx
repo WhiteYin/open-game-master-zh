@@ -109,7 +109,7 @@ function EditCharacterInner({ characterId }: { characterId: string }) {
       }
       navigateTo(`/characters/${characterId}`);
     } catch {
-      setError("Could not reach the server.");
+      setError(t("Could not reach the server."));
     } finally {
       setBusy(false);
     }
@@ -126,7 +126,7 @@ function EditCharacterInner({ characterId }: { characterId: string }) {
     try {
       const response = await fetch(`/api/characters/${characterId}`, { method: "DELETE" }).catch(() => null);
       if (!response?.ok) {
-        setError(`${character.name} was not deleted. Check the connection and try again.`);
+        setError(t("{name} was not deleted. Check the connection and try again.", { name: character.name }));
         return;
       }
       navigateTo(copyOf ? `/characters/${copyOf}` : "/characters");
@@ -192,7 +192,7 @@ function EditCharacterInner({ characterId }: { characterId: string }) {
               disabled={discarding || busy}
               className={cn(ui.btnSmall, "text-xs")}
             >
-              {discarding ? "Deleting..." : "Discard this copy"}
+              {discarding ? t("Deleting...") : t("Discard this copy")}
             </button>
           </div>
         ) : null}

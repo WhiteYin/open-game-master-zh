@@ -58,7 +58,7 @@ export async function POST(
   if ((raw as { action?: unknown }).action === "accept") {
     const parsed = acceptSchema.safeParse(raw);
     if (!parsed.success) {
-      return Response.json({ error: "Invalid accept request." }, { status: 400 });
+      return Response.json({ error: requestT(request)("Invalid accept request.") }, { status: 400 });
     }
     if (!steersStory(context)) {
       return Response.json(
@@ -68,11 +68,11 @@ export async function POST(
     }
     const message = getCampaignMessage(parsed.data.messageId);
     if (!message || message.campaignId !== campaignId) {
-      return Response.json({ error: "Message not found." }, { status: 404 });
+      return Response.json({ error: requestT(request)("Message not found.") }, { status: 404 });
     }
     if (message.authorType !== "dm") {
       return Response.json(
-        { error: "Only GM narration can be rewritten." },
+        { error: requestT(request)("Only GM narration can be rewritten.") },
         { status: 400 },
       );
     }
@@ -87,7 +87,7 @@ export async function POST(
       userId: context.user.id,
     });
     if (!updated) {
-      return Response.json({ error: "Could not update the message." }, { status: 500 });
+      return Response.json({ error: requestT(request)("Could not update the message.") }, { status: 500 });
     }
     publishPersisted(campaignId, "message_updated", { message: updated });
     refreshNarrationAudio(context.campaign, updated);
@@ -96,7 +96,7 @@ export async function POST(
 
   const parsed = runSchema.safeParse(raw);
   if (!parsed.success) {
-    return Response.json({ error: "Invalid lore-check request." }, { status: 400 });
+    return Response.json({ error: requestT(request)("Invalid lore-check request.") }, { status: 400 });
   }
   const result = await runLoreCheck({
     campaignId,

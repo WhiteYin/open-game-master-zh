@@ -1,5 +1,6 @@
 "use client";
 
+import { useT } from "@/lib/locale";
 import { useMemo, useState } from "react";
 import { Loader2, Swords } from "lucide-react";
 import { Dialog } from "@/components/ui/Dialog";
@@ -44,6 +45,7 @@ export function DeployOpeningDialog({
   onCancel: () => void;
   onDeploy: (options: Record<string, unknown>) => void;
 }) {
+  const uiText = useT();
   const capabilities = useCapabilities();
   const fields = useMemo(() => {
     const entry = ADJUDICATIONS.find((candidate) => candidate.name === "start_encounter");
@@ -64,10 +66,10 @@ export function DeployOpeningDialog({
       onOpenChange={(next) => {
         if (!next) onCancel();
       }}
-      title={`Deploy ${name}`}
+      title={uiText("Deploy {name}", { name: String(name) })}
       icon={<Swords className="size-5 text-amber-300" aria-hidden="true" />}
     >
-      <p className="mb-3 text-xs leading-snug text-stone-400">How the fight opens. Leave a field empty and it opens as you prepared it.</p>
+      <p className="mb-3 text-xs leading-snug text-stone-400">{uiText("How the fight opens. Leave a field empty and it opens as you prepared it.")}</p>
       {/* A div per field, not a label: the kit controls hold several buttons,
           and each carries the field's name (DmActionForm.tsx). */}
       <div className="space-y-2.5">
@@ -81,7 +83,7 @@ export function DeployOpeningDialog({
       </div>
       <div className="mt-4 flex flex-wrap items-center justify-end gap-2">
         <button type="button" onClick={onCancel} className={cn(ui.btnSecondary, "min-h-10")} disabled={busy}>
-          Cancel
+          {uiText("Cancel")}
         </button>
         <button
           type="button"
@@ -91,7 +93,7 @@ export function DeployOpeningDialog({
           className={cn(ui.btnPrimary, "min-h-10")}
         >
           {busy ? <Loader2 className="size-4 animate-spin" aria-hidden="true" /> : <Swords className="size-4" aria-hidden="true" />}
-          Deploy
+          {uiText("Deploy")}
         </button>
       </div>
     </Dialog>

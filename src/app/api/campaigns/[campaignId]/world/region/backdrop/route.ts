@@ -1,3 +1,4 @@
+import { requestT } from "@/lib/request-locale";
 import { isErrorResponse, requireStoryAuthority } from "@/lib/campaign-api";
 import { askedRealm, backdropFromAtlas, unlinkRegionMap } from "@/lib/db/atlas-region";
 import { publishEphemeral } from "@/lib/events";
@@ -32,12 +33,12 @@ export async function POST(request: Request, { params }: { params: Promise<{ cam
   }
   const parsed = backdropSchema.safeParse(await request.json().catch(() => ({})));
   if (!parsed.success) {
-    return Response.json({ error: "Name the map." }, { status: 400 });
+    return Response.json({ error: requestT(request)("Name the map.") }, { status: 400 });
   }
   const raw = parsed.data;
   const mapId = typeof raw.mapId === "string" ? raw.mapId.trim().slice(0, 80) : "";
   if (!mapId) {
-    return Response.json({ error: "Name the map." }, { status: 400 });
+    return Response.json({ error: requestT(request)("Name the map.") }, { status: 400 });
   }
   const realm = askedRealm(campaignId, raw.realmId);
   if ("error" in realm) {

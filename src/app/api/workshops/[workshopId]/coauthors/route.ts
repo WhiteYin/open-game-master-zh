@@ -1,3 +1,4 @@
+import { requestT } from "@/lib/request-locale";
 import { z } from "zod";
 import { currentUser, unauthorized } from "@/lib/auth";
 import { getWorkshopForEditor } from "@/lib/db/workshops";
@@ -23,11 +24,11 @@ const inviteSchema = z.union([
   z.object({ username: z.string().trim().min(1).max(64) }),
 ]);
 
-async function resolve(workshopId: string) {
+async function resolve(request: Request, workshopId: string) {
   const user = await currentUser();
   if (!user) return { error: unauthorized() };
   const workshop = getWorkshopForEditor(workshopId, user.id);
-  if (!workshop) return { error: Response.json({ error: "Workshop not found." }, { status: 404 }) };
+  if (!workshop) return { error: Response.json({ error: requestT(request)("Workshop not found.") }, { status: 404 }) };
   return { user, workshop };
 }
 
@@ -42,14 +43,14 @@ function listing(workshop: { id: string; ownerUserId: string; access: "owner" | 
 
 export async function GET(_request: Request, { params }: { params: Promise<{ workshopId: string }> }) {
   const { workshopId } = await params;
-  const resolved = await resolve(workshopId);
+  const resolved = await resolve(_request, workshopId);
   if (resolved.error) return resolved.error;
   return Response.json(listing(resolved.workshop, resolved.user.id));
 }
 
 export async function POST(request: Request, { params }: { params: Promise<{ workshopId: string }> }) {
   const { workshopId } = await params;
-  const resolved = await resolve(workshopId);
+  const resolved = await resolve(request, workshopId);
   if (resolved.error) return resolved.error;
   const { user, workshop } = resolved;
   if (!mayDo(workshop.access, "manage_coauthors")) {
@@ -57,13 +58,13 @@ export async function POST(request: Request, { params }: { params: Promise<{ wor
   }
   const parsed = inviteSchema.safeParse(await request.json().catch(() => ({})));
   if (!parsed.success) {
-    return Response.json({ error: "Pick a friend, or enter the name they sign in with." }, { status: 400 });
+    return Response.json({ error: requestT(request)("Pick a friend, or enter the name they sign in with.") }, { status: 400 });
   }
   let username: string;
   if ("userId" in parsed.data) {
     const friend = areFriends(user.id, parsed.data.userId) ? getUserById(parsed.data.userId) : null;
     if (!friend) {
-      return Response.json({ error: "Pick someone from your friends, or enter the name they sign in with." }, { status: 400 });
+      return Response.json({ error: requestT(request)("Pick someone from your friends, or enter the name they sign in with.") }, { status: 400 });
     }
     username = friend.username;
   } else {
@@ -71,7 +72,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ wor
     const gate = checkLogin(throttle);
     if (gate.blocked) {
       return Response.json(
-        { error: `Too many invites by name. Try again in ${gate.retryAfterSec}s.` },
+        { error: requestT(request)("Too many invites by name. Try again in {retryAfterSec}s.", { retryAfterSec: String(gate.retryAfterSec) }) },
         { status: 429, headers: { "Retry-After": String(gate.retryAfterSec) } },
       );
     }

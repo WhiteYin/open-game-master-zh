@@ -1,3 +1,4 @@
+import { requestT } from "@/lib/request-locale";
 import { isErrorResponse, requireStoryAuthority } from "@/lib/campaign-api";
 import { nextSessionFor } from "@/lib/db/next-session";
 
@@ -16,7 +17,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ camp
     return context;
   }
   if (context.campaign.kind === "workshop") {
-    return Response.json({ error: "A workshop has no next session yet: bring it into a campaign first." }, { status: 400 });
+    return Response.json({ error: requestT(request)("A workshop has no next session yet: bring it into a campaign first.") }, { status: 400 });
   }
   return Response.json({ title: context.campaign.title, sheet: nextSessionFor(context.campaign) });
 }

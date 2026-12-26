@@ -178,7 +178,7 @@ function droppedMessage(t: (key: string, vars?: Record<string, string | number>)
   const list = drops.map((drop) => {
     const dropKey = textKey(drop.label);
     const label = DROP_LABELS[dropKey] ? t(DROP_LABELS[dropKey]) : drop.label;
-    return `${label} ${droppedName(drop)}`;
+    return `${label} ${t(droppedName(drop))}`;
   });
   const joiner = t("and");
   const named =
@@ -190,7 +190,7 @@ function droppedMessage(t: (key: string, vars?: Record<string, string | number>)
   if (because === "content pack") {
     return t("The content pack's rows set aside {named}.", { named }) + where;
   }
-  return tp("Changing the {because} set aside {named}: it no longer fits.", "Changing the {because} set aside {named}: they no longer fit.", { count: list.length, because, named }) + where;
+  return tp("Changing the {because} set aside {named}: it no longer fits.", "Changing the {because} set aside {named}: they no longer fit.", { count: list.length, because: t(because), named }) + where;
 }
 
 // Full character creation flow as a six-step wizard: class, ancestry and

@@ -25,7 +25,7 @@ import { HandSuggestButton, readFightPicks } from "@/app/campaigns/[campaignId]/
 import { HandSuggestContext } from "@/app/campaigns/[campaignId]/HandSuggestMarks";
 import { useHints } from "@/lib/hints-pref";
 import { useSuggest } from "@/app/campaigns/[campaignId]/useSuggest";
-import { deadAllyTargets, handTargets } from "@/app/campaigns/[campaignId]/handTargets";
+import { actionTargets, deadAllyTargets, handTargets } from "@/app/campaigns/[campaignId]/handTargets";
 import { useHandCoversBoard } from "@/app/campaigns/[campaignId]/useDocked";
 import { holdPendingCards, useHandChoices, useHandPending } from "@/app/campaigns/[campaignId]/useHandChoices";
 import { deriveHand, waitingHand, type HandCard, type HandGearContext } from "@/lib/battlemap/hand";
@@ -98,8 +98,7 @@ const FOLD_MS = 420;
 // argument, so a language switch rewords the whole hand at once.
 type Translator = (key: string, vars?: Record<string, string | number>) => string;
 
-// What a shared casting is counted in (HandCard.shares.unit), for the share
-// row's words. English and French both pluralize these with a plain "s".
+// A native panel steps one projectile at a time. Use the aim bar’s unit names.
 const SHARE_UNIT_KEY: Record<NonNullable<HandCard["shares"]>["unit"], string> = {
   dart: "dart",
   ray: "ray",
@@ -142,18 +141,18 @@ function shareControl(t: Translator, card: HandCard, aim: HandAim, offered: Hand
   const list = shareList(card, aim, { shares });
   const count = (id: string) => list.find((share) => share.id === id)?.count ?? 0;
   const left = rule.stack ? count(aim.id) - 1 : rule.count - list.length;
-  const unit = (n: number) => `${t(SHARE_UNIT_KEY[rule.unit])}${n === 1 ? "" : "s"}`;
+  const unit = t(SHARE_UNIT_KEY[rule.unit], { context: "table.hand.projectile" });
   const others = offered.filter((target) => target.id !== aim.id);
   const options = rule.stack
     ? others.flatMap((target) => [
         {
           value: `${target.id}:+`,
-          label: t("One more {unit} on {name} ({count})", { unit: unit(1), name: target.name, count: count(target.id) }),
-          disabled: left > 0 ? null : t("Every {unit} is placed.", { unit: unit(1) }),
+          label: t("One more {unit} on {name} ({count})", { unit, name: target.name, count: count(target.id) }),
+          disabled: left > 0 ? null : t("Every {unit} is placed.", { unit }),
         },
         {
           value: `${target.id}:-`,
-          label: t("One fewer {unit} on {name}", { unit: unit(1), name: target.name }),
+          label: t("One fewer {unit} on {name}", { unit, name: target.name }),
           disabled: count(target.id) ? null : t("{name} has none.", { name: target.name }),
         },
       ])
@@ -163,7 +162,7 @@ function shareControl(t: Translator, card: HandCard, aim: HandAim, offered: Hand
       });
   return {
     id: "hand-share",
-    label: rule.stack ? t("Share out the {unit}s", { unit: unit(1) }) : t("Who else it takes (up to {count})", { count: rule.count }),
+    label: rule.stack ? t("Share out the {unit}s", { unit }) : t("Who else it takes (up to {count})", { count: rule.count }),
     disabled: null,
     options,
   };
@@ -537,7 +536,8 @@ function HandInner({
   // The options, trigger, choice and area the card carries; the board hears
   // of the raised card from here too (useHandChoices.ts).
   const { choices, resetChoices, barProps } = useHandChoices(raised, aim);
-  const sentence = picked ? composeSentence(picked, aim, attachedRiders, choices) : "";
+  const posted = useMemo(() => actionTargets(encounter.enemies, aim, choices), [encounter.enemies, aim, choices]);
+  const sentence = picked ? composeSentence(picked, posted.aim, attachedRiders, posted.choices) : "";
   const displaySentence = picked ? composeDisplaySentence(picked, aim, attachedRiders, choices, t, locale) : "";
   const rows = useMemo(
     () => (picked ? previewRows(picked, aim ?? (picked.target === "enemy" ? defaultAim : null), conditions, choices, t, locale) : []),
@@ -756,7 +756,7 @@ function HandInner({
     if (inputBlocked && picked.cost !== "reaction" && picked.intent.card !== "reaction") { say(blockedReason); return; }
     if (!handReady(picked, aim, choices)) { say(picked.asks === "trigger" && !choices.trigger?.trim() ? t("Name the trigger first.") : picked.summon && !choices.choice ? t("Choose the creature first.") : t("Pick a target or an area first.")); return; }
     if (picked.compose) {
-      toComposer(sentence);
+      toComposer(displaySentence);
       return;
     }
     commitBusy.current = true;
@@ -779,7 +779,7 @@ function HandInner({
                 content: sentence,
                 kind: "do",
                 characterId: picked.actor?.id ?? sheet?.id,
-                intent: intentBody(raised ?? picked, aim, attachedRiders, choices),
+                intent: intentBody(raised ?? picked, posted.aim, attachedRiders, posted.choices),
                 ...(concentrationAck ? { concentrationAck } : {}),
               }),
             });
@@ -832,6 +832,7 @@ function HandInner({
           cost: picked.cost,
           attack: picked.intent.card === "attack" || picked.intent.card === "rider",
           name: picked.name,
+          displayName: cardDisplayName(picked, locale),
           signature,
           interaction: picked.interaction === true,
         });
@@ -862,7 +863,7 @@ function HandInner({
       commitBusy.current = false;
       setSending(false);
     }
-  }, [picked, raised, sheet, sending, sentence, campaignId, aim, attachedRiders, choices, signature, setPending, onReactionSent, boardName, setInput, clearAim, say, toComposer, inputBlocked, blockedReason, boardNative, turnHeld, t, suggestAsking, clearSuggest, noticeKey]);
+  }, [picked, raised, sheet, sending, sentence, displaySentence, posted, locale, campaignId, aim, attachedRiders, choices, signature, setPending, onReactionSent, boardName, setInput, clearAim, say, toComposer, inputBlocked, blockedReason, boardNative, turnHeld, t, suggestAsking, clearSuggest, noticeKey]);
 
   const nativePanel = useMemo<BoardPanel | null>(() => {
     if (!boardNative) return null;
@@ -915,7 +916,7 @@ function HandInner({
   }, [campaignId, sheet?.id, signature]);
 
   useEffect(() => {
-    window.dispatchEvent(new CustomEvent(HAND_BOARD_STATUS_EVENT, { detail: { campaignId, sending: sending && !boardSwap, notice: notice || (waiting ? t("Waiting for the DM to resolve {name}.", { name: waiting.name }) : ""), panel: nativePanel, signature: nativeSignature } }));
+    window.dispatchEvent(new CustomEvent(HAND_BOARD_STATUS_EVENT, { detail: { campaignId, sending: sending && !boardSwap, notice: notice || (waiting ? t("Waiting for the DM to resolve {name}.", { name: waiting.displayName ?? waiting.name }) : ""), panel: nativePanel, signature: nativeSignature } }));
   }, [campaignId, sending, boardSwap, notice, waiting, nativePanel, nativeSignature, t]);
 
   useEffect(() => {
@@ -949,7 +950,7 @@ function HandInner({
         }
         case "hand-area-clear": barProps.onClearArea(); break;
         case "hand-play": void commit(); break;
-        case "hand-edit": toComposer(sentence); setBoardNative(false); break;
+        case "hand-edit": toComposer(displaySentence); setBoardNative(false); break;
         case "hand-back": {
           boardTarget.current = aim?.id ?? null;
           setBoardChoices(picked?.intent.card === "attack" ? "attack" : picked?.intent.card === "spell" ? "cast" : null);
@@ -960,7 +961,7 @@ function HandInner({
     };
     window.addEventListener(HAND_BOARD_CONTROL_EVENT, receive);
     return () => window.removeEventListener(HAND_BOARD_CONTROL_EVENT, receive);
-  }, [campaignId, nativeSignature, nativePanel, sending, boardSwap, cards, pick, barProps, commit, toComposer, sentence, aim, picked, clearAim, boardChoices, offered]);
+  }, [campaignId, nativeSignature, nativePanel, sending, boardSwap, cards, pick, barProps, commit, toComposer, displaySentence, aim, picked, clearAim, boardChoices, offered]);
 
   useEffect(() => {
     const leave = (event: Event) => {
@@ -1164,7 +1165,12 @@ function HandInner({
         ) : null}
         {/* For a screen reader, which cannot see a rim: what was picked. */}
         <span role="status" className="sr-only">
-          {marks.size ? t("Suggested for this turn: {moves}.", { moves: suggested.map((entry) => (entry.target && entry.target.kind !== "self" ? t("{card} on {target}", { card: entry.card.name, target: entry.target.name }) : entry.card.name)).join("; ") }) : ""}
+          {marks.size ? t("Suggested for this turn: {moves}.", {
+            moves: suggested.map((entry) => {
+              const card = cardDisplayName(entry.card, locale);
+              return entry.target && entry.target.kind !== "self" ? t("{card} on {target}", { card, target: entry.target.name }) : card;
+            }).join(locale === "zh" ? "，" : "; "),
+          }) : ""}
         </span>
         <span className="hand-head-side ml-auto flex flex-wrap items-center justify-end gap-1">
           {reactionsOnly ? null : <HandPips pips={pips} flurryStrikes={turn.flurryStrikes} />}
@@ -1358,7 +1364,7 @@ function HandInner({
               // does not hold it (the engine's canAct judges it instead).
               blocked={inputBlocked && picked.cost !== "reaction" && picked.intent.card !== "reaction" ? blockedReason : null}
               onBack={releaseAim}
-              onEdit={() => toComposer(sentence)}
+              onEdit={() => toComposer(displaySentence)}
               onCommit={() => void commit()}
               suggestion={pickedWhy}
             />

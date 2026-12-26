@@ -1,3 +1,4 @@
+import { requestT } from "@/lib/request-locale";
 import { z } from "zod";
 import { currentUser, unauthorized } from "@/lib/auth";
 import { isErrorResponse, requirePrepAuthority } from "@/lib/campaign-api";
@@ -57,13 +58,13 @@ export async function POST(request: Request) {
   const support = addonSupport();
   if (!support.supported) return Response.json({ error: support.reason }, { status: 400 });
   const parsed = bodySchema.safeParse(await request.json().catch(() => ({})));
-  if (!parsed.success) return Response.json({ error: "That is not a run this server knows how to start." }, { status: 400 });
+  if (!parsed.success) return Response.json({ error: requestT(request)("That is not a run this server knows how to start.") }, { status: 400 });
   const body = parsed.data;
 
   if (body.kind === "workshop-import") {
     if (!canCreateCampaigns(user)) return campaignCreationRefusal();
     const upload = uploadFor(body.uploadId, user.id);
-    if (!upload) return Response.json({ error: "That upload is not open. Send the file again." }, { status: 404 });
+    if (!upload) return Response.json({ error: requestT(request)("That upload is not open. Send the file again.") }, { status: 404 });
     const started = await startImport({ user, addonId: body.addonId, importerId: body.importerId, upload, options: body.options });
     if (!started.ok) return Response.json({ error: started.error }, { status: started.status });
     return Response.json({ task: taskView(started.task) });

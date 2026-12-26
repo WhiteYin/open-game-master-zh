@@ -5,6 +5,7 @@
 // sorcerer origin's own spell replaced (src/lib/dm/ar-ws-origin-swap.ts). Keeping
 // what is held is the default; nothing is sent until a new option is picked.
 
+import { useT } from "@/lib/locale";
 import { cn } from "@/lib/cn";
 import type { ChangeOffer, LevelUpChange } from "@/lib/srd/level-up-changes";
 
@@ -24,26 +25,27 @@ function Chip({ picked, label, onClick }: { picked: boolean; label: string; onCl
 }
 
 export function LevelUpChangePick({ offer, change, onChange }: { offer: ChangeOffer; change: LevelUpChange | null; onChange: (next: LevelUpChange | null) => void }) {
+  const uiText = useT();
   const from = offer.kind === "choice" ? offer.from : change?.from ?? "";
   const shown = (name: string) => offer.shown[name] ?? name;
   const options = offer.kind === "replace" && change ? (offer.optionsFor?.[change.from] ?? offer.options) : offer.options;
   return (
-    <div role="group" aria-label={`Change ${offer.label}`} className="reveal mt-3">
+    <div role="group" aria-label={uiText("Change {label}", { label: String(offer.label) })} className="reveal mt-3">
       <p className="mb-1 text-xs uppercase tracking-wide text-amber-200/80">
-        {offer.kind === "choice" ? `${offer.label}: keep ${shown(offer.from)}, or change it with this level` : offer.froms.length === 1 ? `${offer.label}: keep ${shown(offer.froms[0])}, or give it up for another` : `${offer.label}: keep them all, or give one up for another`}
+        {offer.kind === "choice" ? uiText("{label}: keep {value}, or change it with this level", { label: String(offer.label), value: String(shown(offer.from)) }) : offer.froms.length === 1 ? uiText("{label}: keep {value}, or give it up for another", { label: String(offer.label), value: String(shown(offer.froms[0])) }) : uiText("{label}: keep them all, or give one up for another", { label: String(offer.label) })}
       </p>
       {offer.kind === "replace" && offer.note ? <p className="mb-1 text-xs text-stone-400">{offer.note}</p> : null}
       {offer.kind === "replace" ? (
         <div className="stagger-pop mb-1.5 flex flex-wrap gap-1.5">
-          <Chip picked={!change} label={offer.froms.length === 1 ? `Keep ${shown(offer.froms[0])}` : "Keep all"} onClick={() => onChange(null)} />
+          <Chip picked={!change} label={offer.froms.length === 1 ? uiText("Keep {value}", { value: String(shown(offer.froms[0])) }) : uiText("Keep all")} onClick={() => onChange(null)} />
           {offer.froms.map((name) => (
-            <Chip key={name} picked={change?.from === name} label={`Give up ${shown(name)}`} onClick={() => onChange(change?.from === name ? null : { from: name, to: "" })} />
+            <Chip key={name} picked={change?.from === name} label={uiText("Give up {value}", { value: String(shown(name)) })} onClick={() => onChange(change?.from === name ? null : { from: name, to: "" })} />
           ))}
         </div>
       ) : null}
       {offer.kind === "choice" || change ? (
         <div className="stagger-pop flex max-h-56 flex-wrap gap-1.5 overflow-y-auto pr-1">
-          {offer.kind === "choice" ? <Chip picked={!change} label={`Keep ${shown(offer.from)}`} onClick={() => onChange(null)} /> : null}
+          {offer.kind === "choice" ? <Chip picked={!change} label={uiText("Keep {value}", { value: String(shown(offer.from)) })} onClick={() => onChange(null)} /> : null}
           {options.map((name) => (
             <Chip key={name} picked={change?.to === name} label={shown(name)} onClick={() => onChange({ from, to: name })} />
           ))}

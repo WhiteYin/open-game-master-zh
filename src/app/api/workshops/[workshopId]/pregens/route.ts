@@ -1,3 +1,4 @@
+import { requestT } from "@/lib/request-locale";
 import { z } from "zod";
 import { currentUser, unauthorized } from "@/lib/auth";
 import { listPregens, setCharacterWorkshop, setPregenOffered } from "@/lib/db/characters";
@@ -15,14 +16,14 @@ export const dynamic = "force-dynamic";
 const bodySchema = z.object({ characterId: z.string().min(1).max(80) });
 const offerSchema = bodySchema.extend({ offered: z.boolean() });
 
-async function resolve(workshopId: string) {
+async function resolve(request: Request, workshopId: string) {
   const user = await currentUser();
   if (!user) {
     return { error: unauthorized() };
   }
   const workshop = getWorkshopForEditor(workshopId, user.id);
   if (!workshop) {
-    return { error: Response.json({ error: "Workshop not found." }, { status: 404 }) };
+    return { error: Response.json({ error: requestT(request)("Workshop not found.") }, { status: 404 }) };
   }
   // Pregens are library characters filed under the workshop, kept on its
   // owner's shelf: a co-author works on the owner's, as with Homebrew.
@@ -34,7 +35,7 @@ export async function GET(
   { params }: { params: Promise<{ workshopId: string }> },
 ) {
   const { workshopId } = await params;
-  const resolved = await resolve(workshopId);
+  const resolved = await resolve(_request, workshopId);
   if (resolved.error) {
     return resolved.error;
   }
@@ -50,13 +51,13 @@ export async function POST(
   { params }: { params: Promise<{ workshopId: string }> },
 ) {
   const { workshopId } = await params;
-  const resolved = await resolve(workshopId);
+  const resolved = await resolve(request, workshopId);
   if (resolved.error) {
     return resolved.error;
   }
   const parsed = bodySchema.safeParse(await request.json().catch(() => ({})));
   if (!parsed.success) {
-    return Response.json({ error: "Pick a character." }, { status: 400 });
+    return Response.json({ error: requestT(request)("Pick a character.") }, { status: 400 });
   }
   const character = setCharacterWorkshop(
     resolved.shelfId,
@@ -64,7 +65,7 @@ export async function POST(
     resolved.workshop.id,
   );
   if (!character) {
-    return Response.json({ error: "That character is not in your library." }, { status: 404 });
+    return Response.json({ error: requestT(request)("That character is not in your library.") }, { status: 404 });
   }
   return Response.json({
     pregens: listPregens(resolved.shelfId, resolved.workshop.id).map(publicPregen),
@@ -79,22 +80,22 @@ export async function PATCH(
   { params }: { params: Promise<{ workshopId: string }> },
 ) {
   const { workshopId } = await params;
-  const resolved = await resolve(workshopId);
+  const resolved = await resolve(request, workshopId);
   if (resolved.error) {
     return resolved.error;
   }
   const parsed = offerSchema.safeParse(await request.json().catch(() => ({})));
   if (!parsed.success) {
-    return Response.json({ error: "Pick a pregen and whether to offer it." }, { status: 400 });
+    return Response.json({ error: requestT(request)("Pick a pregen and whether to offer it.") }, { status: 400 });
   }
   const listed = listPregens(resolved.shelfId, resolved.workshop.id).find(
     (character) => character.id === parsed.data.characterId,
   );
   if (!listed) {
-    return Response.json({ error: "That character is not on this roster." }, { status: 404 });
+    return Response.json({ error: requestT(request)("That character is not on this roster.") }, { status: 404 });
   }
   if (parsed.data.offered && listed.role === "companion") {
-    return Response.json({ error: `${listed.name} is an ally the GM plays, so players cannot take them.` }, { status: 400 });
+    return Response.json({ error: requestT(request)("{name} is an ally the GM plays, so players cannot take them.", { name: String(listed.name) }) }, { status: 400 });
   }
   setPregenOffered(resolved.shelfId, listed.id, parsed.data.offered);
   return Response.json({
@@ -108,19 +109,19 @@ export async function DELETE(
   { params }: { params: Promise<{ workshopId: string }> },
 ) {
   const { workshopId } = await params;
-  const resolved = await resolve(workshopId);
+  const resolved = await resolve(request, workshopId);
   if (resolved.error) {
     return resolved.error;
   }
   const parsed = bodySchema.safeParse(await request.json().catch(() => ({})));
   if (!parsed.success) {
-    return Response.json({ error: "Pick a character." }, { status: 400 });
+    return Response.json({ error: requestT(request)("Pick a character.") }, { status: 400 });
   }
   const listed = listPregens(resolved.shelfId, resolved.workshop.id).some(
     (character) => character.id === parsed.data.characterId,
   );
   if (!listed) {
-    return Response.json({ error: "That character is not on this roster." }, { status: 404 });
+    return Response.json({ error: requestT(request)("That character is not on this roster.") }, { status: 404 });
   }
   setCharacterWorkshop(resolved.shelfId, parsed.data.characterId, "");
   return Response.json({

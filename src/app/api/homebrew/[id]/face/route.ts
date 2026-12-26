@@ -1,3 +1,4 @@
+import { requestT } from "@/lib/request-locale";
 import { z } from "zod";
 import { currentUser, unauthorized } from "@/lib/auth";
 import { speciesFace } from "@/lib/db/species-faces";
@@ -34,7 +35,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
     w: query.get("w") ?? undefined,
   });
   if (!parsed.success) {
-    return Response.json({ error: "Ask for a look (feminine, masculine or neutral), a class, a genre and a width of 256 or 1024." }, { status: 400 });
+    return Response.json({ error: requestT(request)("Ask for a look (feminine, masculine or neutral), a class, a genre and a width of 256 or 1024.") }, { status: 400 });
   }
   const { look, w, ...rest } = parsed.data;
   const target = speciesFace({ userId: user.id }, id, { ...rest, gender: genderOfLook(look) }, w === "1024" ? 1024 : 256);

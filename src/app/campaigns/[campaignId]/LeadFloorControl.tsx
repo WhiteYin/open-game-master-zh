@@ -1,5 +1,6 @@
 "use client";
 
+import { combatantName } from "@/lib/content/names";
 import { Check, Loader2 } from "lucide-react";
 import { useState } from "react";
 import { cn } from "@/lib/cn";
@@ -190,7 +191,7 @@ export function LeadFloorControl({
                     )}
                   >
                     {index > 0 ? " > " : ""}
-                    {entry.name}
+                    {combatantName(entry, t.locale)}
                     {entry.reflex ? <sup className="motion-pop ml-0.5 text-[9px] text-amber-300">{extraTurnTag(entry)?.short}</sup> : null}
                   </span>
                 ))}

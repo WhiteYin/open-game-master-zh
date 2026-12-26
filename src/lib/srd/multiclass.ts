@@ -231,7 +231,11 @@ export function describePrereqT(t: T, classId: string): string {
 
 // The proficiencies a second class grants, in the reader's words.
 export function describeGrantT(t: T, grant: MulticlassGrant): string {
-  const parts = [...grant.armor, ...grant.weapons, ...grant.tools];
+  const parts = [
+    ...grant.armor.map((name) => t(name, { context: "multiclass.armor" })),
+    ...grant.weapons.map((name) => t(name, { context: "multiclass.weapon" })),
+    ...grant.tools.map((name) => t(name, { context: "multiclass.tool" })),
+  ];
   if (grant.skillChoice) {
     parts.push(t(grant.skillChoice.from.length ? "one skill from its class list" : "one skill of your choice"));
   }
@@ -244,23 +248,26 @@ export function describeGrantT(t: T, grant: MulticlassGrant): string {
 export function canMulticlassInto(
   sheet: ClassListSource & { abilities: AbilityScores },
   classId: string,
+  words?: { t: T; classLabel: (name: string) => string },
 ): { ok: boolean; error?: string } {
   const klass = findClass(classId);
   if (!klass) {
-    return { ok: false, error: `Unknown class "${classId}".` };
+    return { ok: false, error: words ? words.t('Unknown class "{class}".', { class: classId }) : `Unknown class "${classId}".` };
   }
   const classList = classListFor(sheet);
   const wanted = classId.trim().toLowerCase();
   if (classList.some((entry) => entry.id.toLowerCase() === wanted)) {
-    return { ok: false, error: `They already have levels in ${klass.name}.` };
+    return { ok: false, error: words ? words.t("They already have levels in {class}.", { class: words.classLabel(klass.name) }) : `They already have levels in ${klass.name}.` };
   }
   if (classList.length >= MULTICLASS_CAP) {
-    return { ok: false, error: `At most ${MULTICLASS_CAP} classes per character.` };
+    return { ok: false, error: words ? words.t("At most {count} classes per character.", { count: MULTICLASS_CAP }) : `At most ${MULTICLASS_CAP} classes per character.` };
   }
   if (!meetsPrereq(sheet.abilities, classId)) {
     return {
       ok: false,
-      error: `Multiclassing into ${klass.name} requires ${describePrereq(classId)}.`,
+      error: words
+        ? words.t("Multiclassing into {class} requires {prereq}.", { class: words.classLabel(klass.name), prereq: describePrereqT(words.t, classId) })
+        : `Multiclassing into ${klass.name} requires ${describePrereq(classId)}.`,
     };
   }
   for (const entry of classList) {
@@ -268,7 +275,9 @@ export function canMulticlassInto(
       const held = findClass(entry.id)?.name ?? entry.id;
       return {
         ok: false,
-        error: `Leaving ${held} for another class requires ${describePrereq(entry.id)} (RAW checks both directions).`,
+        error: words
+          ? words.t("Leaving {class} for another class requires {prereq} (RAW checks both directions).", { class: words.classLabel(held), prereq: describePrereqT(words.t, entry.id) })
+          : `Leaving ${held} for another class requires ${describePrereq(entry.id)} (RAW checks both directions).`,
       };
     }
   }

@@ -1,6 +1,9 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { useLocale } from "@/lib/locale";
+import type { Locale } from "@/lib/messages-logic";
+import { contentReadingData, type ContentReading } from "@/lib/content/published-reading-logic";
 import { handSpellsToLookUp, type SpellFact } from "@/lib/battlemap/hand";
 import type { CharacterSheet } from "@/lib/schemas/sheet";
 import { normalizeSpellMech } from "@/lib/homebrew/gear";
@@ -30,6 +33,7 @@ type SpellResult = {
   source?: string;
   documentSlug?: string;
   data: Record<string, unknown>;
+  reading?: ContentReading;
   // Played from mechanics the app read and nobody checked (issue #570).
   bestEffort?: boolean;
 };
@@ -38,9 +42,12 @@ type SpellResult = {
 // is looked up again (spell-pool-cache.ts).
 const cache = handSpellCache;
 
-function toFact(entry: SpellResult): SpellFact {
+function toFact(entry: SpellResult, locale: Locale): SpellFact {
   const text = (value: unknown) => (typeof value === "string" ? value : "");
   const homebrew = entry.source === "homebrew";
+  // Keep the original prose for the parser. A matching published reading
+  // goes only to the card's full-text section, never into the roll rules.
+  const shown = !homebrew && entry.reading ? contentReadingData(entry) : undefined;
   const mech = homebrew ? normalizeSpellMech(entry.data.mech, entry.level) : null;
   const runsAs = homebrew ? text(entry.data.runsAs) : "";
   return {
@@ -50,6 +57,7 @@ function toFact(entry: SpellResult): SpellFact {
     range: text(entry.data.range),
     desc: text(entry.data.desc),
     higherLevel: text(entry.data.higher_level),
+    ...(shown ? { reading: { locale, desc: text(shown.desc), higherLevel: text(shown.higher_level) } } : {}),
     concentration: entry.concentration,
     ...(entry.bestEffort ? { bestEffort: true } : {}),
     ...(mech ? { mech } : {}),
@@ -72,8 +80,8 @@ function toFact(entry: SpellResult): SpellFact {
   };
 }
 
-async function lookUp(name: string, campaignId: string | null): Promise<SpellFact | null> {
-  const response = await fetch(`/api/content/spells?q=${encodeURIComponent(name)}&limit=8&held=1${scopeQuery(campaignId, "&")}`);
+async function lookUp(name: string, campaignId: string | null, locale: Locale): Promise<SpellFact | null> {
+  const response = await fetch(`/api/content/spells?q=${encodeURIComponent(name)}&limit=8&held=1${scopeQuery(campaignId, "&")}`, { headers: { "X-Odm-Locale": locale } });
   if (!response.ok) return null;
   const body = (await response.json()) as { results?: SpellResult[] };
   const wanted = textKey(name);
@@ -82,15 +90,17 @@ async function lookUp(name: string, campaignId: string | null): Promise<SpellFac
   );
   // The SRD's own wording is what the engine's parsers were written against.
   const best = exact.find((entry) => entry.documentSlug !== "a5e") ?? exact[0];
-  return best ? toFact(best) : null;
+  return best ? toFact(best, locale) : null;
 }
 
 export function useHandSpells(sheet: CharacterSheet | null): Record<string, SpellFact> {
   const names = useMemo(() => (sheet ? handSpellsToLookUp(sheet) : []), [sheet]);
   const wanted = names.map(textKey).join("|");
-  // Cached per table: two tables may each have a spell of the same name.
+  // Tables may have different spells by the same name. A language switch
+  // must not show a reading cached for the preceding language either.
+  const locale = useLocale();
   const campaignId = sheet?.campaignId ?? null;
-  const scope = campaignId ?? "library";
+  const scope = `${locale}|${campaignId ?? "library"}`;
   const [version, setVersion] = useState(0);
 
   useEffect(() => {
@@ -100,7 +110,7 @@ export function useHandSpells(sheet: CharacterSheet | null): Record<string, Spel
     void Promise.all(
       missing.map(async (key) => {
         try {
-          rememberHandSpell(`${scope}|${key}`, await lookUp(key, campaignId));
+          rememberHandSpell(`${scope}|${key}`, await lookUp(key, campaignId, locale));
         } catch {
           // Offline or refused: left out of the cache so a later turn retries.
         }
@@ -111,7 +121,7 @@ export function useHandSpells(sheet: CharacterSheet | null): Record<string, Spel
     return () => {
       live = false;
     };
-  }, [wanted, scope, campaignId]);
+  }, [wanted, scope, campaignId, locale]);
 
   return useMemo(() => {
     const out: Record<string, SpellFact> = {};

@@ -1,3 +1,4 @@
+import { requestT } from "@/lib/request-locale";
 import { z } from "zod";
 import { isErrorResponse, requireDm } from "@/lib/campaign-api";
 import { getRollTable, listRollTables, markDrawn } from "@/lib/db/roll-tables";
@@ -41,11 +42,11 @@ export async function POST(
   }
   const table = getRollTable(tableId);
   if (!table || table.campaignId !== campaignId) {
-    return Response.json({ error: "No such table." }, { status: 404 });
+    return Response.json({ error: requestT(request)("No such table.") }, { status: 404 });
   }
   const die = dieForTable(table.entries);
   if (die < 1) {
-    return Response.json({ error: "That table has no rows to roll on." }, { status: 400 });
+    return Response.json({ error: requestT(request)("That table has no rows to roll on.") }, { status: 400 });
   }
   const parsed = rollSchema.safeParse(await request.json().catch(() => ({})));
   const visibility = parsed.success ? parsed.data.visibility : "dm";
@@ -57,7 +58,7 @@ export async function POST(
     const left = remainingResults(table.entries, table.drawn);
     if (!left.length) {
       return Response.json(
-        { error: "Every result on that table has been drawn. Reset it to deal again." },
+        { error: requestT(request)("Every result on that table has been drawn. Reset it to deal again.") },
         { status: 409 },
       );
     }

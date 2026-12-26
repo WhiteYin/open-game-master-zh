@@ -1,3 +1,4 @@
+import { requestT } from "@/lib/request-locale";
 import { z } from "zod";
 import { isErrorResponse, requireAdmin } from "@/lib/admin-api";
 import { getReport, setReportStatus } from "@/lib/db/moderation";
@@ -17,11 +18,11 @@ export async function PATCH(
   }
   const { reportId } = await params;
   if (!getReport(reportId)) {
-    return Response.json({ error: "Report not found." }, { status: 404 });
+    return Response.json({ error: requestT(request)("Report not found.") }, { status: 404 });
   }
   const parsed = patchSchema.safeParse(await request.json().catch(() => ({})));
   if (!parsed.success) {
-    return Response.json({ error: "Invalid request." }, { status: 400 });
+    return Response.json({ error: requestT(request)("Invalid request.") }, { status: 400 });
   }
   return Response.json({ report: setReportStatus(reportId, parsed.data.status, admin.id) });
 }

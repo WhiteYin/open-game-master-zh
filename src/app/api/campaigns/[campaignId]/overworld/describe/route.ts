@@ -1,3 +1,4 @@
+import { requestT } from "@/lib/request-locale";
 import { z } from "zod";
 import { isErrorResponse, requireStoryAuthority } from "@/lib/campaign-api";
 import { describeOverworld } from "@/lib/dm/overworld-describe";
@@ -29,11 +30,11 @@ export async function POST(
   }
   const parsed = describeSchema.safeParse(await request.json().catch(() => ({})));
   if (!parsed.success) {
-    return Response.json({ error: "Describe the region first." }, { status: 400 });
+    return Response.json({ error: requestT(request)("Describe the region first.") }, { status: 400 });
   }
   const realm = getRealm(campaignId, parsed.data.realmId ?? partyRealm(campaignId));
   if (!realm) {
-    return Response.json({ error: "There is no such realm in this campaign." }, { status: 400 });
+    return Response.json({ error: requestT(request)("There is no such realm in this campaign.") }, { status: 400 });
   }
   const outcome = await trackUtilityCall(campaignId, "map", () =>
     describeOverworld(context.campaign, parsed.data.description, realm),

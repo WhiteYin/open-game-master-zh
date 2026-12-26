@@ -60,13 +60,13 @@ export async function POST(
     return Response.json({ error: t("That character is not at this table.") }, { status: 404 });
   }
   if (sheet.isCompanion) {
-    return Response.json({ error: `${sheet.name} is already an ally the GM plays.` }, { status: 409 });
+    return Response.json({ error: requestT(request)("{name} is already an ally the GM plays.", { name: String(sheet.name) }) }, { status: 409 });
   }
   const library = sheet.libraryCharacterId ? getCharacter(sheet.libraryCharacterId) : null;
   if (!library || library.role !== "companion") {
     return Response.json(
       {
-        error: `${sheet.name} is a player's character. Only a character whose library entry is an ally the GM plays can be handed to the GM.`,
+        error: requestT(request)("{name} is a player's character. Only a character whose library entry is an ally the GM plays can be handed to the GM.", { name: String(sheet.name) }),
       },
       { status: 403 },
     );
@@ -79,7 +79,7 @@ export async function POST(
   if (blocked) {
     return Response.json(
       {
-        error: `${sheet.name} cannot be handed to the GM yet. ${blocked.reason} ${blocked.remedy}`,
+        error: requestT(request)("{name} cannot be handed to the GM yet. {reason} {remedy}", { name: String(sheet.name), reason: String(blocked.reason), remedy: String(blocked.remedy) }),
         code: blocked.code,
         reason: blocked.reason,
         remedy: blocked.remedy,

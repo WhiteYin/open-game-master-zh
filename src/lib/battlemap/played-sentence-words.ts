@@ -13,24 +13,27 @@
 // to stand where the card puts them. Anything else is null, and the line is
 // shown as it was stored.
 import { chipName } from "@/lib/battlemap/hand-display";
-import { contentName } from "@/lib/content/names";
+import { combatantName, contentName } from "@/lib/content/names";
 import type { MessageIntent } from "@/lib/dm/intent-logic";
 import { READIED_WORDS } from "@/lib/dm/readied-kinds";
 import { hasMessage } from "@/lib/i18n/translate";
-import { pluralOf, translate, type Locale } from "@/lib/messages-logic";
+import { spellProjectileWords } from "@/lib/battlemap/spell-glyph-logic";
+import { translate, type Locale } from "@/lib/messages-logic";
 import { resourceName } from "@/lib/srd/class-resources";
 import { resourceDisplayName } from "@/lib/srd/class-resources-fr";
 
-type T = (key: string, vars?: Record<string, string | number>) => string;
+type T = ((key: string, vars?: Record<string, string | number>) => string) & { locale?: Locale };
 type Share = { id: string; name?: string; count: number };
 
 // The creatures sharing one casting: "Goblin 1 (2 darts) and Goblin 2 (1 dart)",
 // or "Kara, Rook and Sefa" with no unit. English with the English `t`.
-export function shareWords(list: Share[], unit: string | null, t: T): string {
-  const tp = pluralOf(t);
-  const held = (count: number) =>
-    unit === "dart" ? tp("{count} dart", "{count} darts", { count }) : unit === "ray" ? tp("{count} ray", "{count} rays", { count }) : tp("{count} beam", "{count} beams", { count });
-  const names = list.map((share) => (unit ? `${share.name ?? share.id} (${held(share.count)})` : share.name ?? share.id));
+export function shareWords(list: Share[], unit: string | null, t: T, kind?: string): string {
+  const names = list.map((share) => {
+    const name = share.name ? combatantName({ kind, name: share.name }, t.locale ?? "en") : share.id;
+    if (!unit) return name;
+    const amount = spellProjectileWords(unit, share.count, t);
+    return t.locale === "zh" ? `${name}（${amount}）` : `${name} (${amount})`;
+  });
   return names.length > 1 ? t("{head} and {tail}", { head: names.slice(0, -1).join(", "), tail: names.at(-1) ?? "" }) : names[0] ?? "";
 }
 
@@ -41,9 +44,11 @@ const enT: T = (key, vars) => translate("en", key, vars);
 function targetWords(intent: MessageIntent, t: T): Array<[english: string, shown: string]> {
   const out: Array<[string, string]> = [];
   const shares = intent.shares ?? [];
-  if (shares.length) for (const unit of [null, "dart", "ray", "beam"]) out.push([shareWords(shares, unit, enT), shareWords(shares, unit, t)]);
+  // A single recipient's name is also a prefix of "Goblin (3 darts)".
+  // Match the allocation first so the count isn't mistaken for an area.
+  if (shares.length) for (const unit of ["dart", "ray", "beam", null]) out.push([shareWords(shares, unit, enT), shareWords(shares, unit, t, intent.targetKind)]);
   if (intent.targetKind === "self") out.push(["myself", t("myself")]);
-  else if (intent.targetName) out.push([intent.targetName, intent.targetName]);
+  else if (intent.targetName) out.push([intent.targetName, combatantName({ kind: intent.targetKind, name: intent.targetName }, t.locale ?? "en")]);
   return out;
 }
 
@@ -75,6 +80,12 @@ const wordIn = (t: T, locale: Locale, word: string) => (hasMessage(locale, word)
 
 // The pick in brackets: the creatures a summoning calls, or a form's own label.
 function pickedWords(t: T, locale: Locale, inside: string, intent: MessageIntent): string {
+  if (locale === "zh" && intent.card === "feature") {
+    if (intent.resourceId === "Pact of the Blade" && inside !== "dismiss") return contentName("weapons", inside, locale);
+    if (["War Caster", "Master Scrivener", "Arcane Abeyance bead"].includes(intent.resourceId ?? "") && inside !== "Weapon") {
+      return contentName("spells", inside, locale);
+    }
+  }
   const creature = (name: string) => contentName("monsters", name, locale);
   if (intent.mix) {
     const parts = intent.mix.map((entry) => `${entry.count} ${creature(entry.variant)}`);
@@ -96,6 +107,13 @@ function laidWords(t: T, text: string): string | null {
 }
 
 const slotWords = (t: T, level: string | undefined) => (level ? ` ${t("using a level {level} slot", { level })}` : "");
+
+// English and the other space-separated catalogs include the leading space
+// in each optional clause. Chinese joins the clauses directly.
+export function castLine(t: T, parts: Record<string, string>): string {
+  const values = t.locale === "zh" ? Object.fromEntries(Object.entries(parts).map(([key, value]) => [key, value.trimStart()])) : parts;
+  return t("I cast {spell}{ring}{picked}{where}{laid}{how}{slot}.", values);
+}
 
 function spellSentence(t: T, locale: Locale, raw: string, intent: MessageIntent): string | null {
   const name = intent.spell;
@@ -134,7 +152,7 @@ function spellSentence(t: T, locale: Locale, raw: string, intent: MessageIntent)
   const laid = tail[1] ? laidWords(t, tail[1]) : "";
   if (laid === null) return null;
   return (
-    t("I cast {spell}{ring}{picked}{where}{laid}{how}{slot}.", {
+    castLine(t, {
       spell,
       ring,
       picked: pick.inside ? ` (${pickedWords(t, locale, pick.inside, intent)})` : "",
@@ -161,21 +179,34 @@ function reactionSentence(t: T, locale: Locale, raw: string, intent: MessageInte
   const lead = `I use ${intent.feature}`;
   if (!intent.feature || !raw.startsWith(lead)) return null;
   const target = takeTarget(raw.slice(lead.length), ["at", "for"], intent, t);
-  return target.rest === " as my reaction." ? t("I use {feature}{at} as my reaction.", { feature: chipName(intent.feature, locale), at: target.shown }) : null;
+  return target.rest === " as my reaction." ? t("I use {feature}{at} as my reaction.", { feature: featureWord(t, locale, intent.feature, undefined), at: target.shown }) : null;
 }
 
 // A feature card's name as its face shows it: the pool it spends when the
 // card is named after it, else the feature's own name.
 function featureWord(t: T, locale: Locale, name: string, resourceId: string | undefined): string {
-  if (resourceId && resourceName(resourceId) === name) return resourceDisplayName(resourceId, locale) ?? name;
+  if (resourceId && resourceName(resourceId) === name) {
+    const display = resourceDisplayName(resourceId, locale);
+    if (display) return display;
+    if (locale !== "zh") return name;
+  }
   const chip = chipName(name, locale);
   if (chip !== name) return chip;
   return hasMessage(locale, name, "table.hand.action") ? t(name, { context: "table.hand.action" }) : wordIn(t, locale, name);
 }
 
+export function featureLine(t: T, named: string, where: string, how: string): string {
+  return t("I use {named}{where}{how}.", t.locale === "zh"
+    ? { named, where: where.trimStart(), how: how.trimStart() }
+    : { named, where, how });
+}
+
 function featureSentence(t: T, locale: Locale, raw: string, intent: MessageIntent): string | null {
   const whole = /^I use (.+?)( as a bonus action)?\.$/.exec(raw);
   if (!whole) return null;
+  if (locale === "zh" && intent.resourceId === "Bastion of Law" && raw === "I use Bastion of Law for  dice.") {
+    return t("I use {named}{where} for  {unit}.", { named: t("Bastion of Law"), where: "", unit: t("dice", { context: "table.hand.amount" }) });
+  }
   let named = whole[1];
   let where = "";
   for (const [english, shown] of intent.targetKind === "self" && !intent.shares?.length ? [] : targetWords(intent, t)) {
@@ -184,32 +215,33 @@ function featureSentence(t: T, locale: Locale, raw: string, intent: MessageInten
     where = ` ${t("on {who}", { who: shown })}`;
     break;
   }
+  if (locale === "zh" && hasMessage(locale, named)) {
+    return featureLine(t, t(named), where, whole[2] ? t("as a bonus action") : "");
+  }
   const bracket = named.indexOf(" (");
   const pick = bracket > 0 ? takeBrackets(named.slice(bracket)) : null;
   const picked = pick?.inside && !pick.rest ? pick.inside : null;
   const name = picked ? named.slice(0, bracket) : named;
-  return t("I use {named}{where}{how}.", {
-    named: `${featureWord(t, locale, name, intent.resourceId)}${picked ? ` (${pickedWords(t, locale, picked, intent)})` : ""}`,
-    where,
-    how: whole[2] ? ` ${t("as a bonus action")}` : "",
-  });
+  const shown = `${featureWord(t, locale, name, intent.resourceId)}${picked ? ` (${pickedWords(t, locale, picked, intent)})` : ""}`;
+  return featureLine(t, shown, where, whole[2] ? ` ${t("as a bonus action")}` : "");
 }
 
 function gearSentence(t: T, locale: Locale, raw: string, intent: MessageIntent): string | null {
   const who = intent.targetKind === "self" ? "" : intent.targetName ?? "";
+  const shown = combatantName({ kind: intent.targetKind, name: who }, locale);
   const item = (name: string) => (name === "it" ? t("it") : contentName("items", name, locale));
   const between = (head: string, tail: string) => (raw.startsWith(head) && raw.endsWith(tail) && raw.length > head.length + tail.length ? raw.slice(head.length, raw.length - tail.length) : null);
   if (intent.action === "hand") {
     const given = between("I hand my ", ` to ${who || "my ally"}.`);
-    return given ? t("I hand my {item} to {who}.", { item: item(given), who: who || t("my ally") }) : null;
+    return given ? t("I hand my {item} to {who}.", { item: item(given), who: shown || t("my ally") }) : null;
   }
   if (intent.action !== "use") return null;
   const poured = who ? between(`I give ${who} my `, " to drink.") : null;
-  if (poured) return t("I give {who} my {item} to drink.", { who, item: item(poured) });
+  if (poured) return t("I give {who} my {item} to drink.", { who: shown, item: item(poured) });
   const drunk = between("I drink my ", ".");
   if (drunk) return t("I drink my {item}.", { item: item(drunk) });
   const usedOn = who ? between("I use my ", ` on ${who}.`) : null;
-  if (usedOn) return t("I use my {item} on {who}.", { who, item: item(usedOn) });
+  if (usedOn) return t("I use my {item} on {who}.", { who: shown, item: item(usedOn) });
   const used = between("I use my ", ".");
   return used ? t("I use my {item}.", { item: item(used) }) : null;
 }
@@ -232,7 +264,7 @@ function basicSentence(t: T, locale: Locale, raw: string, intent: MessageIntent)
     if (!raw.startsWith(lead)) return null;
     const tail = /^(?: as a bonus action \((.+)\))?\.$/.exec(raw.slice(lead.length));
     if (!tail) return null;
-    const shown = intent.targetName ?? t("the nearest enemy");
+    const shown = intent.targetName ? combatantName({ kind: intent.targetKind, name: intent.targetName }, locale) : t("the nearest enemy");
     if (!tail[1]) return intent.action === "grapple" ? t("I try to grapple {who}.", { who: shown }) : t("I shove {who}.", { who: shown });
     const bonus = ` ${t("as a bonus action ({route})", { route: wordIn(t, locale, tail[1]) }).trim()}`;
     return intent.action === "grapple" ? t("I try to grapple {who}{bonus}.", { who: shown, bonus }) : t("I shove {who}{bonus}.", { who: shown, bonus });

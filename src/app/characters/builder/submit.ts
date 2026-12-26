@@ -365,12 +365,12 @@ export function callingBlocks(
   }
   const slot = derived.optionSlots.find((entry) => entry.remaining > 0);
   if (slot) {
-    owed.push(block("options", t("Pick {count} more {option}.", { count: slot.remaining, option: slot.label.toLowerCase() })));
+    owed.push(block("options", t("Pick {count} more {option}.", { count: slot.remaining, option: t(slot.label).toLowerCase() })));
   }
   // A workshop subclass's own choice, as a pick-list's (issue #833).
   const choice = (derived.subclassChoiceSlots ?? []).find((entry) => !entry.chosen);
   if (choice) {
-    owed.push(block("options", `Pick your ${choice.label} (${choice.subclass}).`));
+    owed.push(block("options", t("Pick your {label} ({subclass}).", { label: t(choice.label), subclass: t(choice.subclass) })));
   }
   return owed;
 }
@@ -485,11 +485,11 @@ function deskBlocks(t: Translator, desk: DeskCounts, who: string): StepBlock[] {
         "spells",
         derived.spellbookAdvice !== null
           ? tp("Prepare {count} more spell from your spellbook.", "Prepare {count} more spells from your spellbook.", { count: spellsLeft })
-          : tp("Pick {count} more spell ({list}).", "Pick {count} more spells ({list}).", { count: spellsLeft, list: derived.spellAdvice.label }),
+          : tp("Pick {count} more spell ({list}).", "Pick {count} more spells ({list}).", { count: spellsLeft, list: t(derived.spellAdvice.label) }),
       ));
     }
     if (spellsOver > 0) {
-      owed.push(block("spells", tp("Remove {count} spell: the limit is {limit} {list}.", "Remove {count} spells: the limit is {limit} {list}.", { count: spellsOver, limit: derived.spellAdvice.count, list: derived.spellAdvice.label })));
+      owed.push(block("spells", tp("Remove {count} spell: the limit is {limit} {list}.", "Remove {count} spells: the limit is {limit} {list}.", { count: spellsOver, limit: derived.spellAdvice.count, list: t(derived.spellAdvice.label) })));
     }
   }
   // An Arcane Trickster's Mage Hand among the cantrips, once they are all

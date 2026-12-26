@@ -24,9 +24,9 @@ const actionSchema = z.object({
 // for the reason chip when the one who settled it overruled the AI. A vote
 // the last ballot settled offers no chip: the row is the raiser's, not the
 // last voter's.
-function settledAnswer(outcome: ReturnType<typeof settleRuling>, fallback?: RulingDispute, offerChip = true, t?: (key: string) => string) {
+function settledAnswer(request: Request, outcome: ReturnType<typeof settleRuling>, fallback?: RulingDispute, offerChip = true, t?: (key: string) => string) {
   if (!outcome) {
-    return fallback ? Response.json({ dispute: publicDispute(fallback) }) : Response.json({ error: t ? t("Already settled.") : "Already settled." }, { status: 400 });
+    return fallback ? Response.json({ dispute: publicDispute(fallback) }) : Response.json({ error: t ? t("Already settled.") : requestT(request)("Already settled.") }, { status: 400 });
   }
   const ids = offerChip && outcome.correctionId ? [outcome.correctionId] : [];
   return Response.json({ dispute: publicDispute(outcome.settled), ...correctionsField(ids) });
@@ -61,7 +61,7 @@ export async function POST(
     if (dispute.raisedByUserId !== context.user.id) {
       return Response.json({ error: t("Only whoever raised it can withdraw it.") }, { status: 403 });
     }
-    return settledAnswer(settleRuling(campaignId, dispute, "withdrawn", context.user.id, false), undefined, true, t);
+    return settledAnswer(request, settleRuling(campaignId, dispute, "withdrawn", context.user.id, false), undefined, true, t);
   }
 
   if (action === "cast") {
@@ -77,7 +77,7 @@ export async function POST(
     }
     const tally = tallyVotes(voted.votes, voted.voterIds);
     if (tally.outcome) {
-      return settledAnswer(settleRuling(campaignId, voted, tally.outcome, null, true), voted, false, t);
+      return settledAnswer(request, settleRuling(campaignId, voted, tally.outcome, null, true), voted, false, t);
     }
     publishPersisted(campaignId, "ruling_disputed", { dispute: publicDispute(voted) });
     return Response.json({ dispute: publicDispute(voted) });
@@ -100,7 +100,7 @@ export async function POST(
     }
     const tally = tallyVotes(opened.votes, opened.voterIds);
     if (tally.outcome) {
-      return settledAnswer(settleRuling(campaignId, opened, tally.outcome, context.user.id, true), opened, true, t);
+      return settledAnswer(request, settleRuling(campaignId, opened, tally.outcome, context.user.id, true), opened, true, t);
     }
     publishPersisted(campaignId, "ruling_disputed", { dispute: publicDispute(opened) });
     return Response.json({ dispute: publicDispute(opened) });
@@ -109,7 +109,7 @@ export async function POST(
     if (dispute.status !== "voting") {
       return Response.json({ error: t("There is no vote to count.") }, { status: 400 });
     }
-    return settledAnswer(settleRuling(campaignId, dispute, tallyEarly(dispute.votes, dispute.voterIds), context.user.id, true), undefined, true, t);
+    return settledAnswer(request, settleRuling(campaignId, dispute, tallyEarly(dispute.votes, dispute.voterIds), context.user.id, true), undefined, true, t);
   }
-  return settledAnswer(settleRuling(campaignId, dispute, action === "uphold" ? "upheld" : "overruled", context.user.id, false), undefined, true, t);
+  return settledAnswer(request, settleRuling(campaignId, dispute, action === "uphold" ? "upheld" : "overruled", context.user.id, false), undefined, true, t);
 }

@@ -1,3 +1,4 @@
+import { requestT } from "@/lib/request-locale";
 import { z } from "zod";
 import { isErrorResponse, requireStoryAuthority } from "@/lib/campaign-api";
 import { draftOutline, makeAsset } from "@/lib/dm/world-outline";
@@ -42,11 +43,11 @@ export async function POST(request: Request, { params }: { params: Promise<{ cam
     return context;
   }
   if (!isWorkshop(context.campaign)) {
-    return Response.json({ error: "A world is drafted from an idea in its workshop, not at the table." }, { status: 400 });
+    return Response.json({ error: requestT(request)("A world is drafted from an idea in its workshop, not at the table.") }, { status: 400 });
   }
   const parsed = bodySchema.safeParse(await request.json().catch(() => ({})));
   if (!parsed.success) {
-    return Response.json({ error: "That is not a step of drafting a world." }, { status: 400 });
+    return Response.json({ error: requestT(request)("That is not a step of drafting a world.") }, { status: 400 });
   }
   const body = parsed.data;
   if (body.step === "outline") {

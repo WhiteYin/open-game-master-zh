@@ -17,6 +17,7 @@ import { offSide, SideBadge } from "@/app/campaigns/[campaignId]/SideBadge";
 import { TakenOutStrip, useTakeOut } from "@/app/campaigns/[campaignId]/TakeOutOfFight";
 import { useLeaving } from "@/app/campaigns/[campaignId]/useLeaving";
 import { useT } from "@/lib/locale";
+import { combatantName } from "@/lib/content/names";
 
 // The quick buttons open the console's own forms, which carry the Hand's
 // card builders; loaded when a row opens, so the board (and the TV view,
@@ -213,11 +214,11 @@ export function DmInitiativePanel({
         // the next player's turn (src/lib/dm/enemies-due.ts).
         <div className="reveal space-y-1.5 rounded-md border border-red-900/60 bg-red-950/30 px-2 py-1.5">
           <p className="text-xs text-red-100">
-            {t("Enemy turns before {name}: ", { name: current?.name ?? t("the next player") })}
+            {t("Enemy turns before {name}: ", { name: current ? combatantName(current, t.locale) : t("the next player") })}
             {due.map((enemy, index) => (
               <span key={enemy.id} className={cn("transition-colors duration-[260ms]", enemy.acted && "text-stone-500 line-through")}>
                 {index ? ", " : ""}
-                {enemy.name}
+                {combatantName({ kind: "enemy", name: enemy.name }, t.locale)}
               </span>
             ))}
           </p>
@@ -277,11 +278,12 @@ export function DmInitiativePanel({
       ) : null}
       <ol className="space-y-1">
         {order.map(({ row: entry, key, index, leaving }) => {
+          const displayName = combatantName(entry, t.locale);
           if (leaving) {
             return (
               <li key={`gone-${key}`} aria-hidden="true" data-leaving="" className="reveal-height">
                 <div>
-                  <p className="truncate rounded-md border border-stone-800 px-2 py-3 text-xs text-stone-500">{entry.name}</p>
+                  <p className="truncate rounded-md border border-stone-800 px-2 py-3 text-xs text-stone-500">{displayName}</p>
                 </div>
               </li>
             );
@@ -311,7 +313,7 @@ export function DmInitiativePanel({
               </span>
               <TokenFace
                 candidates={faceOf?.(entry) ?? []}
-                name={entry.name}
+                name={displayName}
                 enemy={entry.kind === "enemy"}
                 className={cn(
                   "size-6 rounded-full border",
@@ -333,7 +335,7 @@ export function DmInitiativePanel({
                   entry.kind === "pc" && index !== encounter.turnIndex && "hover:text-amber-200",
                 )}
               >
-                {entry.name}
+                {displayName}
                 <span className="ml-1.5 text-[10px] text-stone-600">
                   {KIND_LABEL_KEYS[entry.kind] ? t(KIND_LABEL_KEYS[entry.kind]) : entry.kind}
                   {entry.hidden ? ` · ${t("hidden")}` : ""}
@@ -346,13 +348,13 @@ export function DmInitiativePanel({
               </button>
               {/* The row's four buttons travel together: on the name's line when
                   they fit, all on the next when they do not, never one left behind. */}
-              <span role="group" aria-label={t("Order controls for {name}", { name: entry.name })} className="ml-auto flex shrink-0 items-center">
+              <span role="group" aria-label={t("Order controls for {name}", { name: displayName })} className="ml-auto flex shrink-0 items-center">
                 {row ? (
                   <button
                     type="button"
                     aria-expanded={open}
                     onClick={() => setOpened(open ? null : row.key)}
-                    aria-label={t("Quick actions for {name}", { name: entry.name })}
+                    aria-label={t("Quick actions for {name}", { name: displayName })}
                     title={t("Quick actions: damage, healing, conditions")}
                     className={cn(ROW_ICON, open && "text-amber-300")}
                   >
@@ -363,7 +365,7 @@ export function DmInitiativePanel({
                   type="button"
                   disabled={busy}
                   onClick={() => void send({ op: "move", id: entry.id, direction: "up" })}
-                  aria-label={t("Move {name} up the order", { name: entry.name })}
+                  aria-label={t("Move {name} up the order", { name: displayName })}
                   title={t("Up the order")}
                   className={ROW_ICON}
                 >
@@ -373,7 +375,7 @@ export function DmInitiativePanel({
                   type="button"
                   disabled={busy}
                   onClick={() => void send({ op: "move", id: entry.id, direction: "down" })}
-                  aria-label={t("Move {name} down the order", { name: entry.name })}
+                  aria-label={t("Move {name} down the order", { name: displayName })}
                   title={t("Down the order")}
                   className={ROW_ICON}
                 >
@@ -383,7 +385,7 @@ export function DmInitiativePanel({
                   type="button"
                   disabled={busy}
                   onClick={() => void send({ op: "delay", id: entry.id })}
-                  aria-label={t("Delay {name} to the bottom of the round", { name: entry.name })}
+                  aria-label={t("Delay {name} to the bottom of the round", { name: displayName })}
                   title={t("Delay to the bottom of the round")}
                   className={ROW_ICON}
                 >
@@ -397,13 +399,13 @@ export function DmInitiativePanel({
                     // what somebody wants who fielded one too many.
                     const stays = entry.kind === "enemy" && takeOut.offered;
                     const question = stays
-                      ? t("Take {name} out of the order? They get no more turns, but stay on the board and in the fight. For a creature that should not be here at all, use Take out of the fight in its quick actions.", { name: entry.name })
-                      : t("Take {name} out of the order? They get no more turns in this fight.", { name: entry.name });
+                      ? t("Take {name} out of the order? They get no more turns, but stay on the board and in the fight. For a creature that should not be here at all, use Take out of the fight in its quick actions.", { name: displayName })
+                      : t("Take {name} out of the order? They get no more turns in this fight.", { name: displayName });
                     if (await appConfirm(question, { actionLabel: stays ? t("Out of the order") : t("Take out") })) {
                       void send({ op: "remove", id: entry.id });
                     }
                   }}
-                  aria-label={t("Take {name} out of the order", { name: entry.name })}
+                  aria-label={t("Take {name} out of the order", { name: displayName })}
                   title={t("Out of the order")}
                   className={cn(ROW_ICON, "hover:text-red-300")}
                 >

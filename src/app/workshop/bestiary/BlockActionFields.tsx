@@ -69,7 +69,7 @@ function AbilityRow({ ability, others, sharing, onChange, onRemove, conditionLis
     <div className="live-in grid gap-2 rounded-lg border border-stone-800 bg-stone-950/50 p-2.5">
       <div className="flex flex-wrap items-end gap-2">
         <Field as="label" label={t("Name")} className="min-w-40 flex-1">
-          <input value={ability.name} maxLength={BLOCK_LIMITS.specialName} placeholder="Fire Breath" onChange={(event) => set({ name: event.target.value })} className={ui.input} />
+          <input value={ability.name} maxLength={BLOCK_LIMITS.specialName} placeholder={t("Fire Breath")} onChange={(event) => set({ name: event.target.value })} className={ui.input} />
         </Field>
         <Field label={t("Recharge")}>
           <span className="block w-36">

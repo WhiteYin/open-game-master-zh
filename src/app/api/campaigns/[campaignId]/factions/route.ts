@@ -1,3 +1,4 @@
+import { requestT } from "@/lib/request-locale";
 import { isErrorResponse, requireMember, requireStoryAuthority, steersStory } from "@/lib/campaign-api";
 import { insertFaction, listFactions } from "@/lib/db/factions";
 import { listNpcs } from "@/lib/db/npcs";
@@ -48,15 +49,15 @@ export async function POST(
   }
   const parsed = factionBodySchema.safeParse(await request.json().catch(() => ({})));
   if (!parsed.success) {
-    return Response.json({ error: "Invalid faction." }, { status: 400 });
+    return Response.json({ error: requestT(request)("Invalid faction.") }, { status: 400 });
   }
   const raw = parsed.data;
   const name = typeof raw.name === "string" ? raw.name.trim() : "";
   if (!name) {
-    return Response.json({ error: "A faction needs a name." }, { status: 400 });
+    return Response.json({ error: requestT(request)("A faction needs a name.") }, { status: 400 });
   }
   if (raw.portraitPath && !isUploadedImagePath(raw.portraitPath)) {
-    return Response.json({ error: "Not an uploaded file." }, { status: 400 });
+    return Response.json({ error: requestT(request)("Not an uploaded file.") }, { status: 400 });
   }
   const faction = insertFaction(campaignId, {
     name,

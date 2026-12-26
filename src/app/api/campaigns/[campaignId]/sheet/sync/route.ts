@@ -1,3 +1,4 @@
+import { requestT } from "@/lib/request-locale";
 import { isErrorResponse, requireMember } from "@/lib/campaign-api";
 import { getCharacterForUser, keepsLibraryLevel, syncProgressToLibrary } from "@/lib/db/characters";
 import { ownSheetFor } from "@/lib/character-seat";
@@ -25,26 +26,26 @@ export async function POST(
   }
   const parsed = syncSchema.safeParse(await request.json().catch(() => ({})));
   if (!parsed.success) {
-    return Response.json({ error: "Name the character by its id." }, { status: 400 });
+    return Response.json({ error: requestT(request)("Name the character by its id.") }, { status: 400 });
   }
   const named = parsed.data.characterId?.slice(0, 80);
   const sheet = ownSheetFor(campaignId, context.user.id, named);
   if (!sheet) {
     return Response.json(
-      { error: named ? "That is not one of your characters." : "You have no character in this campaign." },
+      { error: named ? requestT(request)("That is not one of your characters.") : requestT(request)("You have no character in this campaign.") },
       { status: 404 },
     );
   }
   if (!sheet.libraryCharacterId) {
     return Response.json(
-      { error: "This character is not linked to your library." },
+      { error: requestT(request)("This character is not linked to your library.") },
       { status: 400 },
     );
   }
   const before = getCharacterForUser(context.user.id, sheet.libraryCharacterId);
   const character = syncProgressToLibrary(sheet.id);
   if (!character) {
-    return Response.json({ error: "Could not sync to your library." }, { status: 500 });
+    return Response.json({ error: requestT(request)("Could not sync to your library.") }, { status: 500 });
   }
   const keptLevel =
     before && keepsLibraryLevel(sheet.level, before.level) ? before.level : null;

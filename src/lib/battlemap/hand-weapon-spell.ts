@@ -6,16 +6,13 @@
 // spell's dice alone and a Self range, and the swing that followed was the
 // weapon's (issue 1224).
 
-import { translate } from "@/lib/messages-logic";
-import { gated, type HandCard } from "@/lib/battlemap/hand-core";
+import { englishHand as enT, gated, type HandCard, type HandTranslator as T } from "@/lib/battlemap/hand-core";
 import { spellWeaponName } from "@/lib/dm/pc-attack-weapon-spell";
+import { contentName } from "@/lib/content/names";
 import { resolveAttackWeapon } from "@/lib/dm/attack-logic";
 import { textKey } from "@/lib/language/text-logic";
 import { weaponSpellReachTiles } from "@/lib/srd/weapon-spell";
 import type { CharacterSheet } from "@/lib/schemas/sheet";
-
-type T = (key: string, vars?: Record<string, string | number>) => string;
-const enT: T = (key, vars) => translate("en", key, vars);
 
 export function throughWeapon(card: HandCard, sheet: CharacterSheet, attacks: HandCard[], t: T = enT): HandCard {
   const through = card.castThrough;
@@ -26,7 +23,7 @@ export function throughWeapon(card: HandCard, sheet: CharacterSheet, attacks: Ha
     const none = through.reach === "melee" ? t("Cast through a melee weapon, and you carry none.") : t("Cast through a ranged weapon, and you carry none.");
     return gated(card, { reason: none, spent: false });
   }
-  const note = t("Cast through your {weapon}.", { weapon: name });
+  const note = t("Cast through your {weapon}.", { weapon: contentName("items", name, t.locale ?? "en") });
   const extra = through.extra;
   // A melee swing reaches as far as the spell lets it: Booming Blade's 5
   // feet whatever a glaive reaches, Air Wave's 30.

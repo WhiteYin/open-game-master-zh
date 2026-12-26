@@ -1,3 +1,4 @@
+import { requestT } from "@/lib/request-locale";
 import { z } from "zod";
 import { isErrorResponse, requireStoryAuthority } from "@/lib/campaign-api";
 import { publishEphemeral } from "@/lib/events";
@@ -26,11 +27,11 @@ export async function PATCH(
   }
   const current = getCrossing(campaignId, crossingId);
   if (!current) {
-    return Response.json({ error: "That crossing is not in this campaign." }, { status: 404 });
+    return Response.json({ error: requestT(request)("That crossing is not in this campaign.") }, { status: 404 });
   }
   const parsed = patchSchema.safeParse(await request.json().catch(() => ({})));
   if (!parsed.success) {
-    return Response.json({ error: "Invalid crossing update." }, { status: 400 });
+    return Response.json({ error: requestT(request)("Invalid crossing update.") }, { status: 400 });
   }
   const floor = crossingFloorMiles(current.kind, getRealm(campaignId, current.toRealm)?.kind ?? "realm");
   const patch = parsed.data.miles === undefined ? parsed.data : { ...parsed.data, miles: Math.max(floor, parsed.data.miles) };
@@ -49,7 +50,7 @@ export async function DELETE(
     return context;
   }
   if (!deleteCrossing(campaignId, crossingId)) {
-    return Response.json({ error: "That crossing is not in this campaign." }, { status: 404 });
+    return Response.json({ error: requestT(_request)("That crossing is not in this campaign.") }, { status: 404 });
   }
   publishEphemeral(campaignId, "realms_updated", { at: Date.now() });
   return Response.json({ ok: true });

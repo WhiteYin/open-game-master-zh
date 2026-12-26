@@ -1,5 +1,6 @@
 "use client";
 
+import { useT } from "@/lib/locale";
 import { useCallback, useMemo, useState } from "react";
 import { PromptDialog } from "@/components/ui/PromptDialog";
 import { SelectionBar, type SelectionAction } from "@/components/ui/SelectionBar";
@@ -45,6 +46,7 @@ export function useMapSelection({
   save: Save;
   kinds: Array<keyof MapObjects>;
 }) {
+  const uiText = useT();
   // A prop kept from the players (scene.ts MapProp hidden): an older host
   // drops the flag unread, so it is not offered there.
   const hiddenProps = hostOffers(useCapabilities(), "mapSecrets");
@@ -248,10 +250,10 @@ export function useMapSelection({
             }
           }}
           title={
-            editing?.kind === "lights" ? "Bright radius, in feet" : editing?.kind === "props" ? "Rename the prop" : "Change the label"
+            editing?.kind === "lights" ? uiText("Bright radius, in feet") : editing?.kind === "props" ? uiText("Rename the prop") : uiText("Change the label")
           }
           defaultValue={editValue}
-          submitLabel="Apply"
+          submitLabel={uiText("Apply")}
           onSubmit={submitEdit}
         />
   );

@@ -315,7 +315,7 @@ export function buildMathSections({ t, derived, scores, klass, atTable }: BuildM
             value: t("{toHit} to hit, {damage} {type}", {
               toHit: formatModifier(row.weapon.toHit),
               damage: row.weapon.damage,
-              type: row.weapon.damageType,
+              type: t(row.weapon.damageType),
             }),
             working: [
               t("to hit: {parts}", { parts: workingOf(t, row.weapon.toHitParts) }),

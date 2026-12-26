@@ -1,3 +1,4 @@
+import { requestT } from "@/lib/request-locale";
 import { currentUser, unauthorized } from "@/lib/auth";
 import { cancelTask, taskFor, taskView } from "@/lib/addons/tasks";
 
@@ -14,7 +15,7 @@ export async function GET(_request: Request, { params }: Params) {
   const user = await currentUser();
   if (!user) return unauthorized();
   const task = taskFor((await params).taskId, user);
-  if (!task) return Response.json({ error: "That run is not here any more." }, { status: 404 });
+  if (!task) return Response.json({ error: requestT(_request)("That run is not here any more.") }, { status: 404 });
   return Response.json({ task: taskView(task) });
 }
 
@@ -22,7 +23,7 @@ export async function DELETE(_request: Request, { params }: Params) {
   const user = await currentUser();
   if (!user) return unauthorized();
   const task = taskFor((await params).taskId, user);
-  if (!task) return Response.json({ error: "That run is not here any more." }, { status: 404 });
+  if (!task) return Response.json({ error: requestT(_request)("That run is not here any more.") }, { status: 404 });
   cancelTask(task);
   return Response.json({ task: taskView(task) });
 }

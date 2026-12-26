@@ -1,3 +1,4 @@
+import { requestT } from "@/lib/request-locale";
 import { z } from "zod";
 import { currentUser, unauthorized } from "@/lib/auth";
 import { getWorkshopForUser } from "@/lib/db/workshops";
@@ -20,14 +21,14 @@ export async function POST(request: Request, { params }: { params: Promise<{ wor
   }
   const { workshopId, snapshotId } = await params;
   if (!getWorkshopForUser(workshopId, user.id)) {
-    return Response.json({ error: "Workshop not found." }, { status: 404 });
+    return Response.json({ error: requestT(request)("Workshop not found.") }, { status: 404 });
   }
   if (!bodySchema.safeParse(await request.json().catch(() => ({}))).success) {
-    return Response.json({ error: "Say what to do with the safety copy." }, { status: 400 });
+    return Response.json({ error: requestT(request)("Say what to do with the safety copy.") }, { status: 400 });
   }
   const done = restoreWorkshopSnapshot(workshopId, snapshotId);
   if (!done) {
-    return Response.json({ error: "That safety copy is no longer kept. Pick another." }, { status: 404 });
+    return Response.json({ error: requestT(request)("That safety copy is no longer kept. Pick another.") }, { status: 404 });
   }
   // Every tool of the workshop refetches, in this tab and any other open.
   recordsChanged(workshopId, "lore", "location", "npc", "faction", "world");

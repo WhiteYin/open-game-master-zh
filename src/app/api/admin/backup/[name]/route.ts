@@ -1,3 +1,4 @@
+import { requestT } from "@/lib/request-locale";
 import { createReadStream } from "node:fs";
 import { statSync } from "node:fs";
 import { Readable } from "node:stream";
@@ -18,7 +19,7 @@ export async function GET(_request: Request, { params }: { params: Promise<{ nam
   const { name } = await params;
   const archive = resolveArchive(decodeURIComponent(name));
   if (!archive) {
-    return Response.json({ error: "No such backup archive." }, { status: 404 });
+    return Response.json({ error: requestT(_request)("No such backup archive.") }, { status: 404 });
   }
   const size = statSync(archive).size;
   return new Response(Readable.toWeb(createReadStream(archive)) as ReadableStream, {
@@ -37,7 +38,7 @@ export async function DELETE(_request: Request, { params }: { params: Promise<{ 
   }
   const { name } = await params;
   if (!deleteBackup(decodeURIComponent(name))) {
-    return Response.json({ error: "No such backup archive." }, { status: 404 });
+    return Response.json({ error: requestT(_request)("No such backup archive.") }, { status: 404 });
   }
   return Response.json({ ok: true });
 }

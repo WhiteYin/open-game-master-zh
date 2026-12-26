@@ -1,3 +1,4 @@
+import { requestT } from "@/lib/request-locale";
 import { z } from "zod";
 import { spellAuthorsFor } from "@/lib/dm/spell-authors";
 import { isErrorResponse, requireDm } from "@/lib/campaign-api";
@@ -48,7 +49,7 @@ export async function POST(
   const { campaign } = context;
   const parsed = bodySchema.safeParse(await request.json().catch(() => ({})));
   if (!parsed.success) {
-    return Response.json({ error: "A roster needs at least one monster." }, { status: 400 });
+    return Response.json({ error: requestT(request)("A roster needs at least one monster.") }, { status: 400 });
   }
 
   const roster = checkRoster(parseRoster(parsed.data.enemies));
@@ -63,7 +64,7 @@ export async function POST(
     });
     if (!match) {
       return Response.json(
-        { error: `Nothing in the bestiary answers to "${row.monster}".` },
+        { error: requestT(request)("Nothing in the bestiary answers to \"{monster}\".", { monster: String(row.monster) }) },
         { status: 400 },
       );
     }

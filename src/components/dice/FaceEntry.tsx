@@ -9,6 +9,8 @@
 // which has no card (issue 902). The hook keeps the faces; FaceInputs draws
 // them; what is done with the roll is the caller's.
 
+import { interpolate } from "@/lib/i18n/translate";
+import { useT } from "@/lib/locale";
 import { Dices } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { cn } from "@/lib/cn";
@@ -28,7 +30,7 @@ function read<T>(from: () => T, empty: T): T {
 }
 
 // Plain-words instruction from the dice of a roll: "2 × d20 and 1 × d8".
-export function diceSummaryOf(faces: readonly number[]): string {
+export function diceSummaryOf(faces: readonly number[], t = interpolate): string {
   if (!faces.length) {
     return "";
   }
@@ -37,7 +39,10 @@ export function diceSummaryOf(faces: readonly number[]): string {
     counts.set(sides, (counts.get(sides) ?? 0) + 1);
   }
   const parts = [...counts.entries()].map(([sides, count]) => `${count} × d${sides}`);
-  return parts.length > 1 ? `${parts.slice(0, -1).join(", ")} and ${parts[parts.length - 1]}` : parts[0];
+  if (parts.length === 1) return parts[0];
+  const head = parts.slice(0, -1).join(", ");
+  const tail = parts[parts.length - 1];
+  return t("{head} and {tail}", { head, tail });
 }
 
 // The flat bonus a roll ends with ("+3"), which the server adds: the player
@@ -59,12 +64,13 @@ export type FaceEntry = ReturnType<typeof useFaceEntry>;
 // The faces of `expression` as the player enters them. `listening`: this
 // screen is the roller's, so a Pixels die landing fills its face here.
 export function useFaceEntry(expression: string, listening: boolean) {
+  const t = useT();
   const [values, setValues] = useState<Record<number, string>>({});
   // One field per die: a reroll the roll carries (a halfling's Lucky) is
   // made with the die in hand, and the face kept is the one entered.
   const faces = useMemo(() => read(() => entryDice(expression), []), [expression]);
   const rerolls = useMemo(() => read(() => entryRerolls(expression), []), [expression]);
-  const rerollNotes = useMemo(() => read(() => entryRerollNotes(expression), []), [expression]);
+  const rerollNotes = useMemo(() => read(() => entryRerollNotes(expression, t), []), [expression, t]);
   // Faces a Pixels die filled and then filled again for their reroll.
   const [rerolled, setRerolled] = useState<Record<number, boolean>>({});
 
@@ -171,7 +177,7 @@ export function useFaceEntry(expression: string, listening: boolean) {
     submissionDice,
     complete,
     fullyAutomatic,
-    diceSummary: diceSummaryOf(faces),
+    diceSummary: diceSummaryOf(faces, t),
     flatModifier: flatModifierOf(expression),
   };
 }
@@ -179,6 +185,7 @@ export function useFaceEntry(expression: string, listening: boolean) {
 // One field for each die of the roll. `dimClass` is the quiet text of the
 // surface the fields sit on (the roll card's own, the sheet's).
 export function FaceInputs({ entry, dimClass }: { entry: FaceEntry; dimClass: string }) {
+  const uiText = useT();
   return (
     <>
       {entry.faces.map((sides, index) => {
@@ -189,10 +196,10 @@ export function FaceInputs({ entry, dimClass }: { entry: FaceEntry; dimClass: st
         if (source.kind === "digital") {
           return (
             <div key={index} className="block">
-              <span className="mb-0.5 block text-center text-[10px] text-sky-300/80">d{sides} · server</span>
+              <span className="mb-0.5 block text-center text-[10px] text-sky-300/80">d{sides} {uiText("· server")}</span>
               <div
                 role="img"
-                aria-label={`d${sides}, rolled by the server`}
+                aria-label={uiText("d{sides}, rolled by the server", { sides: String(sides) })}
                 className="flex h-[34px] w-14 items-center justify-center rounded-md border border-sky-800/70 bg-sky-950/30 text-sm text-sky-100"
               >
                 <Dices className="size-4 text-sky-300/80" />

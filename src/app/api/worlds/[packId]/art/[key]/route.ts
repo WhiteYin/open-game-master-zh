@@ -1,3 +1,4 @@
+import { requestT } from "@/lib/request-locale";
 import { currentUser, unauthorized } from "@/lib/auth";
 import { worldPackArt } from "@/lib/worlds";
 
@@ -24,7 +25,7 @@ export async function GET(
   const { packId, key } = await params;
   const image = worldPackArt(packId, key);
   if (!image) {
-    return Response.json({ error: "No such picture." }, { status: 404 });
+    return Response.json({ error: requestT(_request)("No such picture.") }, { status: 404 });
   }
   return new Response(new Uint8Array(image.bytes), {
     headers: {

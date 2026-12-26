@@ -141,7 +141,7 @@ export function purseViewFor(t: Translator, input: {
       ? table.wealth
         ? t("This table rolls a {className}'s starting wealth in place of the class kit, and every item is bought from it.{spent}", { className: contentName("classes", { name: input.className, slug: input.classId, source: isWorkshopClassId(input.classId) ? "homebrew" : "open5e" }, locale), spent })
         : t("This table rolls a {className}'s starting wealth ({dice}) in place of the class kit. Roll it, then buy your gear.", { className: contentName("classes", { name: input.className, slug: input.classId, source: isWorkshopClassId(input.classId) ? "homebrew" : "open5e" }, locale), dice })
-      : t("The {background} background's purse of {amount} gp. The class and background kit is free; anything more is bought from the purse.{spent}", { background: input.backgroundId ? contentName("backgrounds", { name: input.backgroundName, slug: input.backgroundId, source: input.backgroundId.startsWith("homebrew:") ? "homebrew" : "open5e" }, locale) : input.backgroundName, amount: input.backgroundPurse, spent });
+      : t("The {background} background's purse of {amount} gp. The class and background kit is free; anything more is bought from the purse.{spent}", { background: input.backgroundId ? contentName("backgrounds", { name: input.backgroundName, slug: input.backgroundId, source: input.backgroundId.startsWith("homebrew:") ? "homebrew" : "open5e" }, locale) : input.backgroundName === "chosen" ? t("chosen", { context: "builder.purse" }) : input.backgroundName, amount: input.backgroundPurse, spent });
   return {
     gold: purse.gold,
     copper: purse.copper,

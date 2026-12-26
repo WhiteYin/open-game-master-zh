@@ -1,3 +1,4 @@
+import { requestT } from "@/lib/request-locale";
 import { z } from "zod";
 import { isErrorResponse, requireStoryAuthority } from "@/lib/campaign-api";
 import { getCampaignMessage, setMessageGeneratedImage } from "@/lib/db/messages";
@@ -31,22 +32,22 @@ export async function POST(
   const parsed = bodySchema.safeParse(await request.json().catch(() => ({})));
   if (!parsed.success) {
     return Response.json(
-      { error: parsed.error.issues[0]?.message || "That is not an uploaded image." },
+      { error: parsed.error.issues[0]?.message || requestT(request)("That is not an uploaded image.") },
       { status: 400 },
     );
   }
   const message = getCampaignMessage(messageId);
   if (!message || message.campaignId !== campaignId) {
-    return Response.json({ error: "That passage is no longer there." }, { status: 404 });
+    return Response.json({ error: requestT(request)("That passage is no longer there.") }, { status: 404 });
   }
   // Pictures belong under narration. A player's words and the table's
   // system notes are never illustrated, by the AI or by hand.
   if (message.authorType !== "dm") {
-    return Response.json({ error: "Only a GM passage can carry a picture." }, { status: 400 });
+    return Response.json({ error: requestT(request)("Only a GM passage can carry a picture.") }, { status: 400 });
   }
   const image = uploadedImageRecord(parsed.data.url, context.campaign.settings.aspect);
   if (!setMessageGeneratedImage(messageId, image)) {
-    return Response.json({ error: "That passage is no longer there." }, { status: 404 });
+    return Response.json({ error: requestT(request)("That passage is no longer there.") }, { status: 404 });
   }
   publishPersisted(campaignId, "image_ready", { messageId, image });
   // A pop scare asked for on this passage and still unpainted (no backend,

@@ -57,6 +57,8 @@ const PLAYS = [
   [spell("Burning Hands", { area: area("direction") }), null, [], { area: { toward: { x: 2, y: 3 } } }],
   [spell("Thunderwave", { area: area("none") }), null],
   [spell("Wall of Fire", { area: area("wall") }, { slotLevel: 4 }), null, [], { area: { at: { x: 1, y: 1 }, toward: { x: 9, y: 1 } } }],
+  // One recipient used to match the bare target name before "(3 darts)".
+  [spell("Magic Missile", { shares: { count: 3, unit: "dart", stack: true } }), goblin, [], {}],
   [spell("Magic Missile", { shares: { count: 3, unit: "dart", stack: true } }), goblin, [], { shares: [{ id: "e2", name: "Goblin 2", count: 1 }] }],
   [spell("Bless", { shares: { count: 3, unit: "creature", stack: false } }), kara, [], { shares: [{ id: "c2", name: "Rook", count: 1 }, { id: "c3", name: "Sefa", count: 1 }] }],
   [spell("Hold Person", {}, { item: "Ring of Spell Storing" }), goblin],

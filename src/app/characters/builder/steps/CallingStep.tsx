@@ -5,7 +5,7 @@ import { GameTerm } from "@/components/ui/GameTerm";
 import { textKey } from "@/lib/language/text-logic";
 import { InfoButton, InfoDialog } from "@/components/ui/InfoDialog";
 import { describeFeature, describeSkill } from "@/lib/help";
-import { classFeatureName, contentName } from "@/lib/content/names";
+import { classFeatureName, contentName, subclassName } from "@/lib/content/names";
 import { builderSpeaks } from "@/lib/i18n/translate";
 import { useClassFeatureText } from "@/lib/classes/use-feature-text";
 import { firstSentence } from "@/lib/help/rules-text";
@@ -112,6 +112,9 @@ export function CallingStep({
   const t = useT();
   const locale = useLocale();
   const { subclass } = state;
+  const summary = subclass && !chosenArchetype?.workshop ? subclassBlurb(klass?.id ?? "", subclass) : null;
+  const translatedSummary = summary ? t(summary) : "";
+  const detail = chosenArchetype?.desc || translatedSummary;
   const { effectiveLevel } = derived;
   // The first class's own levels and features: a class taken after it
   // shows its own in its card (MulticlassSection).
@@ -185,10 +188,10 @@ export function CallingStep({
     };
     const bookOf = (id: string) => {
       const entry = entryOf(id);
-      return entry?.genres?.length ? entry.genres.map(genreWords).join(", ") : entry?.source || t("Core rules");
+      return entry?.genres?.length ? entry.genres.map((genre) => t(genreWords(genre))).join(", ") : entry?.source || t("Core rules");
     };
     const ids = [...readings.keys()];
-    const present = (values: string[]) => [...new Set(values)].sort().map((value) => ({ value, label: value }));
+    const present = (values: string[]) => [...new Set(values)].sort().map((value) => ({ value, label: t(value) }));
     const roleLabels: Record<string, string> = {
       Tank: t("Tank"),
       DPS: t("DPS"),
@@ -322,12 +325,12 @@ export function CallingStep({
               {subclass ? (
                 <>
                   <span className="grow">
-                    {firstSentence(chosenArchetype?.desc || subclassBlurb(klass?.id ?? "", subclass)) ??
+                    {firstSentence(translatedSummary && translatedSummary !== summary ? translatedSummary : detail) ??
                       t("A specialization within your class.")}
                   </span>
                   <InfoButton
-                    label={subclass}
-                    text={chosenArchetype?.desc || subclassBlurb(klass?.id ?? "", subclass) || undefined}
+                    label={subclassName(klass?.id ?? "", subclass, locale)}
+                    text={detail || undefined}
                     reference={
                       chosenArchetype ? { kind: "archetypes", slug: chosenArchetype.id } : undefined
                     }
@@ -392,7 +395,7 @@ export function CallingStep({
         <StepPanel
           title={
             derived.multiclass
-              ? t("What your {class} gains by its level {level}", { class: klass?.name.toLowerCase() ?? "", level: primaryLevel })
+              ? t("What your {class} gains by its level {level}", { class: contentName("classes", klass?.name ?? "", locale).toLowerCase(), level: primaryLevel })
               : t("What you gain at level {level}", { level: effectiveLevel })
           }
           help={t("Tap any name to read what it does. Racial traits and background perks are added on top when the character is saved.")}

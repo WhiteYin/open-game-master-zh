@@ -252,15 +252,22 @@ assert.equal(localeOfServerLanguage("german"), "de");
 assert.equal(resolveLocale({ serverLocale: localeOfServerLanguage("german"), acceptLanguage: "en-US" }), "de");
 assert.equal(localeOfTableLanguage("german"), "de");
 assert.equal(localeTag("de"), "de");
-// Simplified Chinese from the reader's choice, the cookie or the browser's
-// languages. It is no table language (the server reads a table's story with
-// a Snowball stemmer, which has none for Chinese), so no server or table
-// language asks for it.
+// Simplified Chinese also follows the server language on a fresh table.
 assert.equal(resolveLocale({ savedLocale: "zh", cookieHeader: "odm_locale=fr", acceptLanguage: "en-US" }), "zh");
 assert.equal(resolveLocale({ cookieHeader: "odm_locale=zh", acceptLanguage: "en-US" }), "zh");
 assert.equal(resolveLocale({ acceptLanguage: "zh-CN,zh;q=0.9,en;q=0.8" }), "zh");
 assert.equal(localeFromAcceptLanguage("it-IT,zh-Hans;q=0.8"), "zh");
-assert.equal(localeOfServerLanguage("chinese"), null);
+assert.equal(localeOfServerLanguage("chinese"), "zh");
+const { speciesNameFor } = await import("../src/lib/characters/class-words.ts");
+assert.equal(speciesNameFor({ race: "elf_wood", raceLabel: "Elf (Wood)" }, "zh"), "精灵（木）");
+assert.equal(speciesNameFor({ race: "minotaur", raceLabel: "Minotaur (Bhain Kwai)" }, "zh"), "牛头人（巴因奎）");
+assert.equal(speciesNameFor({ race: "custom", raceLabel: "Fish" }, "zh"), "Fish");
+const rangerChoices = JSON.parse(fs.readFileSync(new URL("../src/lib/srd/options.json", import.meta.url), "utf8"));
+for (const option of rangerChoices.options.filter(({ k }) => k === "favored_enemy" || k === "favored_terrain")) {
+  for (const key of [rangerChoices.kinds[option.k].label, option.n, option.d]) {
+    assert.match(translate("zh", key), /\p{Script=Han}/u, key);
+  }
+}
 assert.equal(localeTag("zh"), "zh-Hans");
 assert.equal(localeTag("fr"), "fr-FR");
 // A French server opens in French for a reader who chose nothing; their own

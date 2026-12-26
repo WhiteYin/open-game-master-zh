@@ -465,7 +465,8 @@ export function publicEncounter(
   const cast = castLookup(encounter.campaignId);
   const campaign = getCampaignById(encounter.campaignId);
   const language = campaign?.gameSettings.tableLanguage ?? "english";
-  const t = (key: string, vars?: Record<string, string | number>) => translate(localeOfTableLanguage(language), key, vars);
+  const locale = localeOfTableLanguage(language);
+  const t = Object.assign((key: string, vars?: Record<string, string | number>) => translate(locale, key, vars), { locale });
   // Names a condition's "until X's turn" or "from X" may show: the order as
   // this viewer sees it.
   const nameOf = namesLookup(

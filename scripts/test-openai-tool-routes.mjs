@@ -184,6 +184,19 @@ const OPENAI = "https://api.openai.com/v1";
 const ask = [{ role: "user", content: "I open the door." }];
 
 try {
+  {
+    for (const base of ["https://api.deepseek.com/v1", "https://api.deepseek.com.example.org/v1", OPENAI]) {
+      for (const options of [{ tools: TOOLS, thinking: true }, { role: "utility" }]) {
+        seen.length = 0;
+        await requestCustomMessage(base, "test-model", "sk-test", ask, options);
+        const chat = seen.find((request) => request.path === "/v1/chat/completions");
+        assert.ok(chat);
+        assert.deepEqual(chat.body.thinking, base === "https://api.deepseek.com/v1" ? { type: "disabled" } : undefined);
+        if (options.tools) assert.deepEqual(chat.body.tools, TOOLS);
+      }
+    }
+    ok("only official DeepSeek chat calls disable thinking, with or without tools");
+  }
   // --- gpt-6.1-sol starts on Chat Completions and learns Responses -------
   {
     seen.length = 0;

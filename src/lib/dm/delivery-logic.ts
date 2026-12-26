@@ -39,6 +39,7 @@ export const DELIVERY_DIRECTIONS: Record<Delivery, string> = {
 // language. Only these two: they are the ones a listener misses, and a tag
 // says them outright. The rest is the reader's to tell.
 const VERBS: Record<TableLanguage, { whisper: string; shout: string }> = {
+  chinese: { whisper: "低声|轻声|耳语|悄声|小声", shout: "喊道|大喊|吼道|高声|大叫|怒吼" },
   // "...," she says over the shouting crowd: a shout with an article is
   // something she hears, not how she says it.
   english: { whisper: "whisper", shout: "(?<!(?<!\\p{L})(?:the|a|of|their) )(?:shout|yell|bellow|scream|roar)" },
@@ -63,7 +64,9 @@ const VERBS: Record<TableLanguage, { whisper: string; shout: string }> = {
 const PATTERNS = Object.fromEntries(
   Object.entries(VERBS).map(([language, verbs]) => [
     language,
-    { whisper: new RegExp(`(?<!\\p{L})(?:${verbs.whisper})`, "iu"), shout: new RegExp(`(?<!\\p{L})(?:${verbs.shout})`, "iu") },
+    language === "chinese"
+      ? { whisper: new RegExp(verbs.whisper, "u"), shout: new RegExp(verbs.shout, "u") }
+      : { whisper: new RegExp(`(?<!\\p{L})(?:${verbs.whisper})`, "iu"), shout: new RegExp(`(?<!\\p{L})(?:${verbs.shout})`, "iu") },
   ]),
 ) as Record<TableLanguage, { whisper: RegExp; shout: RegExp }>;
 
@@ -81,11 +84,11 @@ export function deliveryInTag(text: string, start: number, end: number, language
     return undefined;
   }
   const said = (words: string) => (patterns.whisper.test(words) ? "whisper" : patterns.shout.test(words) ? "shout" : undefined);
-  const after = text.slice(end).split(/[.!?…\n]/)[0].split(QUOTE_OPEN)[0].replace(/^[\s,–—-]+/, "");
+  const after = text.slice(end).split(/[.!?。！？…\n]/)[0].split(QUOTE_OPEN)[0].replace(/^[\s,，–—-]+/, "");
   const tag = said(firstWords(after, /^\p{Lu}/u.test(after) ? 3 : 5));
   if (tag) {
     return tag;
   }
-  const before = text.slice(0, start).split(/[.!?…\n]/).at(-1)?.split(QUOTE_OPEN).at(-1)?.trimEnd() ?? "";
-  return /[,:]$/.test(before) ? said(before.trim().split(/\s+/).slice(-4).join(" ")) : undefined;
+  const before = text.slice(0, start).split(/[.!?。！？…\n]/).at(-1)?.split(QUOTE_OPEN).at(-1)?.trimEnd() ?? "";
+  return /[,:，：]$/.test(before) ? said(before.trim().split(/\s+/).slice(-4).join(" ")) : undefined;
 }

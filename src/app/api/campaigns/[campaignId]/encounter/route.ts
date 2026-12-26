@@ -1,3 +1,4 @@
+import { requestT } from "@/lib/request-locale";
 import { capsFor, isErrorResponse, requireMember, requireStoryAuthority } from "@/lib/campaign-api";
 import { finishCastingsAtFightEnd } from "@/lib/dm/long-casting";
 import { endEncounter, getActiveEncounter, listEnemies, patchEnemyHp } from "@/lib/db/encounters";
@@ -55,7 +56,7 @@ export async function DELETE(
   landWaits(context.campaign, null, { holdVictory: true, tell: true });
   const encounter = getActiveEncounter(campaignId);
   if (!encounter) {
-    return Response.json({ error: "No active encounter." }, { status: 404 });
+    return Response.json({ error: requestT(_request)("No active encounter.") }, { status: 404 });
   }
   const enemies = listEnemies(encounter.id);
   // Survivors scatter, but one lying knocked out stays where it fell, and

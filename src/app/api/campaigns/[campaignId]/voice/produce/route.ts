@@ -1,3 +1,4 @@
+import { requestT } from "@/lib/request-locale";
 import { z } from "zod";
 import type { RtpParameters } from "mediasoup/types";
 import { isErrorResponse } from "@/lib/campaign-api";
@@ -27,11 +28,11 @@ export async function POST(
   }
   const parsed = schema.safeParse(await request.json().catch(() => ({})));
   if (!parsed.success) {
-    return Response.json({ error: "Malformed produce request." }, { status: 400 });
+    return Response.json({ error: requestT(request)("Malformed produce request.") }, { status: 400 });
   }
   const peer = findPeer(campaignId, context.user.id);
   if (!peer) {
-    return Response.json({ error: "You are not on the call." }, { status: 409 });
+    return Response.json({ error: requestT(request)("You are not on the call.") }, { status: 409 });
   }
   const producerId = await produceAudio(
     campaignId,
@@ -40,7 +41,7 @@ export async function POST(
     parsed.data.rtpParameters as unknown as RtpParameters,
   );
   if (!producerId) {
-    return Response.json({ error: "Unknown transport." }, { status: 404 });
+    return Response.json({ error: requestT(request)("Unknown transport.") }, { status: 404 });
   }
   // A new voice at the table changes the matrix, and the recompute has to
   // happen before anyone is told to consume it.

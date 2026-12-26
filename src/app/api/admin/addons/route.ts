@@ -1,3 +1,4 @@
+import { requestT } from "@/lib/request-locale";
 import { z } from "zod";
 import { isErrorResponse, requireAdmin } from "@/lib/admin-api";
 import { adminAddonsState, installedResponse } from "@/lib/addons/admin-view";
@@ -60,12 +61,12 @@ export async function POST(request: Request) {
   }
   const parsed = bodySchema.safeParse(await request.json().catch(() => ({})));
   if (!parsed.success) {
-    return Response.json({ error: "Send do: install, do: install-github or do: config." }, { status: 400 });
+    return Response.json({ error: requestT(request)("Send do: install, do: install-github or do: config.") }, { status: 400 });
   }
   const body = parsed.data;
   if (body.do === "config") {
     if (body.registryUrl && body.registryUrl.toLowerCase() !== "off" && !/^https:\/\//i.test(body.registryUrl)) {
-      return Response.json({ error: "A catalog address starts with https://, or is off." }, { status: 400 });
+      return Response.json({ error: requestT(request)("A catalog address starts with https://, or is off.") }, { status: 400 });
     }
     updateAddonConfig((config) => {
       if (body.registryUrl !== undefined) config.registryUrl = body.registryUrl;
@@ -79,13 +80,13 @@ export async function POST(request: Request) {
   }
   if (body.do === "install-github") {
     if (!readAddonConfig().allowFiles) {
-      return Response.json({ error: "Installing addons from links is switched off. Switch on \"Install addons from files and links\" first." }, { status: 403 });
+      return Response.json({ error: requestT(request)("Installing addons from links is switched off. Switch on \"Install addons from files and links\" first.") }, { status: 403 });
     }
     return installedResponse(await installFromGitHub(body.url, { replace: body.replace }), admin);
   }
   const url = addonRegistryUrl();
   if (!url) {
-    return Response.json({ error: "This server has its addon catalog turned off." }, { status: 400 });
+    return Response.json({ error: requestT(request)("This server has its addon catalog turned off.") }, { status: 400 });
   }
   const catalog = await fetchAddonRegistry(url);
   if (!catalog.ok) {
@@ -93,11 +94,11 @@ export async function POST(request: Request) {
   }
   const entry = catalog.addons.find((candidate) => candidate.id === body.addonId);
   if (!entry) {
-    return Response.json({ error: "The catalog does not list that addon." }, { status: 404 });
+    return Response.json({ error: requestT(request)("The catalog does not list that addon.") }, { status: 404 });
   }
   const unknown = (body.parts ?? []).find((partId) => !entry.parts.some((part) => part.id === partId));
   if (unknown) {
-    return Response.json({ error: `${entry.name} has no part "${unknown}".` }, { status: 400 });
+    return Response.json({ error: requestT(request)("{name} has no part \"{unknown}\".", { name: String(entry.name), unknown: String(unknown) }) }, { status: 400 });
   }
   return installedResponse(await installFromRegistry(entry, { replace: body.replace, parts: body.parts }), admin);
 }

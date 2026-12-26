@@ -1,3 +1,4 @@
+import { requestT } from "@/lib/request-locale";
 import { z } from "zod";
 import { currentUser, unauthorized } from "@/lib/auth";
 import { getHomebrewMonster } from "@/lib/bestiary/homebrew-monsters";
@@ -60,7 +61,7 @@ export async function POST(request: Request) {
   const parsed = compareSchema.safeParse(raw);
   if (!parsed.success) {
     return Response.json(
-      { error: `Pick between 2 and ${MAX_COMPARE} things of one kind.` },
+      { error: requestT(request)("Pick between 2 and {MAX_COMPARE} things of one kind.", { MAX_COMPARE: String(MAX_COMPARE) }) },
       { status: 400 },
     );
   }
@@ -69,7 +70,7 @@ export async function POST(request: Request) {
   for (const slug of [...new Set(slugs)]) {
     const subject = resolveSubject(kind, slug, user.id);
     if (!subject) {
-      return Response.json({ error: `Nothing on file for "${slug}".` }, { status: 404 });
+      return Response.json({ error: requestT(request)("Nothing on file for \"{slug}\".", { slug: String(slug) }) }, { status: 404 });
     }
     subjects.push(subject);
   }

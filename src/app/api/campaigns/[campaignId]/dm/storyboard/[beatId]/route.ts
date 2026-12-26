@@ -1,3 +1,4 @@
+import { requestT } from "@/lib/request-locale";
 import { isErrorResponse, requireDm } from "@/lib/campaign-api";
 import { storyboardBeatBodySchema } from "@/lib/schemas/storyboard-beat";
 import { deleteBeat, getBeatIn, updateBeat } from "@/lib/db/workshop-beats";
@@ -25,7 +26,7 @@ export async function PATCH(
   const { base, rest } = takeBase(await request.json().catch(() => ({})));
   const parsed = storyboardBeatBodySchema.safeParse(rest);
   if (!parsed.success) {
-    return Response.json({ error: "That card could not be read." }, { status: 400 });
+    return Response.json({ error: requestT(request)("That card could not be read.") }, { status: 400 });
   }
   // In a shared workshop: a save over another author's newer one (a rewrite
   // or a move of the card) is refused with theirs (record-guard.ts).
@@ -52,7 +53,7 @@ export async function PATCH(
   if (beat?.links.secretId) worldSecretSaved(campaignId, beat.links.secretId);
   return beat
     ? Response.json({ beat })
-    : Response.json({ error: "No such card." }, { status: 404 });
+    : Response.json({ error: requestT(request)("No such card.") }, { status: 404 });
 }
 
 export async function DELETE(
@@ -66,5 +67,5 @@ export async function DELETE(
   }
   return deleteBeat(campaignId, beatId)
     ? Response.json({ ok: true })
-    : Response.json({ error: "No such card." }, { status: 404 });
+    : Response.json({ error: requestT(_request)("No such card.") }, { status: 404 });
 }

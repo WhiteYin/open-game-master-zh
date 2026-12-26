@@ -1,3 +1,4 @@
+import { requestT } from "@/lib/request-locale";
 import { isErrorResponse, requireStoryAuthority } from "@/lib/campaign-api";
 import { compressedJson } from "@/lib/compressed-json";
 import { followPins } from "@/lib/db/atlas-region";
@@ -59,7 +60,7 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ ca
   }
   const parsed = worldPatchSchema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) {
-    return Response.json({ error: "Expected the slices to change." }, { status: 400 });
+    return Response.json({ error: requestT(request)("Expected the slices to change.") }, { status: 400 });
   }
   const { conflicts, before, doc } = patchWorldDoc(campaignId, parsed.data);
   const region = followPins(campaignId, before, doc);

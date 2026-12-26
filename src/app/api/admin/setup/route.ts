@@ -1,3 +1,4 @@
+import { requestT } from "@/lib/request-locale";
 import { z } from "zod";
 import { isErrorResponse, requireAdmin } from "@/lib/admin-api";
 import { capabilitiesSnapshot } from "@/lib/capabilities";
@@ -66,7 +67,7 @@ export async function POST(request: Request) {
   }
   const parsed = actionSchema.safeParse(await request.json().catch(() => ({})));
   if (!parsed.success) {
-    return Response.json({ error: parsed.error.issues[0]?.message || "Unknown action." }, { status: 400 });
+    return Response.json({ error: parsed.error.issues[0]?.message || requestT(request)("Unknown action.") }, { status: 400 });
   }
   if (parsed.data.action === "scan") {
     const scan = await scanLocalServices();
@@ -111,7 +112,7 @@ export async function PATCH(request: Request) {
   }
   const parsed = markSchema.safeParse(await request.json().catch(() => ({})));
   if (!parsed.success) {
-    return Response.json({ error: "Unknown setup state." }, { status: 400 });
+    return Response.json({ error: requestT(request)("Unknown setup state.") }, { status: 400 });
   }
   return Response.json({ state: markSetup(parsed.data.state) });
 }

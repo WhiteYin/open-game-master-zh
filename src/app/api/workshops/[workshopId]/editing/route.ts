@@ -1,3 +1,4 @@
+import { requestT } from "@/lib/request-locale";
 import { z } from "zod";
 import { currentUser, unauthorized } from "@/lib/auth";
 import { getWorkshopForEditor } from "@/lib/db/workshops";
@@ -19,24 +20,24 @@ const bodySchema = z.object({
   action: z.enum(["open", "beat", "close", "take"]),
 });
 
-async function resolve(workshopId: string) {
+async function resolve(request: Request, workshopId: string) {
   const user = await currentUser();
   if (!user) return { error: unauthorized() };
   const workshop = getWorkshopForEditor(workshopId, user.id);
-  if (!workshop) return { error: Response.json({ error: "Workshop not found." }, { status: 404 }) };
+  if (!workshop) return { error: Response.json({ error: requestT(request)("Workshop not found.") }, { status: 404 }) };
   return { user, workshop };
 }
 
 export async function GET(_request: Request, { params }: { params: Promise<{ workshopId: string }> }) {
   const { workshopId } = await params;
-  const resolved = await resolve(workshopId);
+  const resolved = await resolve(_request, workshopId);
   if (resolved.error) return resolved.error;
   return Response.json({ claims: workshopClaims(resolved.workshop.id) });
 }
 
 export async function POST(request: Request, { params }: { params: Promise<{ workshopId: string }> }) {
   const { workshopId } = await params;
-  const resolved = await resolve(workshopId);
+  const resolved = await resolve(request, workshopId);
   if (resolved.error) return resolved.error;
   // A beacon sent as the page closes arrives as text.
   const raw = await request.text().catch(() => "");
@@ -48,7 +49,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ wor
   }
   const parsed = bodySchema.safeParse(body);
   if (!parsed.success) {
-    return Response.json({ error: "Say which entry, and whether you open, keep, close or take it." }, { status: 400 });
+    return Response.json({ error: requestT(request)("Say which entry, and whether you open, keep, close or take it.") }, { status: 400 });
   }
   const { kind, recordId, action } = parsed.data;
   const { user, workshop } = resolved;

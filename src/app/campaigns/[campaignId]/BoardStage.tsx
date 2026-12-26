@@ -2,6 +2,8 @@
 
 import { memo, useMemo, useState } from "react";
 import { cn } from "@/lib/cn";
+import { combatantName } from "@/lib/content/names";
+import { conditionWord } from "@/lib/battlemap/hand-display";
 import { useT } from "@/lib/locale";
 import { TILE } from "@/app/campaigns/[campaignId]/battleMapCells";
 import { useLeaving } from "@/app/campaigns/[campaignId]/useLeaving";
@@ -313,15 +315,17 @@ export const TokenFigure = memo(function TokenFigure({
   // A flier hovers; the figure whose turn it is stands a little taller.
   const lift = (elevation === "flying" ? -3 : 0) + (isCurrent && !down ? -2 : 0);
   // A creature on the side its kind does not fight on says so (issue 503).
-  const offSide = token.side === "foe" ? "against the party" : token.side === "party" ? "with the party" : null;
+  const offSide = token.side === "foe" ? t("against the party") : token.side === "party" ? t("with the party") : null;
   const title = [
-    token.name,
+    combatantName(token, t.locale),
     health ? healthLabel(t, health) : null,
     mount ? t("Riding {mount}", { mount }) : null,
     offSide,
-    ...(conditions ?? []).map((c) =>
-      c.note ? `${c.label} (${c.rounds ? `${c.rounds} rd, ` : ""}${c.note})` : c.rounds ? `${c.label} (${c.rounds})` : c.label,
-    ),
+    ...(conditions ?? []).map((c) => {
+      const label = conditionWord(c.label, t, t.locale);
+      const detail = [c.rounds ? t("{count} rd", { count: c.rounds }) : null, c.note].filter(Boolean).join(", ");
+      return detail ? `${label} (${detail})` : label;
+    }),
   ]
     .filter(Boolean)
     .join(" · ");

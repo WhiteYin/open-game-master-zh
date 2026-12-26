@@ -1,3 +1,4 @@
+import { requestT } from "@/lib/request-locale";
 import { noteEdit } from "@/lib/db/workshop-coauthors";
 import { isErrorResponse, requireStoryAuthority } from "@/lib/campaign-api";
 import { insertStoryClue, listRevelations } from "@/lib/db/story-clues";
@@ -32,7 +33,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ cam
   }
   const parsed = clueBodySchema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) {
-    return Response.json({ error: "That clue could not be read." }, { status: 400 });
+    return Response.json({ error: requestT(request)("That clue could not be read.") }, { status: 400 });
   }
   const checked = checkClue(parsed.data);
   if ("error" in checked) {

@@ -13,8 +13,8 @@ import { healthWord, type HealthWord } from "@/lib/battlemap/health-words";
 import type { CharacterSheet } from "@/lib/schemas/sheet";
 import { regeneratingNote } from "@/lib/battlemap/regeneration-notes";
 import { conditionNote, conditionNoteLine, type ConditionMetaLike } from "@/lib/battlemap/condition-notes";
-import { translate } from "@/lib/messages-logic";
-import { pluralOf } from "@/lib/messages-logic";
+import { contentName } from "@/lib/content/names";
+import { pluralOf, translate, type Locale } from "@/lib/messages-logic";
 
 export type StageRow = { id: string; label: string; rounds?: number; note?: string };
 
@@ -52,11 +52,11 @@ export function characterStageRows(sheet: CharacterHolder, nameOf: (id: string) 
   const tp = pluralOf(t);
   const rows = conditionStageRows(sheet, nameOf, t);
   if (sheet.concentratingOn) {
-    rows.push({ id: "concentrating", label: t("Concentrating: {spell}", { spell: sheet.concentratingOn }) });
+    rows.push({ id: "concentrating", label: t("Concentrating: {spell}", { spell: contentName("spells", sheet.concentratingOn, t.locale ?? "en") }) });
   }
   const exhaustion = sheet.exhaustion ?? 0;
   if (exhaustion > 0) {
-    rows.push({ id: "exhaustion", label: t("Exhaustion {level}", { level: exhaustion }), note: describeExhaustion(exhaustion) });
+    rows.push({ id: "exhaustion", label: t("Exhaustion {level}", { level: exhaustion }), note: describeExhaustion(exhaustion, t) });
   }
   const saves = sheet.deathSaves;
   if (saves && !saves.dead && sheet.currentHp <= 0) {
@@ -77,7 +77,7 @@ export function characterStageRows(sheet: CharacterHolder, nameOf: (id: string) 
 }
 
 // The shape of a translator, as the pure sentence builders take it.
-type T = (key: string, vars?: Record<string, string | number>) => string;
+type T = ((key: string, vars?: Record<string, string | number>) => string) & { locale?: Locale };
 
 // An enemy's rows: its conditions, its concentration, and a knockout named
 // as one rather than read as dying. The knockout and regeneration words are
@@ -90,7 +90,7 @@ export function enemyStageRows(
 ): StageRow[] {
   const rows = conditionStageRows(enemy, nameOf, t);
   if (enemy.concentration) {
-    rows.push({ id: "concentrating", label: t("Concentrating: {spell}", { spell: enemy.concentration }) });
+    rows.push({ id: "concentrating", label: t("Concentrating: {spell}", { spell: contentName("spells", enemy.concentration, t.locale ?? "en") }) });
   }
   const knockedOut = enemy.currentHp <= 0 && enemy.conditionMeta?.unconscious?.source === "knocked out";
   // A troll down at 0 waiting to regenerate (src/lib/dm/regeneration.ts):

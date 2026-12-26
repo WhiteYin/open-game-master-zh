@@ -1,3 +1,4 @@
+import { requestT } from "@/lib/request-locale";
 import { z } from "zod";
 import { cancelAccountDeletion, purgeAccount } from "@/lib/account-deletion";
 import { isErrorResponse, requireAdmin } from "@/lib/admin-api";
@@ -25,11 +26,11 @@ export async function PATCH(
   const raw = await request.json().catch(() => ({}));
   const parsed = patchSchema.safeParse(raw);
   if (!parsed.success) {
-    return Response.json({ error: "Invalid input." }, { status: 400 });
+    return Response.json({ error: requestT(request)("Invalid input.") }, { status: 400 });
   }
   const target = getUserById(userId);
   if (!target) {
-    return Response.json({ error: "User not found." }, { status: 404 });
+    return Response.json({ error: requestT(request)("User not found.") }, { status: 404 });
   }
   if ("keepAccount" in parsed.data) {
     cancelAccountDeletion(target.id);
@@ -37,13 +38,13 @@ export async function PATCH(
   }
   if (!parsed.data.isAdmin) {
     if (target.id === admin.id) {
-      return Response.json({ error: "You can't demote yourself." }, { status: 400 });
+      return Response.json({ error: requestT(request)("You can't demote yourself.") }, { status: 400 });
     }
     if (target.id === deviceWorldHostId()) {
       return Response.json({ error: HOST_ACCOUNT_REFUSAL }, { status: 403 });
     }
     if (target.isAdmin && countAdmins() <= 1) {
-      return Response.json({ error: "There must be at least one admin." }, { status: 400 });
+      return Response.json({ error: requestT(request)("There must be at least one admin.") }, { status: 400 });
     }
   }
   setUserAdmin(target.id, parsed.data.isAdmin);
@@ -61,10 +62,10 @@ export async function DELETE(
   const { userId } = await params;
   const target = getUserById(userId);
   if (!target) {
-    return Response.json({ error: "User not found." }, { status: 404 });
+    return Response.json({ error: requestT(_request)("User not found.") }, { status: 404 });
   }
   if (target.id === admin.id) {
-    return Response.json({ error: "You can't delete your own account." }, { status: 400 });
+    return Response.json({ error: requestT(_request)("You can't delete your own account.") }, { status: 400 });
   }
   if (target.id === deviceWorldHostId()) {
     return Response.json({ error: HOST_ACCOUNT_REFUSAL }, { status: 403 });

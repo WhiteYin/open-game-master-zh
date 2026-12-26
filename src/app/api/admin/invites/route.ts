@@ -1,3 +1,4 @@
+import { requestT } from "@/lib/request-locale";
 import { z } from "zod";
 import { isErrorResponse, requireAdmin } from "@/lib/admin-api";
 import { createAccountInvite, listAccountInvites } from "@/lib/db/account-invites";
@@ -31,7 +32,7 @@ export async function POST(request: Request) {
   const parsed = createSchema.safeParse(raw);
   if (!parsed.success) {
     return Response.json(
-      { error: parsed.error.issues[0]?.message || "Invalid input." },
+      { error: parsed.error.issues[0]?.message || requestT(request)("Invalid input.") },
       { status: 400 },
     );
   }

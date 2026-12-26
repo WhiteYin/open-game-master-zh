@@ -15,6 +15,7 @@ import { cardArtwork } from "@/lib/battlemap/card-art";
 import { useEquipmentGenre } from "@/components/ui/EquipmentArtProvider";
 import { cn } from "@/lib/cn";
 import type { CharacterSheet } from "@/lib/schemas/sheet";
+import { contentName } from "@/lib/content/names";
 import { formatCopper, formatPrice } from "@/lib/srd/currency";
 import { KitButton, LoadFailed, PanelError, panelField, PanelLoading, RowMenu, SettingToggle } from "./PanelKit";
 import { MarketShopEditor, type Named } from "./MarketShopEditor";
@@ -153,6 +154,7 @@ export function MarketPanel({
 }) {
   const genre = useEquipmentGenre();
   const t = useT();
+  const itemLabel = (name: string) => contentName("items", name, t.locale);
   const [shops, setShops] = useState<ShopView[] | null>(null);
   const [here, setHere] = useState<{ id: string; name: string } | null>(null);
   const [places, setPlaces] = useState<Named[]>([]);
@@ -357,8 +359,8 @@ export function MarketPanel({
         <InfoDialog
           open
           onOpenChange={(open) => !open && setDetails(null)}
-          title={details.itemName}
-          meta={t("{price} here, {qty} on the shelf", { price: formatPrice(details.askingCp), qty: details.qty })}
+          title={itemLabel(details.itemName)}
+          meta={t("{price} here, {qty} on the shelf", { price: formatPrice(details.askingCp, " ", t.locale), qty: details.qty })}
           note={details.note || undefined}
           reference={{ kind: "items", slug: contentSlug(details.itemName), name: details.itemName }}
           icon={cardArtwork({ kind: "item", key: details.itemName, family: "item-gear" }, genre)}
@@ -371,7 +373,7 @@ export function MarketPanel({
         aside={
           mySheet ? (
             <span key={coinFx?.at ?? 0} className="pk-chip relative py-0.5 text-xs text-amber-200">
-              <GameIcon icon={{ kind: "glyph", key: "coin-purse" }} size="size-5" /> {formatCopper(purse)}
+              <GameIcon icon={{ kind: "glyph", key: "coin-purse" }} size="size-5" /> {formatCopper(purse, t.locale)}
               {coinFx ? <span aria-hidden className={cn("coin-arc pointer-events-none absolute -left-3 top-1/2 text-amber-300", coinFx.direction === "out" && "coin-arc-out")}>●</span> : null}
             </span>
           ) : null
@@ -382,7 +384,7 @@ export function MarketPanel({
       {writeError ? <PanelError>{writeError}</PanelError> : null}
       {unpriced ? (
         <p role="status" className="live-in flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-amber-300/90">
-          <span className="min-w-0">{t("The shopkeeper will name a price for {item}.", { item: unpriced.item })}</span>
+          <span className="min-w-0">{t("The shopkeeper will name a price for {item}.", { item: itemLabel(unpriced.item) })}</span>
           {onAskKeeper ? (
             <KitButton onClick={() => onAskKeeper(t("I offer my {item} to the keeper of {shop} and ask what they would pay.", { item: unpriced.item, shop: unpriced.shop }))}>
               {t("Ask at the counter")}
@@ -429,7 +431,7 @@ export function MarketPanel({
             ) : null}
             {draft.stock ? (
               <p className="live-in basis-full text-xs leading-relaxed text-stone-400">
-                {t("On its shelf: {items}.", { items: draft.stock.map((line) => `${line.itemName} (${formatPrice(line.priceCp)})`).join(", ") })}
+                {t("On its shelf: {items}.", { items: draft.stock.map((line) => `${itemLabel(line.itemName)} (${formatPrice(line.priceCp, " ", t.locale)})`).join(", ") })}
               </p>
             ) : (
             <SettingToggle on={draft.stockFromPack} onToggle={() => setDraft({ ...draft, stockFromPack: !draft.stockFromPack })}>
@@ -583,27 +585,27 @@ export function MarketPanel({
                   <ContextMenu
                     as="li"
                     key={line.itemName}
-                    label={line.itemName}
+                    label={itemLabel(line.itemName)}
                     items={[
                       { id: "details", label: t("Details"), glyph: "system-rules", onSelect: () => setDetails(line) },
-                      ...(trades ? [{ id: "buy", label: t("Buy for {price}", { price: formatPrice(line.askingCp) }), glyph: coinGlyph(line.askingCp), disabled: cannotBuy, onSelect: () => void counter(shop, "buy", line.itemName) }] : []),
+                      ...(trades ? [{ id: "buy", label: t("Buy for {price}", { price: formatPrice(line.askingCp, " ", t.locale) }), glyph: coinGlyph(line.askingCp), disabled: cannotBuy, onSelect: () => void counter(shop, "buy", line.itemName) }] : []),
                     ]}
                     className="flex flex-col justify-between rounded-lg border border-stone-700/60 bg-stone-900/50 p-2 transition-transform duration-[var(--dur-quick,150ms)] hover:-translate-y-0.5 hover:border-amber-500/40"
                   >
                     <button
                       type="button"
                       onClick={() => setDetails(line)}
-                      aria-label={t("Details of {item}", { item: line.itemName })}
+                      aria-label={t("Details of {item}", { item: itemLabel(line.itemName) })}
                       className="pk-tap flex min-w-0 items-center gap-1.5 rounded text-left text-xs text-stone-200 hover:text-amber-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-400"
                     >
                       <GameIcon icon={{ kind: "item", key: line.itemName, family: "item-gear" }} size="size-7" />
-                      <span className="truncate">{line.itemName}</span>
+                      <span className="truncate">{itemLabel(line.itemName)}</span>
                       <Info aria-hidden className="size-3.5 shrink-0 text-stone-500" />
                     </button>
                     <span className="mt-1.5 flex flex-wrap items-center justify-between gap-1">
                       <span className="pk-chip max-w-full whitespace-normal text-amber-200">
                         <GameIcon icon={{ kind: "glyph", key: coinGlyph(line.askingCp) }} size="size-4" />
-                        {formatPrice(line.askingCp)}
+                        {formatPrice(line.askingCp, " ", t.locale)}
                       </span>
                       {line.forRank ? (
                         <span className="text-[11px] text-amber-300/80" title={t("Sold only to {rank}", { rank: line.forRank })}>
@@ -634,7 +636,7 @@ export function MarketPanel({
                     <li key={item.name}>
                       <KitButton disabled={Boolean(busy)} onClick={() => void counter(shop, "sell", item.name)}>
                         <GameIcon icon={{ kind: "item", key: item.name, family: "item-gear" }} size="size-4" />
-                        {item.name}
+                        {itemLabel(item.name)}
                         {item.qty > 1 ? ` x${item.qty}` : ""}
                       </KitButton>
                     </li>

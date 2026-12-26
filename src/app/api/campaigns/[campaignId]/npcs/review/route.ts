@@ -1,3 +1,4 @@
+import { requestT } from "@/lib/request-locale";
 import { z } from "zod";
 import { isErrorResponse, requireStoryAuthority } from "@/lib/campaign-api";
 import {
@@ -88,7 +89,7 @@ export async function POST(
   const raw = await request.json().catch(() => ({}));
   const parsed = actionSchema.safeParse(raw);
   if (!parsed.success) {
-    return Response.json({ error: "Invalid request." }, { status: 400 });
+    return Response.json({ error: requestT(request)("Invalid request.") }, { status: 400 });
   }
   const body = parsed.data;
 
@@ -100,7 +101,7 @@ export async function POST(
   if (body.action === "rename") {
     const npc = getNpcById(body.npcId);
     if (!npc || npc.campaignId !== campaignId) {
-      return Response.json({ error: "NPC not found." }, { status: 404 });
+      return Response.json({ error: requestT(request)("NPC not found.") }, { status: 404 });
     }
     const plan = planRename(npc, body.name);
     if (isReviewError(plan)) {
@@ -115,7 +116,7 @@ export async function POST(
     );
     if (clash) {
       return Response.json(
-        { error: `Another NPC is already called "${plan.name}". Merge them instead.` },
+        { error: requestT(request)("Another NPC is already called \"{name}\". Merge them instead.", { name: String(plan.name) }) },
         { status: 409 },
       );
     }
@@ -127,7 +128,7 @@ export async function POST(
   const keep = getNpcById(body.keepId);
   const merge = getNpcById(body.mergeId);
   if (!keep || !merge || keep.campaignId !== campaignId || merge.campaignId !== campaignId) {
-    return Response.json({ error: "NPC not found." }, { status: 404 });
+    return Response.json({ error: requestT(request)("NPC not found.") }, { status: 404 });
   }
   const plan = planMerge(keep, merge);
   if (isReviewError(plan)) {
@@ -135,7 +136,7 @@ export async function POST(
   }
   const merged = mergeNpcs(campaignId, keep.id, merge.id, plan.aliases);
   if (!merged) {
-    return Response.json({ error: "Those two could not be merged." }, { status: 409 });
+    return Response.json({ error: requestT(request)("Those two could not be merged.") }, { status: 409 });
   }
   recordsChanged(campaignId, "npc", "world");
   return Response.json({ npc: merged });

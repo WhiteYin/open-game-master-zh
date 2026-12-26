@@ -4,6 +4,20 @@
 .github
 node_modules
 .next
+dist
+build
+coverage
+.theme-preview
+.codex
+.agents
+**/.env*
+**/*.pem
+**/*.key
+**/.db-key
+**/*.sqlite*
+**/*.log
+**/.dev.vars*
+**/.npmrc
 
 # Host runtime state; the container keeps its own in named volumes.
 data
@@ -31,6 +45,10 @@ tsconfig.tsbuildinfo
 Dockerfile
 .dockerignore
 docker-compose*.yml
+compose.zh.yaml
+.ogm-domain
+deploy.sh
 *.tar
 *.tar.gz
 *.tgz
+*.zip

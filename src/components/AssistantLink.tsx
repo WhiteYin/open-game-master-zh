@@ -1,5 +1,6 @@
 "use client";
 
+import { useT } from "@/lib/locale";
 import { CopyLine } from "@/components/CopyLine";
 
 // The one URL a cloud assistant saves for this world: a device world's relay
@@ -8,15 +9,16 @@ import { CopyLine } from "@/components/CopyLine";
 // connector, so this is the whole setup. Nothing renders where there is no
 // relay: a server with its own address, or a world never shared online.
 export function AssistantLink({ base, token }: { base: string; token: string }) {
+  const uiText = useT();
   if (!base) {
     return null;
   }
   return (
     <div>
-      <span className="mb-1 block text-xs text-stone-400">ChatGPT, Claude, Grok or Meta Muse (add as a custom connector, no sign-in)</span>
-      <CopyLine text={`${base}/${token}`} label="assistant link" />
+      <span className="mb-1 block text-xs text-stone-400">{uiText("ChatGPT, Claude, Grok or Meta Muse (add as a custom connector, no sign-in)")}</span>
+      <CopyLine text={`${base}/${token}`} label={uiText("assistant link")} />
       <span className="mt-1 block text-xs text-stone-500">
-        It keeps working when this world is shared again at a new address, and answers whenever it is shared.
+        {uiText("It keeps working when this world is shared again at a new address, and answers whenever it is shared.")}
       </span>
     </div>
   );

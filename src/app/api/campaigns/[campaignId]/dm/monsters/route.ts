@@ -1,3 +1,4 @@
+import { requestT } from "@/lib/request-locale";
 import { isErrorResponse, requireDm } from "@/lib/campaign-api";
 import { refuseDuringBreak } from "@/lib/dm/table-break";
 import { delegated } from "@/lib/dm/delegation";
@@ -50,11 +51,11 @@ export async function POST(
   }
   const { campaign } = context;
   if (campaign.status !== "active") {
-    return Response.json({ error: "The adventure has not started yet." }, { status: 400 });
+    return Response.json({ error: requestT(_request)("The adventure has not started yet.") }, { status: 400 });
   }
   if (!delegated(campaign.gameSettings.dmMode, campaign.gameSettings.dmAssist, "monsters")) {
     return Response.json(
-      { error: "The monsters are yours to run; turn on AI monsters in Table settings, under AI storytelling and allies." },
+      { error: requestT(_request)("The monsters are yours to run; turn on AI monsters in Table settings, under AI storytelling and allies.") },
       { status: 403 },
     );
   }

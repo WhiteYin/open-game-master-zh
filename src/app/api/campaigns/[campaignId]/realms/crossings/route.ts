@@ -1,3 +1,4 @@
+import { requestT } from "@/lib/request-locale";
 import { z } from "zod";
 import { isErrorResponse, requireStoryAuthority } from "@/lib/campaign-api";
 import { publishEphemeral } from "@/lib/events";
@@ -30,12 +31,12 @@ export async function POST(request: Request, { params }: { params: Promise<{ cam
   }
   const parsed = createSchema.safeParse(await request.json().catch(() => ({})));
   if (!parsed.success) {
-    return Response.json({ error: "A crossing needs a kind and the two realms it joins." }, { status: 400 });
+    return Response.json({ error: requestT(request)("A crossing needs a kind and the two realms it joins.") }, { status: 400 });
   }
   const input = parsed.data;
   const to = getRealm(campaignId, input.toRealm);
   if (!to || !getRealm(campaignId, input.fromRealm)) {
-    return Response.json({ error: "Both ends of a crossing must be realms of this campaign." }, { status: 400 });
+    return Response.json({ error: requestT(request)("Both ends of a crossing must be realms of this campaign.") }, { status: 400 });
   }
   const floor = crossingFloorMiles(input.kind, to.kind);
   const made = createCrossing(campaignId, { ...input, miles: Math.max(floor, input.miles ?? floor) });

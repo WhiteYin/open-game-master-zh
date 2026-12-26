@@ -7,7 +7,6 @@
 // the table): about two and a half minutes of one CPU core per hour of
 // recording, far less than transcribing it.
 
-import { createRequire } from "node:module";
 import path from "node:path";
 import { decodeRecording } from "@/lib/session-upload/decode";
 import type { FoundVoice, SeparationInput, SeparationResult, SpeakerSeparator } from "@/lib/session-upload/separation";
@@ -44,6 +43,9 @@ type OrtSession = {
 // The runtime the embeddings and built-in Whisper already load, found
 // beside the server (as the narration worker finds it, kokoro.ts).
 function onnxRuntime(): Ort {
+  // Webpack replaces createRequire(variable) with undefined. Resolve the
+  // factory at runtime so Node can try both installation paths below.
+  const { createRequire } = process.getBuiltinModule("node:module") as typeof import("node:module");
   const bases = [path.join(/*turbopackIgnore: true*/ process.cwd(), "package.json")];
   try {
     bases.push(import.meta.url);

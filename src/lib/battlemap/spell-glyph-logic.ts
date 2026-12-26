@@ -18,13 +18,13 @@ import type { HandCard } from "@/lib/battlemap/hand-core";
 import type { IconRef } from "@/lib/icons";
 import type { SpellMech } from "@/lib/srd/spell-mech-types";
 import { textKey } from "@/lib/language/text-logic";
-import { translate } from "@/lib/messages-logic";
+import { pluralOf, translate } from "@/lib/messages-logic";
 
 type T = (key: string, vars?: Record<string, string | number>) => string;
 const enT: T = (key, vars) => translate("en", key, vars);
 
 // The area shapes whose words the catalogs carry; any other reads as it is.
-const SHAPE_KEYS: Record<string, string> = { cone: "cone", cube: "cube", line: "line", sphere: "sphere", cylinder: "cylinder" };
+const SHAPE_KEYS: Record<string, string> = { cone: "cone", cube: "cube", line: "line", sphere: "sphere", cylinder: "cylinder", wall: "wall" };
 
 export const DAMAGE_GLYPHS = [
   "acid",
@@ -78,12 +78,12 @@ const EFFECT_WORDS: Record<(typeof EFFECT_GLYPHS)[number], string> = {
 };
 
 // The glyph in words, for a screen reader; "" where it would say nothing.
-export function spellGlyphLabel(glyph: SpellGlyph): string {
+export function spellGlyphLabel(glyph: SpellGlyph, t: T = enT): string {
   if (glyph === "unknown") return "";
-  if (glyph === "choice") return "damage type of your choice";
-  if (glyph === "physical") return "weapon damage";
-  if (glyph in EFFECT_WORDS) return EFFECT_WORDS[glyph as keyof typeof EFFECT_WORDS];
-  return `${glyph} damage`;
+  if (glyph === "choice") return t("damage type of your choice");
+  if (glyph === "physical") return t("weapon damage");
+  if (glyph in EFFECT_WORDS) return t(EFFECT_WORDS[glyph as keyof typeof EFFECT_WORDS]);
+  return t("{type} damage", { type: t(glyph, { context: "damage.type" }) });
 }
 
 const BY_NAME = new Map<string, SpellGlyph>(
@@ -133,6 +133,16 @@ export function spellGlyph(spell: GlyphSpell): SpellGlyph {
   return named(spell.name) ?? named(spell.runsAs) ?? glyphFromMech(spell.mech) ?? glyphFromMech(spell.published) ?? "unknown";
 }
 
+// The card face, allocation stepper and played sentence describe the same
+// projectiles. Keep the count with its unit for classifiers and plural forms.
+export function spellProjectileWords(unit: string, count: number, t: T = enT): string {
+  const tp = pluralOf(t);
+  if (unit === "creature") return tp("{count} creature", "{count} creatures", { count });
+  if (unit === "dart") return tp("{count} dart", "{count} darts", { count });
+  if (unit === "ray") return tp("{count} ray", "{count} rays", { count });
+  return tp("{count} beam", "{count} beams", { count });
+}
+
 // The words beside the glyph: the area a blast or a lasting area covers,
 // how many creatures or missiles the casting shares out, or whom it takes.
 // "" for a spell that aims at nothing (Mage Hand, a ritual): an empty well
@@ -152,12 +162,13 @@ export function spellTargetWords(card: Pick<HandCard, "target" | "area" | "share
   }
   const shares = card.shares;
   if (shares && shares.count > 1) {
-    return shares.unit === "creature" ? `Up to ${shares.count}` : `${shares.count} ${shares.unit}s`;
+    const { count, unit } = shares;
+    return unit === "creature" ? t("Up to {count}", { count }) : spellProjectileWords(unit, count, t);
   }
-  if (card.target === "self") return "You";
+  if (card.target === "self") return t("You");
   // One creature, said so: beside an area or a count on the next card, a
   // blank well read as "no target" rather than "one".
-  if (card.target === "enemy" || card.target === "ally") return "1 creature";
+  if (card.target === "enemy" || card.target === "ally") return t("1 creature");
   return "";
 }
 

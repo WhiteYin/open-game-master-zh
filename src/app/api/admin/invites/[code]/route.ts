@@ -1,3 +1,4 @@
+import { requestT } from "@/lib/request-locale";
 import { isErrorResponse, requireAdmin } from "@/lib/admin-api";
 import { deleteAccountInvite } from "@/lib/db/account-invites";
 
@@ -16,7 +17,7 @@ export async function DELETE(
   }
   const { code } = await params;
   if (!deleteAccountInvite(code.toUpperCase())) {
-    return Response.json({ error: "No such invite code." }, { status: 404 });
+    return Response.json({ error: requestT(_request)("No such invite code.") }, { status: 404 });
   }
   return Response.json({ ok: true });
 }

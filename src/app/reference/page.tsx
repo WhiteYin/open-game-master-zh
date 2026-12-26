@@ -301,7 +301,9 @@ export default function ReferencePage() {
     // table comes first (issue #570).
     const notes = [needsNote(row.needs ?? []), row.bestEffort ? t("Best effort: the app read this entry's rules from its text, and nobody has checked that reading yet. If it plays differently from what the text says, the text and the GM win, and a workshop copy can fix it for your table.") : null].filter(Boolean);
     const data = contentReadingData(row);
-    const text = describeContentEntry(data, undefined, t) ?? (kind === "monsters" ? monsterBlockText(data, t) : null) ?? t("No description available for this entry.");
+    const description = describeContentEntry(data, undefined, t);
+    const block = kind === "monsters" && (locale === "zh" || !description) ? monsterBlockText(data, t) : null;
+    const text = [description, block].filter(Boolean).join("\n\n") || t("No description available for this entry.");
     setOpen({
       title: contentName(kindTable(kind), row, locale),
       meta: kind === "spells" ? spellSummary(row.data, t) : undefined,

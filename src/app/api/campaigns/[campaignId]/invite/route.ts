@@ -1,3 +1,4 @@
+import { requestT } from "@/lib/request-locale";
 import { isErrorResponse, requireLead } from "@/lib/campaign-api";
 import { regenerateInviteCode } from "@/lib/db/campaigns";
 import { publishPersisted } from "@/lib/events";
@@ -20,7 +21,7 @@ export async function POST(
 
   const inviteCode = regenerateInviteCode(campaignId);
   if (!inviteCode) {
-    return Response.json({ error: "Could not regenerate the invite code." }, { status: 500 });
+    return Response.json({ error: requestT(_request)("Could not regenerate the invite code.") }, { status: 500 });
   }
 
   publishPersisted(campaignId, "campaign_updated", { inviteCode });

@@ -1,3 +1,4 @@
+import { requestT } from "@/lib/request-locale";
 import { z } from "zod";
 import { currentUser, unauthorized } from "@/lib/auth";
 import { answerInvite } from "@/lib/db/workshop-coauthors";
@@ -17,14 +18,14 @@ export async function POST(request: Request, { params }: { params: Promise<{ wor
   const user = await currentUser();
   if (!user) return unauthorized();
   if (user.mustChangePassword) {
-    return Response.json({ error: "Set a new password to continue." }, { status: 403 });
+    return Response.json({ error: requestT(request)("Set a new password to continue.") }, { status: 403 });
   }
   const parsed = answerSchema.safeParse(await request.json().catch(() => ({})));
   if (!parsed.success) {
-    return Response.json({ error: "Say whether you accept the invite." }, { status: 400 });
+    return Response.json({ error: requestT(request)("Say whether you accept the invite.") }, { status: 400 });
   }
   if (!answerInvite(workshopId, user.id, parsed.data.accept)) {
-    return Response.json({ error: "There is no invite to that workshop waiting for you." }, { status: 404 });
+    return Response.json({ error: requestT(request)("There is no invite to that workshop waiting for you.") }, { status: 404 });
   }
   const workshop = getCampaignById(workshopId);
   if (workshop) {

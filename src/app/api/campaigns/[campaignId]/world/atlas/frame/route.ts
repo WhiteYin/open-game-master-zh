@@ -1,3 +1,4 @@
+import { requestT } from "@/lib/request-locale";
 import { isErrorResponse, requireStoryAuthority } from "@/lib/campaign-api";
 import { readFrameAsk, reframeMap } from "@/lib/db/atlas-edit";
 import { publishEphemeral } from "@/lib/events";
@@ -34,13 +35,13 @@ export async function POST(request: Request, { params }: { params: Promise<{ cam
   }
   const parsed = frameSchema.safeParse(await request.json().catch(() => ({})));
   if (!parsed.success) {
-    return Response.json({ error: "Name the map, how its picture fits and the box's shape." }, { status: 400 });
+    return Response.json({ error: requestT(request)("Name the map, how its picture fits and the box's shape.") }, { status: 400 });
   }
   const raw = parsed.data;
   const mapId = typeof raw.mapId === "string" ? raw.mapId.trim().slice(0, 80) : "";
   const ask = readFrameAsk(raw);
   if (!mapId || !ask) {
-    return Response.json({ error: "Name the map, how its picture fits and the box's shape." }, { status: 400 });
+    return Response.json({ error: requestT(request)("Name the map, how its picture fits and the box's shape.") }, { status: 400 });
   }
   const before = getWorldDoc(campaignId);
   const result = await reframeMap(campaignId, mapId, ask, raw.apply === true);

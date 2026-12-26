@@ -1,3 +1,4 @@
+import { requestT } from "@/lib/request-locale";
 import { isErrorResponse, requireDm } from "@/lib/campaign-api";
 import { storyboardBeatBodySchema } from "@/lib/schemas/storyboard-beat";
 import { beatOrigins, insertBeat, listBeats } from "@/lib/db/workshop-beats";
@@ -77,7 +78,7 @@ export async function POST(
   }
   const parsed = storyboardBeatBodySchema.safeParse(await request.json().catch(() => ({})));
   if (!parsed.success) {
-    return Response.json({ error: "That card could not be read." }, { status: 400 });
+    return Response.json({ error: requestT(request)("That card could not be read.") }, { status: 400 });
   }
   const checked = checkBeat(parsed.data);
   if ("error" in checked) {

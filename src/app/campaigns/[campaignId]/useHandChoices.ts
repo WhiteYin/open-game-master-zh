@@ -110,7 +110,7 @@ const EMPTY_OPTIONS: NonNullable<HandCard["options"]> = [];
 const PENDING_MS = 45_000;
 // `interaction`: the card was the turn's object interaction (hand-gear.ts),
 // so the other interaction cards wait with it.
-export type HandPending = { cost: HandCard["cost"]; attack: boolean; name: string; signature: string; interaction?: boolean };
+export type HandPending = { cost: HandCard["cost"]; attack: boolean; name: string; displayName?: string; signature: string; interaction?: boolean };
 
 export function useHandPending(signature: string) {
   const [pending, setPending] = useState<HandPending | null>(null);
@@ -133,7 +133,7 @@ export function holdPendingCards(
   waiting: HandPending | null,
 ): HandCard[] {
   if (!waiting) return all;
-  const reason = t("Sent. Waiting for the GM to resolve {name}.", { name: waiting.name });
+  const reason = t("Sent. Waiting for the GM to resolve {name}.", { name: waiting.displayName ?? waiting.name });
   // A free card (a drop, Stand up, Dismount) spends no part of the turn the
   // engine counts, so its count never moves to release a hold: it holds
   // only itself, and the interaction cards when it was the interaction. End

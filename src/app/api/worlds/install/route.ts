@@ -1,3 +1,4 @@
+import { requestT } from "@/lib/request-locale";
 import { z } from "zod";
 import { isErrorResponse, requireAdmin } from "@/lib/admin-api";
 import { getGlobalConfig } from "@/lib/db/app-settings";
@@ -37,7 +38,7 @@ export async function POST(request: Request) {
   }
   const parsed = bodySchema.safeParse(await request.json().catch(() => ({})));
   if (!parsed.success) {
-    return Response.json({ error: "Send either a packId or a pack manifest." }, { status: 400 });
+    return Response.json({ error: requestT(request)("Send either a packId or a pack manifest.") }, { status: 400 });
   }
 
   const body = parsed.data;
@@ -54,7 +55,7 @@ export async function POST(request: Request) {
 
   const url = pickRegistryUrl(getGlobalConfig().worldRegistryUrl, serverEnv("WORLD_REGISTRY_URL"));
   if (!url) {
-    return Response.json({ error: "This server has its world registry turned off." }, { status: 400 });
+    return Response.json({ error: requestT(request)("This server has its world registry turned off.") }, { status: 400 });
   }
   const index = await fetchRegistryIndex(url);
   if (!index.ok) {
@@ -63,7 +64,7 @@ export async function POST(request: Request) {
   if ("bundleId" in body) {
     const bundle = index.bundles.find((candidate) => candidate.id === body.bundleId);
     if (!bundle) {
-      return Response.json({ error: "That prepared world is not in the registry." }, { status: 404 });
+      return Response.json({ error: requestT(request)("That prepared world is not in the registry.") }, { status: 404 });
     }
     const result = await installBundleFromUrl(bundle.downloadUrl, admin.id);
     if (!result.ok) {
@@ -73,7 +74,7 @@ export async function POST(request: Request) {
   }
   const entry = index.packs.find((candidate) => candidate.id === body.packId);
   if (!entry) {
-    return Response.json({ error: "The registry does not list that world." }, { status: 404 });
+    return Response.json({ error: requestT(request)("The registry does not list that world.") }, { status: 404 });
   }
   const result = await installFromUrl(entry.downloadUrl, entry.id);
   if (!result.ok) {

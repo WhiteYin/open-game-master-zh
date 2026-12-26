@@ -23,7 +23,7 @@ import { copyText } from "@/lib/clipboard";
 import { cn } from "@/lib/cn";
 import { playedSentenceWords } from "@/lib/battlemap/played-sentence-words";
 import { TURN_CHANGE_WORDS } from "@/lib/dm/turn-rows-logic";
-import { contentName, partyIdentityName } from "@/lib/content/names";
+import { combatantName, contentName, partyIdentityName } from "@/lib/content/names";
 import { playerFaces } from "@/lib/speaker-faces";
 import { translateMoveLine } from "@/lib/battlemap/move-note-words";
 import {
@@ -511,13 +511,14 @@ export function translateSystemNote(t: T, raw: string, calendar?: CalendarDefini
 // the player typed stay theirs.
 export function playerLineWords(t: T, locale: Locale, message: Pick<CampaignMessage, "content" | "intent">): string {
   if (message.content.startsWith("(ooc)")) return message.content;
-  return playedSentenceWords(t, locale, message.content, message.intent) ?? translatePlayerAction(t, locale, message.content);
+  return playedSentenceWords(t, locale, message.content, message.intent) ?? translatePlayerAction(t, locale, message.content, message.intent);
 }
 
 // Translates engine-bound English sentences emitted by `composeSentence` at
 // display time so the campaign chat log renders in the user's locale without
 // changing the stored English action prose that the DM engine parses.
-function translatePlayerAction(t: T, locale: Locale, raw: string): string {
+function translatePlayerAction(t: T, locale: Locale, raw: string, intent?: CampaignMessage["intent"]): string {
+  const targetName = (name: string) => intent?.targetName === name ? combatantName({ name, kind: intent.targetKind }, locale) : name;
   if (locale === "en") return raw;
   const trimmed = raw.trim();
   if (trimmed === "I end my turn.") return t("I end my turn.");
@@ -531,7 +532,7 @@ function translatePlayerAction(t: T, locale: Locale, raw: string): string {
   if (trimmed === "I try to escape the grapple.") return t("I try to escape the grapple.");
   let m = /^I attack (.+?) with (an unarmed strike|my .+?)( as a bonus action \(([^)]+)\))?\.(.*)$/.exec(trimmed);
   if (m) {
-    const who = m[1] === "the nearest enemy" ? t("the nearest enemy") : m[1] === "myself" ? t("myself") : m[1];
+    const who = m[1] === "the nearest enemy" ? t("the nearest enemy") : m[1] === "myself" ? t("myself") : targetName(m[1]);
     const weapon = m[2] === "an unarmed strike" ? t("an unarmed strike") : contentName("items", m[2].slice(3), locale);
     const lead = m[4]
       ? t("I attack {who} with {weapon} as a bonus action ({feature}).", { who, weapon, feature: t(m[4]) })
@@ -543,7 +544,7 @@ function translatePlayerAction(t: T, locale: Locale, raw: string): string {
   if (m) {
     const weapon = m[2] === "an unarmed strike" ? t("an unarmed strike") : contentName("items", m[2].slice(3), locale);
     const lead = m[1]
-      ? t("I make my off-hand attack against {who} with {weapon} as a bonus action.", { who: m[1], weapon })
+      ? t("I make my off-hand attack against {who} with {weapon} as a bonus action.", { who: targetName(m[1]), weapon })
       : t("I make my off-hand attack with {weapon} as a bonus action.", { weapon });
     const tail = m[3] ? translateActionTail(t, locale, m[3]) : "";
     return `${lead}${tail}`;
@@ -569,7 +570,7 @@ function translatePlayerAction(t: T, locale: Locale, raw: string): string {
   }
   m = /^I try to (grapple|shove|stabilize) (.+)\.$/.exec(trimmed);
   if (m) {
-    const who = m[2] === "the nearest enemy" ? t("the nearest enemy") : m[2] === "my dying ally" ? t("my dying ally") : m[2];
+    const who = m[2] === "the nearest enemy" ? t("the nearest enemy") : m[2] === "my dying ally" ? t("my dying ally") : targetName(m[2]);
     if (m[1] === "grapple") return t("I try to grapple {who}.", { who });
     if (m[1] === "shove") return t("I shove {who}.", { who });
     return t("I try to stabilize {who}.", { who });

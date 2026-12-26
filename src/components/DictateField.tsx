@@ -1,5 +1,6 @@
 "use client";
 
+import { useT } from "@/lib/locale";
 import { Loader2, Mic, Square, X } from "lucide-react";
 import { useRef, type ReactNode } from "react";
 import { cn } from "@/lib/cn";
@@ -34,6 +35,7 @@ export function DictateField({
   // What the field is, for the button's accessible name.
   label?: string;
 }) {
+  const uiText = useT();
   const boxRef = useRef<HTMLDivElement | null>(null);
   const dictation = useDictation({
     onTranscript: (text) => {
@@ -106,8 +108,8 @@ export function DictateField({
             disabled={(disabled && !busy) || state === "transcribing"}
             aria-pressed={recording}
             data-state={state}
-            aria-label={recording ? `Finish dictating: ${label}` : `${label}: speak instead of typing`}
-            title={recording ? "Tap to finish. The words land in the field." : "Speak instead of typing. Tap to start, tap again to finish."}
+            aria-label={recording ? uiText("Finish dictating: {label}", { label: String(label) }) : uiText("{label}: speak instead of typing", { label: String(label) })}
+            title={recording ? uiText("Tap to finish. The words land in the field.") : uiText("Speak instead of typing. Tap to start, tap again to finish.")}
             className={cn("dictate-mic", recording && "dictate-mic-live")}
           >
             {state === "transcribing" || state === "starting" ? (
@@ -152,10 +154,11 @@ function DictateStatus({
   onDiscard: () => void;
   onDismiss: () => void;
 }) {
+  const uiText = useT();
   if (state === "starting") {
     return (
       <p role="status" className="dictate-status">
-        <span className="breathe">Waiting for the microphone...</span>
+        <span className="breathe">{uiText("Waiting for the microphone...")}</span>
       </p>
     );
   }
@@ -167,10 +170,10 @@ function DictateStatus({
           <span className="dictate-dot" aria-hidden="true" />
           <span className="dictate-time">{formatElapsed(elapsed)}</span>
           <span className={cn("min-w-0 truncate", closing && "dictate-closing")}>
-            {closing ? `Stops itself at ${formatElapsed(DICTATION_MAX_MS)}` : "Listening. Tap the square when you are done."}
+            {closing ? uiText("Stops itself at {value}", { value: String(formatElapsed(DICTATION_MAX_MS)) }) : uiText("Listening. Tap the square when you are done.")}
           </span>
           <button type="button" onClick={onDiscard} className="dictate-discard">
-            Discard
+            {uiText("Discard")}
           </button>
         </p>
         {/* The device's recognizer shows its words as they come; the tail
@@ -183,7 +186,7 @@ function DictateStatus({
     return (
       <p role="status" className="dictate-status">
         <span className="breathe">
-          {progress ? `Writing down what you said (part ${Math.min(progress.done + 1, progress.total)} of ${progress.total})...` : "Writing down what you said..."}
+          {progress ? uiText("Writing down what you said (part {value} of {total})...", { value: String(Math.min(progress.done + 1, progress.total)), total: String(progress.total) }) : uiText("Writing down what you said...")}
         </span>
       </p>
     );
@@ -192,7 +195,7 @@ function DictateStatus({
     return (
       <p role="alert" className="dictate-status dictate-error">
         <span className="min-w-0 flex-1">{hint}</span>
-        <button type="button" onClick={onDismiss} aria-label="Dismiss" className="dictate-discard">
+        <button type="button" onClick={onDismiss} aria-label={uiText("Dismiss")} className="dictate-discard">
           <X className="size-3" />
         </button>
       </p>

@@ -1,3 +1,4 @@
+import { requestT } from "@/lib/request-locale";
 import { z } from "zod";
 import { isErrorResponse, requireAdmin } from "@/lib/admin-api";
 import { sttStatus } from "@/lib/stt-backend";
@@ -43,7 +44,7 @@ export async function POST(request: Request) {
   }
   const parsed = bodySchema.safeParse(body);
   if (!parsed.success) {
-    return Response.json({ error: "Say which model to install: dictation, sessions or voices." }, { status: 400 });
+    return Response.json({ error: requestT(request)("Say which model to install: dictation, sessions or voices.") }, { status: 400 });
   }
   if (parsed.data.model === "voices") installSeparation();
   else installBuiltinSpeech(parsed.data.model ?? "dictation");

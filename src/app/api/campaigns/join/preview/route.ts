@@ -1,3 +1,4 @@
+import { requestT } from "@/lib/request-locale";
 import { z } from "zod";
 import { findCampaignByInviteCode } from "@/lib/db/campaigns";
 import { joinPreviewFor } from "@/lib/join-preview";
@@ -16,21 +17,21 @@ export async function GET(request: Request) {
   const url = new URL(request.url);
   const parsed = querySchema.safeParse(url.searchParams.get("code") ?? "");
   if (!parsed.success) {
-    return Response.json({ error: "Invalid invite code." }, { status: 400 });
+    return Response.json({ error: requestT(request)("Invalid invite code.") }, { status: 400 });
   }
   const ip = clientIp(request);
   const throttle = `join-preview:${ip}`;
   const gate = checkLogin(throttle);
   if (gate.blocked) {
     return Response.json(
-      { error: `Too many attempts. Try again in ${gate.retryAfterSec}s.` },
+      { error: requestT(request)("Too many attempts. Try again in {retryAfterSec}s.", { retryAfterSec: String(gate.retryAfterSec) }) },
       { status: 429, headers: { "Retry-After": String(gate.retryAfterSec) } },
     );
   }
   const campaign = findCampaignByInviteCode(parsed.data);
   if (!campaign || campaign.kind !== "campaign") {
     recordLoginFailure(throttle);
-    return Response.json({ error: "No table answers to that code." }, { status: 404 });
+    return Response.json({ error: requestT(request)("No table answers to that code.") }, { status: 404 });
   }
   recordLoginSuccess(throttle);
   const preview = joinPreviewFor(campaign);

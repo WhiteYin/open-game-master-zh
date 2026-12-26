@@ -53,7 +53,7 @@ const TOOLS = TOOL_PROFICIENCIES.map((tool) => tool.toLowerCase());
 // SRD's own list (damageTypeWord's pattern, src/lib/dm/damage-logic.ts).
 // English keeps the raw term, exactly as shipped; values stay the ids.
 const capital = (value: string) => value.charAt(0).toUpperCase() + value.slice(1);
-const damageLabel = (type: string, locale: Locale): string => (locale === "fr" ? capital(damageTypeWord(type, locale)) : type);
+const damageLabel = (type: string, locale: Locale): string => (locale === "fr" ? capital(damageTypeWord(type, locale)) : damageTypeWord(type, locale));
 
 // An option as the draft holds it, read for its summary line.
 function readOption(raw: Data): SpeciesVariantOption {
@@ -258,7 +258,7 @@ export function SpeciesChoiceFields({ data, set }: Props) {
           label={t("What the player chooses")}
           value={String(group.label ?? "")}
           onChange={(label) => putGroup({ label })}
-          placeholder="Draconic ancestry, Bloodline"
+          placeholder={t("Draconic ancestry, Bloodline")}
           maxLength={L.label}
           hint={t("The builder asks for it under this name, and the sheet records the pick as it.", { context: "workshop.homebrew.speciesChoice.whatPlayerChoosesHint" })}
         />

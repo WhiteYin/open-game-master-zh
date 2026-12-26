@@ -3,7 +3,7 @@ import { getEntryDetail } from "@/lib/content";
 import { withBestEffort } from "@/lib/content/entry-labels";
 import { localizeItemEntryFr } from "@/lib/content/item-descriptions-fr";
 import { publicationCatalog } from "@/lib/content/publication-catalogs";
-import { bookLocaleOf as readerLocaleOf } from "@/lib/request-locale";
+import { requestT, bookLocaleOf as readerLocaleOf } from "@/lib/request-locale";
 import { bookLocaleOf } from "@/lib/rulebook/book";
 import { bundledItemRows, bundledSpellRows } from "@/lib/rulebook/catalog-rows";
 import { bundledGearRow, bundledGearRowNamed } from "@/lib/workshop/bundled-gear-rows";
@@ -49,7 +49,7 @@ export async function GET(
   // Own keys only: "constructor" or "toString" passed `in` and reached the
   // lookups below with a function as the homebrew kind.
   if (!Object.hasOwn(KINDS, kind)) {
-    return Response.json({ error: "Unknown content kind." }, { status: 404 });
+    return Response.json({ error: requestT(request)("Unknown content kind.") }, { status: 404 });
   }
   const scope = contentScopeFor(new URL(request.url), user.id);
   if ("error" in scope) {
@@ -65,7 +65,7 @@ export async function GET(
   if (decoded.startsWith("homebrew:")) {
     const entry = getAuthorsHomebrew(scope.userIds, decoded.slice("homebrew:".length));
     if (!entry || (homebrewKind && entry.kind !== homebrewKind)) {
-      return Response.json({ error: "Not found." }, { status: 404 });
+      return Response.json({ error: requestT(request)("Not found.") }, { status: 404 });
     }
     return asEntry(entry);
   }
@@ -124,5 +124,5 @@ export async function GET(
   // reading among them) before this one, which only fills what they lack.
   return kitGear
     ? Response.json({ entry: homebrewKind === "item" && french ? localizeItemEntryFr(kitGear) : await inReadersWords(kitGear), fallback: true })
-    : Response.json({ error: "Not found." }, { status: 404 });
+    : Response.json({ error: requestT(request)("Not found.") }, { status: 404 });
 }

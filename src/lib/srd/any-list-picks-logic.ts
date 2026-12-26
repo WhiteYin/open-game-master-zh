@@ -14,11 +14,14 @@
 //
 // Pure, no JSX, so scripts/test-any-list-picks.mjs drives it.
 import type { ClassSpellGrants } from "@/lib/srd/class-spell-grants";
+import { formatMessage } from "@/lib/messages-logic";
 import { textKey } from "@/lib/language/text-logic";
 
 export type AnyListGroup = {
   // The feature or features the picks come from, as the SRD names them.
   feature: string;
+  // Translated label for the picker. Its identifier remains the rules name.
+  featureLabel?: string;
   // "Magical Secrets: 2 spells from any class".
   title: string;
   // Where the picks may come from and how they count.
@@ -100,36 +103,45 @@ function sourcesOpen(grants: Pick<ClassSpellGrants, "sources">, before: Pick<Cla
 // Secrets allows ("including this one"). `held`: what the class's count
 // counts, "spells known" or, for a class that prepares (a netrunner's Black
 // Market Firmware, a cleric's Arcane Mastery), "spells prepared".
-function hintFor(input: { sources: Source[]; spells: boolean; cantrips: boolean; own: string; maxLevel: number; ownAbove: boolean; held?: string }): string {
+type PickWords = {
+  t?: (key: string, vars?: Record<string, string | number>) => string;
+  featureLabel?: (feature: string) => string;
+};
+
+function hintFor(input: PickWords & { sources: Source[]; spells: boolean; cantrips: boolean; own: string; maxLevel: number; ownAbove: boolean; held?: string }): string {
+  const t = input.t ?? formatMessage;
   const lists = input.ownAbove
-    ? `any other class's spell list (the ${input.own}'s own are above)`
-    : `any class's spell list, the ${input.own}'s included`;
+    ? t("any other class's spell list (the {own}'s own are above)", { own: input.own })
+    : t("any class's spell list, the {own}'s included", { own: input.own });
   if (!input.spells) {
-    // The Book of Shadows: cantrips only.
-    const from = input.ownAbove ? `Cantrips from ${lists}.` : `Any class's cantrips, the ${input.own}'s included.`;
-    return `${from} Your Book of Shadows holds them, on top of the cantrips you know.`;
+    const from = input.ownAbove ? t("Cantrips from {lists}.", { lists }) : t("Any class's cantrips, the {own}'s included.", { own: input.own });
+    return `${from} ${t("Your Book of Shadows holds them, on top of the cantrips you know.")}`;
   }
-  const reach = ORDINALS[input.maxLevel] ? `a spell up to ${ORDINALS[input.maxLevel]} level` : "a spell of a level you can cast";
-  const from = `From ${lists}: ${reach}${input.cantrips ? " or a cantrip" : ""}.`;
-  // A class has at most one source on top of its count.
+  const reach = ORDINALS[input.maxLevel]
+    ? t("a spell up to {level} level", { level: t(ORDINALS[input.maxLevel], { context: "spell.ordinal" }) })
+    : t("a spell of a level you can cast");
   const extra = input.sources.find((source) => source.onTop);
-  const held = input.held ?? "spells known";
+  const held = t(input.held ?? "spells known");
   const counted = !extra
-    ? ` They count among your ${held}.`
+    ? t("They count among your {held}.", { held })
     : input.sources.every((source) => source.onTop)
-      ? ` They come on top of your ${held}.`
-      : ` The ${extra.count} from ${extra.feature} come on top of your ${held}.`;
-  const cantrip = input.cantrips
-    ? ` A cantrip chosen here also takes one of your ${input.ownAbove ? "cantrips known" : "new cantrips"}.`
-    : "";
-  return `${from}${counted}${cantrip}`;
+      ? t("They come on top of your {held}.", { held })
+      : t("The {count} from {feature} come on top of your {held}.", { count: extra.count, feature: input.featureLabel?.(extra.feature) ?? extra.feature, held });
+  return [
+    t("From {lists}: {reach}{cantrip}.", { lists, reach, cantrip: input.cantrips ? t(" or a cantrip") : "" }),
+    counted,
+    input.cantrips ? t("A cantrip chosen here also takes one of your {cantrips}.", { cantrips: input.ownAbove ? t("cantrips known") : t("new cantrips") }) : "",
+  ].filter(Boolean).join(" ");
 }
 
-const featureOf = (sources: Source[]) => sources.map((source) => source.feature).join(" and ");
+const featureOf = (sources: Source[], words: PickWords) =>
+  sources.map((source) => words.featureLabel?.(source.feature) ?? source.feature).join(words.t ? ` ${words.t("and")} ` : " and ");
 
-function titleFor(feature: string, slots: number, spells: boolean): string {
-  const noun = spells ? (slots === 1 ? "spell" : "spells") : slots === 1 ? "cantrip" : "cantrips";
-  return `${feature}: ${slots} ${noun} from any class`;
+function titleFor(feature: string, slots: number, spells: boolean, t?: PickWords["t"]): string {
+  const key = spells
+    ? slots === 1 ? "{feature}: {slots} spell from any class" : "{feature}: {slots} spells from any class"
+    : slots === 1 ? "{feature}: {slots} cantrip from any class" : "{feature}: {slots} cantrips from any class";
+  return (t ?? formatMessage)(key, { feature, slots });
 }
 
 // The group the level offers, the picks of it that still fit, and what the
@@ -138,7 +150,7 @@ function titleFor(feature: string, slots: number, spells: boolean): string {
 // place too). Magical Secrets' spells are in the Spells Known number, so the
 // group takes its picks out of the room for new spells; the Book of Shadows'
 // out of the room for new cantrips (its three sit on top of the count).
-export function spellPickRooms(input: {
+export function spellPickRooms(input: PickWords & {
   grants: ClassSpellGrants;
   // The class at the level it held, as the route reads it.
   before: Pick<ClassSpellGrants, "anyList" | "sources">;
@@ -181,12 +193,13 @@ export function spellPickRooms(input: {
   }
   const offersCantrips = !levelled || input.cantrips > 0;
   const sources = sourcesOpen(grants, input.before, open);
-  const feature = featureOf(sources);
+  const feature = featureOf(sources, input);
   return {
     group: {
-      feature,
-      title: titleFor(feature, slots, levelled),
-      hint: hintFor({ sources, spells: levelled, cantrips: levelled && offersCantrips, own: input.own, maxLevel: input.maxLevel, ownAbove: false, held: input.held }),
+      feature: sources.map((source) => source.feature).join(" and "),
+      ...(input.featureLabel ? { featureLabel: feature } : {}),
+      title: titleFor(feature, slots, levelled, input.t),
+      hint: hintFor({ t: input.t, featureLabel: input.featureLabel, sources, spells: levelled, cantrips: levelled && offersCantrips, own: input.own, maxLevel: input.maxLevel, ownAbove: false, held: input.held }),
       slots,
       spells: levelled,
       cantrips: offersCantrips,
@@ -208,7 +221,7 @@ export function spellPickRooms(input: {
 // takes its place in the list's count. The class's own spells stay in the
 // book above. `cantrips` and `spells` are the chosen ones, the free ones (a
 // race's, a feat's, a subclass's) left out.
-export function builderAnyListGroup(input: {
+export function builderAnyListGroup(input: PickWords & {
   grants: ClassSpellGrants;
   cantrips: readonly string[];
   spells: readonly string[];
@@ -228,12 +241,13 @@ export function builderAnyListGroup(input: {
   const chosen = [...off(input.cantrips), ...(levelled ? off(input.spells) : [])];
   const offersCantrips = !levelled || (input.cantripCap ?? 0) > 0;
   const sources = grants.sources.filter((source) => source.count > 0);
-  const feature = featureOf(sources);
+  const feature = featureOf(sources, input);
   return {
     group: {
-      feature,
-      title: titleFor(feature, grants.anyList, levelled),
-      hint: hintFor({ sources, spells: levelled, cantrips: levelled && offersCantrips, own: input.own, maxLevel: input.maxLevel, ownAbove: true, held: input.held }),
+      feature: sources.map((source) => source.feature).join(" and "),
+      ...(input.featureLabel ? { featureLabel: feature } : {}),
+      title: titleFor(feature, grants.anyList, levelled, input.t),
+      hint: hintFor({ t: input.t, featureLabel: input.featureLabel, sources, spells: levelled, cantrips: levelled && offersCantrips, own: input.own, maxLevel: input.maxLevel, ownAbove: true, held: input.held }),
       slots: grants.anyList,
       spells: levelled,
       cantrips: offersCantrips,
@@ -265,7 +279,7 @@ export function anyListPickRefusal(
     return {
       short: t ? t("All chosen") : "All chosen",
       long: t
-        ? t("That is every {feature} pick. Untick one to choose {name}.", { feature: input.group.feature, name: input.name })
+        ? t("That is every {feature} pick. Untick one to choose {name}.", { feature: input.group.featureLabel ?? input.group.feature, name: input.name })
         : `That is every ${input.group.feature} pick. Untick one to choose ${input.name}.`,
     };
   }
@@ -315,6 +329,7 @@ export type AnyListTile = {
 // caster holds or is granted. A spell chosen from the class's own list says
 // so (`elsewhere`) rather than being chosen twice.
 export function anyListTiles(input: {
+  t?: PickWords["t"];
   group: AnyListGroup;
   pool: readonly AnyListRow[];
   // What the caster holds or is granted.
@@ -323,6 +338,7 @@ export function anyListTiles(input: {
   elsewhere: (name: string) => string | null;
   refusal: (name: string, cantrip: boolean) => { short: string } | null;
 }): AnyListTile[] {
+  const t = input.t ?? formatMessage;
   const picked = new Set(input.picks.map(textKey));
   const seen = new Set<string>();
   return input.pool.flatMap((row): AnyListTile[] => {
@@ -337,7 +353,7 @@ export function anyListTiles(input: {
         name: row.name,
         level: row.level,
         state: chosen ? "ready" : "available",
-        ...(chosen ? { note: "New" } : {}),
+        ...(chosen ? { note: t("New", { context: "table.levelup.newNote" }) } : {}),
         ...(chosen ? {} : { blocked: input.elsewhere(row.name) ?? input.refusal(row.name, row.level === 0)?.short }),
         data: row.data,
         slug: row.slug,

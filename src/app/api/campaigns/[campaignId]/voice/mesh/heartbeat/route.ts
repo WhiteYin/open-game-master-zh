@@ -1,3 +1,4 @@
+import { requestT } from "@/lib/request-locale";
 import { isErrorResponse } from "@/lib/campaign-api";
 import { requireVoiceMember } from "@/lib/voice/gate";
 import { meshHeartbeat } from "@/lib/voice/mesh";
@@ -19,7 +20,7 @@ export async function POST(
   }
   const signals = meshHeartbeat(campaignId, context.user.id);
   if (signals === null) {
-    return Response.json({ error: "Not on the call anymore." }, { status: 410 });
+    return Response.json({ error: requestT(_request)("Not on the call anymore.") }, { status: 410 });
   }
   return Response.json({ signals });
 }

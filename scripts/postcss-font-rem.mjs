@@ -17,3 +17,7 @@ export default function fontRem() {
   };
 }
 fontRem.postcss = true;
+
+// Next's webpack loader uses require() and reads .postcss on the ESM
+// namespace. Turbopack imports the default factory above.
+export const postcss = fontRem();

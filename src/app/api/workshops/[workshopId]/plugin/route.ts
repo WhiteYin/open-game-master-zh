@@ -1,3 +1,4 @@
+import { requestT } from "@/lib/request-locale";
 import { isErrorResponse, requireWorkshop } from "@/lib/workshop-api";
 import { deletePackDraft, getPackDraft, savePackDraft } from "@/lib/db/world-pack-drafts";
 import { worldPackDraftSchema } from "@/lib/worlds/draft";
@@ -44,7 +45,7 @@ export async function PUT(
   const text = declared >= MAX_MANIFEST_BYTES ? "" : await request.text().catch(() => "");
   if (declared >= MAX_MANIFEST_BYTES || new TextEncoder().encode(text).length >= MAX_MANIFEST_BYTES) {
     return Response.json(
-      { error: `A world pack caps at ${MAX_MANIFEST_BYTES / 1024 / 1024} MB. Remove some pictures.` },
+      { error: requestT(request)("A world pack caps at {value} MB. Remove some pictures.", { value: String(MAX_MANIFEST_BYTES / 1024 / 1024) }) },
       { status: 413 },
     );
   }
@@ -52,13 +53,13 @@ export async function PUT(
   try {
     raw = JSON.parse(text);
   } catch {
-    return Response.json({ error: "That is not a draft." }, { status: 400 });
+    return Response.json({ error: requestT(request)("That is not a draft.") }, { status: 400 });
   }
   const parsed = worldPackDraftSchema.safeParse((raw as { draft?: unknown })?.draft);
   if (!parsed.success) {
     const first = parsed.error.issues[0];
     return Response.json(
-      { error: `That draft was refused: ${first ? `${first.path.join(".") || "root"} ${first.message}` : "unknown problem"}.` },
+      { error: requestT(request)("That draft was refused: {value}.", { value: String(first ? `${first.path.join(".") || "root"} ${first.message}` : "unknown problem") }) },
       { status: 400 },
     );
   }

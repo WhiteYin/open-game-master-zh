@@ -1,3 +1,4 @@
+import { requestT } from "@/lib/request-locale";
 import { isErrorResponse, requireAdmin } from "@/lib/admin-api";
 import { getGlobalConfig } from "@/lib/db/app-settings";
 import { serverEnv } from "@/lib/server-env";
@@ -24,12 +25,12 @@ export async function GET(
   }
   const { kind, id } = await params;
   if ((kind !== "pack" && kind !== "bundle") || !/^[a-z][a-z0-9_]{2,49}$/.test(id)) {
-    return Response.json({ error: "No such picture." }, { status: 404 });
+    return Response.json({ error: requestT(_request)("No such picture.") }, { status: 404 });
   }
   const url = pickRegistryUrl(getGlobalConfig().worldRegistryUrl, serverEnv("WORLD_REGISTRY_URL"));
   const image = url ? await registryThumbnail(url, kind, id) : null;
   if (!image) {
-    return Response.json({ error: "No such picture." }, { status: 404 });
+    return Response.json({ error: requestT(_request)("No such picture.") }, { status: 404 });
   }
   return new Response(new Uint8Array(image.bytes), {
     headers: {

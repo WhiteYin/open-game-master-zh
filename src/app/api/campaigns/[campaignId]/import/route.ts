@@ -1,3 +1,4 @@
+import { requestT } from "@/lib/request-locale";
 import { z } from "zod";
 import { isErrorResponse, requireMember, steersStory } from "@/lib/campaign-api";
 import { getImportSourceForUser } from "@/lib/db/import-sources";
@@ -64,7 +65,7 @@ export async function GET(
   const url = new URL(request.url);
   if (url.searchParams.get("kept") === "1") {
     if (!steersStory(context)) {
-      return Response.json({ error: "Only the person steering the story reads this." }, { status: 403 });
+      return Response.json({ error: requestT(request)("Only the person steering the story reads this.") }, { status: 403 });
     }
     return Response.json({ kept: keptNotes(campaignId) });
   }
@@ -76,14 +77,14 @@ export async function GET(
     exclude: url.searchParams.getAll("exclude"),
   });
   if (!parsed.success) {
-    return Response.json({ error: "Invalid preview." }, { status: 400 });
+    return Response.json({ error: requestT(request)("Invalid preview.") }, { status: 400 });
   }
   // The source has to be one this caller may copy out of. Membership in the
   // target is checked above; these are two separate permissions and both are
   // required.
   const source = getImportSourceForUser(parsed.data.sourceId, context.user.id);
   if (!source || source.id === campaignId) {
-    return Response.json({ error: "Source not found." }, { status: 404 });
+    return Response.json({ error: requestT(request)("Source not found.") }, { status: 404 });
   }
   // Nothing named previews the prep, never the story (src/lib/db/sequel.ts).
   const selection = parsed.data.select?.length ? parsed.data.select : PREP_KINDS;
@@ -110,23 +111,23 @@ export async function POST(
   // campaign, the DM once a person runs it.
   if (!steersStory(context)) {
     return Response.json(
-      { error: "Only the person steering the story can import prep." },
+      { error: requestT(request)("Only the person steering the story can import prep.") },
       { status: 403 },
     );
   }
   if (context.campaign.status === "ended") {
-    return Response.json({ error: "The campaign has ended." }, { status: 400 });
+    return Response.json({ error: requestT(request)("The campaign has ended.") }, { status: 400 });
   }
   const parsed = importSchema.safeParse(await request.json().catch(() => ({})));
   if (!parsed.success) {
-    return Response.json({ error: "Invalid import." }, { status: 400 });
+    return Response.json({ error: requestT(request)("Invalid import.") }, { status: 400 });
   }
   const source = getImportSourceForUser(parsed.data.sourceId, context.user.id);
   if (!source || source.id === campaignId) {
-    return Response.json({ error: "Source not found." }, { status: 404 });
+    return Response.json({ error: requestT(request)("Source not found.") }, { status: 404 });
   }
   if (!parsed.data.select.length && source.kind !== "workshop") {
-    return Response.json({ error: "Choose what to bring in." }, { status: 400 });
+    return Response.json({ error: requestT(request)("Choose what to bring in.") }, { status: 400 });
   }
 
   // A workshop keeps a safety copy before prep lands over what it holds

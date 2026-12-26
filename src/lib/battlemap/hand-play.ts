@@ -25,8 +25,8 @@ import {
 import { areaArgs, describePick, hasPick, pickWords, type AreaPick, type HandArea } from "@/lib/battlemap/hand-area";
 import type { HandShare } from "@/lib/battlemap/hand-intent";
 import { cardDisplayName, conditionWord } from "@/lib/battlemap/hand-display";
-import { shareWords } from "@/lib/battlemap/played-sentence-words";
-import { contentName } from "@/lib/content/names";
+import { castLine, featureLine, shareWords } from "@/lib/battlemap/played-sentence-words";
+import { combatantName, contentName } from "@/lib/content/names";
 import { textKey } from "@/lib/language/text-logic";
 import { translate, type Locale } from "@/lib/messages-logic";
 import { isConditionNamed } from "@/lib/srd/feature-names";
@@ -113,8 +113,8 @@ export function stepShare(card: HandCard, aim: HandAim | null, current: HandShar
 
 // The shares in the sentence: "Goblin 1 (2 darts) and Goblin 2 (1 dart)",
 // or "Kara, Rook and Sefa"; in the reader's words when `t` is theirs.
-export function sharePhrase(card: HandCard, list: HandShare[], t: T = enT): string {
-  return shareWords(list, card.shares?.stack ? card.shares.unit : null, t);
+export function sharePhrase(card: HandCard, list: HandShare[], t: T = enT, kind?: HandAim["kind"]): string {
+  return shareWords(list, card.shares?.stack ? card.shares.unit : null, t, kind);
 }
 
 // Why a sight-bound card (HandCard.sight) cannot be aimed at this creature,
@@ -216,7 +216,7 @@ const COST_KEY: Record<HandCost, string> = {
 };
 
 export function costLabel(cost: HandCost, t: T = enT): string {
-  return t(COST_KEY[cost]);
+  return t(COST_KEY[cost], { context: "table.hand.cost" });
 }
 
 // The save ability as the reader's abbreviation: the card carries the engine's
@@ -499,7 +499,7 @@ export function composeDisplaySentence(
   locale: Locale = "en",
 ): string {
   if (locale === "en") return composeSentence(card, aim, riders, choices);
-  const who = aim?.kind === "self" ? t("myself") : aim?.name ?? "";
+  const who = aim?.kind === "self" ? t("myself") : aim ? combatantName(aim, locale) : "";
   const intent = card.intent;
   const displayCard = cardDisplayName(card, locale);
   if (intent.card === "attack") {
@@ -530,7 +530,7 @@ export function composeDisplaySentence(
   if (intent.card === "spell") {
     const spell = contentName("spells", intent.spell, locale);
     const shared = shareList(card, aim, choices);
-    const named = shared.length > 1 || (shared.length === 1 && shared.every((share) => share.count > 1)) ? sharePhrase(card, shared, t) : who;
+    const named = shared.length > 1 || (shared.length === 1 && shared.every((share) => share.count > 1)) ? sharePhrase(card, shared, t, aim?.kind) : who;
     const where = !named ? "" : aim?.kind === "enemy" ? ` ${t("at {who}", { who: named })}` : ` ${t("on {who}", { who: named })}`;
     const slot = intent.item ? "" : intent.slotLevel ? ` ${t("using a level {level} slot", { level: intent.slotLevel })}` : "";
     const ring = intent.item ? ` ${t("from my {item}", { item: contentName("items", intent.item, locale) })}` : "";
@@ -539,7 +539,7 @@ export function composeDisplaySentence(
     const laid = card.area && hasPick(card.area, choices.area) ? ` ${pickWords(t, card.area, choices.area ?? {})}` : "";
     const smiting = card.ridden && riders.some((rider) => rider.intent.card === "rider" && rider.intent.rider === "Divine Smite") ? ` ${t("If it hits, I use Divine Smite.")}` : "";
     return (
-      t("I cast {spell}{ring}{picked}{where}{laid}{how}{slot}.", {
+      castLine(t, {
         spell,
         ring,
         picked: picked ? ` (${picked})` : "",
@@ -561,12 +561,12 @@ export function composeDisplaySentence(
   }
   if (intent.card === "feature") {
     const shared = shareList(card, aim, choices);
-    const chosen = shared.length > 1 ? sharePhrase(card, shared, t) : who;
+    const chosen = shared.length > 1 ? sharePhrase(card, shared, t, aim?.kind) : who;
     const where = !chosen || aim?.kind === "self" ? "" : ` ${t("on {who}", { who: chosen })}`;
     const how = card.cost === "bonus" ? ` ${t("as a bonus action")}` : "";
     const picked = chosenLabel(card, choices);
     const named = `${displayCard}${picked ? ` (${picked})` : ""}`;
-    return card.compose ? t("I use {named}{where} for  {unit}.", { named, where, unit: t(card.unit ?? "hit points") }) : t("I use {named}{where}{how}.", { named, where, how });
+    return card.compose ? t("I use {named}{where} for  {unit}.", { named, where, unit: t(card.unit ?? "hit points", { context: "table.hand.amount" }) }) : featureLine(t, named, where, how);
   }
   if (intent.card === "rider") return t("I use {rider} on my next hit.", { rider: displayCard });
   if (intent.card === "monster") return "";
@@ -606,10 +606,12 @@ export function composeDisplaySentence(
       return t("I Hide{bonus}.", { bonus });
     case "search":
       return t("I take the Search action.");
-    case "escape":
-      return card.name.slice(0, 8) === "Escape: "
-        ? t("I try to break free of {spell}.", { spell: contentName("spells", card.name.slice("Escape: ".length), locale) })
+    case "escape": {
+      const name = card.engineName ?? card.name;
+      return name.startsWith("Escape: ")
+        ? t("I try to break free of {spell}.", { spell: contentName("spells", name.slice("Escape: ".length), locale) })
         : t("I try to escape the grapple.");
+    }
     case "ready": {
       const trigger = choices.trigger?.trim().replace(/\.$/, "");
       const picked = chosenValue(card, choices) ?? "";

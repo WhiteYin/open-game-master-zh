@@ -1,3 +1,4 @@
+import { requestT } from "@/lib/request-locale";
 import { z } from "zod";
 import { currentUser, unauthorized } from "@/lib/auth";
 import { deleteCampaignWithFiles } from "@/lib/campaign-deletion";
@@ -40,14 +41,14 @@ const patchSchema = z.object({
   commonWorkshopId: z.string().trim().max(80).optional(),
 });
 
-async function resolve(workshopId: string) {
+async function resolve(request: Request, workshopId: string) {
   const user = await currentUser();
   if (!user) {
     return { error: unauthorized() };
   }
   const workshop = getWorkshopForEditor(workshopId, user.id);
   if (!workshop) {
-    return { error: Response.json({ error: "Workshop not found." }, { status: 404 }) };
+    return { error: Response.json({ error: requestT(request)("Workshop not found.") }, { status: 404 }) };
   }
   return { workshop };
 }
@@ -74,7 +75,7 @@ export async function GET(
   { params }: { params: Promise<{ workshopId: string }> },
 ) {
   const { workshopId } = await params;
-  const resolved = await resolve(workshopId);
+  const resolved = await resolve(_request, workshopId);
   if (resolved.error) {
     return resolved.error;
   }
@@ -86,13 +87,13 @@ export async function PATCH(
   { params }: { params: Promise<{ workshopId: string }> },
 ) {
   const { workshopId } = await params;
-  const resolved = await resolve(workshopId);
+  const resolved = await resolve(request, workshopId);
   if (resolved.error) {
     return resolved.error;
   }
   const parsed = patchSchema.safeParse(await request.json().catch(() => ({})));
   if (!parsed.success) {
-    return Response.json({ error: "Invalid change." }, { status: 400 });
+    return Response.json({ error: requestT(request)("Invalid change.") }, { status: 400 });
   }
   const { workshop } = resolved;
   const { title, description, targetParty, commonWorkshopId } = parsed.data;
@@ -126,7 +127,7 @@ export async function DELETE(
   { params }: { params: Promise<{ workshopId: string }> },
 ) {
   const { workshopId } = await params;
-  const resolved = await resolve(workshopId);
+  const resolved = await resolve(_request, workshopId);
   if (resolved.error) {
     return resolved.error;
   }

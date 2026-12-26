@@ -136,6 +136,14 @@ const nextConfig: NextConfig = {
     root: process.cwd(),
   },
   experimental: {
+    // Docker Desktop can expose the host's full CPU count to a small VM.
+    // Each page worker loads the rules and model catalog into its own heap.
+    ...(dockerBuild ? { cpus: 2 } : {}),
+    // Minifying hundreds of server routes spikes memory. Browser bundles
+    // stay minified, and the Node-only output remains inside the container.
+    ...(dockerBuild && process.env.OGM_LOW_MEMORY_BUILD === "1"
+      ? { webpackMemoryOptimizations: true, serverMinification: false }
+      : {}),
     // Every /api request passes the proxy (src/proxy.ts: app CORS, portal
     // mode, body budgets), and Next copies the body of each into memory up
     // to this size, then hands the route only that much without an error.
@@ -181,6 +189,7 @@ const nextConfig: NextConfig = {
         // apps' server payload (whose prune keeps it) both start from here.
         outputFileTracingIncludes: {
           "/*": [
+            "src/lib/content/reading-zh/books/*.json",
             "node_modules/better-sqlite3-multiple-ciphers/**/*",
             "node_modules/onnxruntime-node/package.json",
             "node_modules/onnxruntime-node/dist/**/*",

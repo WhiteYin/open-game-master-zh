@@ -1,3 +1,4 @@
+import { requestT } from "@/lib/request-locale";
 import { z } from "zod";
 import { hasPrepAuthority, isErrorResponse, requireMember, requirePrepAuthority, steersStory } from "@/lib/campaign-api";
 import { getCurrentLocation, listLocations } from "@/lib/db/locations";
@@ -71,7 +72,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ cam
   }
   const parsed = createSchema.safeParse(await request.json().catch(() => ({})));
   if (!parsed.success) {
-    return Response.json({ error: "A shop needs a name." }, { status: 400 });
+    return Response.json({ error: requestT(request)("A shop needs a name.") }, { status: 400 });
   }
   const body = parsed.data;
   const problem = shopRefProblem(campaignId, { locationId: body.locationId, keeperNpcId: body.keeperNpcId });

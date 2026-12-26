@@ -1,3 +1,4 @@
+import { requestT } from "@/lib/request-locale";
 import { z } from "zod";
 import { bundleProvenance } from "@/lib/provenance/bundle-provenance-logic";
 import { campaignCreationRefusal, canCreateCampaigns } from "@/lib/shared-host";
@@ -69,7 +70,7 @@ export async function POST(request: Request) {
   const raw = await request.json().catch(() => ({}));
   const parsed = bodySchema.safeParse(raw);
   if (!parsed.success) {
-    return Response.json({ error: "That file is empty or too large." }, { status: 400 });
+    return Response.json({ error: requestT(request)("That file is empty or too large.") }, { status: 400 });
   }
 
   let text = parsed.data.text ?? "";
@@ -77,12 +78,12 @@ export async function POST(request: Request) {
     const task = taskFor(parsed.data.addonTask, user);
     const made = task && task.userId === user.id ? await importedBundleText(task) : null;
     if (!made) {
-      return Response.json({ error: "That addon run has no workshop waiting. Run the import again." }, { status: 404 });
+      return Response.json({ error: requestT(request)("That addon run has no workshop waiting. Run the import again.") }, { status: 404 });
     }
     text = made;
   }
   if (!text) {
-    return Response.json({ error: "That file is empty or too large." }, { status: 400 });
+    return Response.json({ error: requestT(request)("That file is empty or too large.") }, { status: 400 });
   }
   // An addon's bundle was made and checked on this server, with room for
   // its pictures (src/lib/addons/run-importer.ts); a pasted one is held to

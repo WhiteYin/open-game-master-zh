@@ -44,6 +44,23 @@ function test(name, run) {
 
 const host = createUser("Host", "x");
 
+test("a Chinese starter keeps both the public premise and the GM in Chinese without changing another table", () => {
+  const old = createStarterCampaign(host.id, { solo: true, locale: "en" });
+  const table = getCampaignById(createStarterCampaign(host.id, { solo: false, locale: "zh" }).id);
+  assert.equal(table.title, "马罗渡口的哑钟");
+  assert.equal(table.gameSettings.tableLanguage, "chinese");
+  assert.match(table.description, /二十枚金币/);
+  assert.match(table.theme, /礼拜堂/);
+  assert.match(table.dmOutline, /第三幕/);
+  assert.equal(getCampaignById(old.id).gameSettings.tableLanguage, "english");
+  assert.equal(getCampaignById(old.id).title, STARTER_ONE_SHOT.title);
+  for (const hero of pregenSummaries("zh")) {
+    assert.match(hero.blurb, /\p{Script=Han}/u);
+    assert.match(pregenById(hero.id, "zh").sheet.backstory, /\p{Script=Han}/u);
+    assert.equal(pregenById(hero.id, "zh").sheet.class, pregenById(hero.id).sheet.class);
+  }
+});
+
 test("the Turkish one-shot has a Turkish table and the ready-made heroes keep their rules names", () => {
   const table = getCampaignById(createStarterCampaign(host.id, { solo: true, locale: "tr" }).id);
   assert.equal(table.title, "Marrow Geçidi’nin Sessiz Çanı");

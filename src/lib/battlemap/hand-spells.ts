@@ -11,7 +11,7 @@ import { holdsCantripAttack } from "@/lib/dm/ar-ws-cantrip-attack";
 import { deflectionCastProblem } from "@/lib/dm/ar-ws-deflection-mark";
 import { translate, type Locale } from "@/lib/messages-logic";
 
-type T = (key: string, vars?: Record<string, string | number>) => string;
+type T = ((key: string, vars?: Record<string, string | number>) => string) & { locale?: Locale };
 const enT: T = (key, vars) => translate("en", key, vars);
 import { bonusCastOf, castComponents, casterStateProblem, grantCastsFree, grantedCastOf, materialPlan, silenceRefusal, slotPlan, turnCharge } from "@/lib/dm/cast-rules";
 import { castingAbilityMod, healAdditions, healModifier } from "@/lib/dm/heal-bonus";
@@ -28,7 +28,8 @@ import { nameChoice } from "@/lib/srd/feature-names";
 import { affinityCastType } from "@/lib/srd/dragon-ancestor";
 import { heldAtWill, rechargeOf, resourceLevel, type ResourceDef, resourceName, sheetResourceDef } from "@/lib/srd/class-resources";
 import { resourceDisplayName, resourceGuidance } from "@/lib/srd/class-resources-fr";
-import { conditionWord } from "@/lib/battlemap/hand-display";
+import { conditionWord, handRuleSummary } from "@/lib/battlemap/hand-display";
+import { contentName } from "@/lib/content/names";
 import { damageTypeWord } from "@/lib/dm/damage-logic";
 import { psionicOptions } from "@/lib/dm/option-costs";
 import { ACTION_SURGED, WEAPON_HIT } from "@/lib/dm/action-budget";
@@ -125,6 +126,7 @@ export function factFor(name: string, options: HandOptions): SpellFact | null {
     range: facts ? rangeText(facts.range) : "",
     desc: row?.desc ?? "",
     higherLevel: row?.higher_level ?? "",
+    ...(row ? { bundledText: true } : {}),
     concentration: facts?.concentration ?? Boolean(row?.concentration),
   };
 }
@@ -377,12 +379,12 @@ export function spellCard(sheet: CharacterSheet, turn: HandTurn, riders: CombatR
   }
   // A spell attack carries what pc_attack adds to any attack its caster
   // makes (hand-attack-lines.ts): Bless's die on the roll, Hex's on the hit.
-  const struck = toHit !== null ? spellAttackLines(sheet, toHit, isMeleeSpellAttack(engine, spellReach.kind, fact.mech?.attack, spellReach.kind === "feet" ? spellReach.feet : undefined), options.board?.attackAura) : null;
+  const struck = toHit !== null ? spellAttackLines(sheet, toHit, isMeleeSpellAttack(engine, spellReach.kind, fact.mech?.attack, spellReach.kind === "feet" ? spellReach.feet : undefined), options.board?.attackAura, t) : null;
   if (struck?.onHit && damage) damage = `${damage}${struck.onHit}`;
   const dice = heals
     ? damage ? t("heals {dice}", { dice: damage }) : t("heals")
     : save
-      ? typed ? t("{dice}, {ability} save", { dice: typed, ability: save.ability }) : t("{ability} save DC {dc}", { ability: save.ability, dc: save.dc, context: "table.hand.spell.saveDc" })
+      ? typed ? t("{dice}, {ability} save", { dice: typed, ability: t(save.ability, { context: "sheet.ability.short" }) }) : t("{ability} save DC {dc}", { ability: t(save.ability, { context: "sheet.ability.short" }), dc: save.dc, context: "table.hand.spell.saveDc" })
       : (typed && struck?.onHit ? t("{dice} {onHit}", { dice: typed, onHit: struck.onHit.replace(/^\+/, "+ ") }) : typed) ||
         (mech.buff
           ? // A buff with an aura that hurts (Spirit Guardians) names the
@@ -489,7 +491,8 @@ export function spellCard(sheet: CharacterSheet, turn: HandTurn, riders: CombatR
       });
   if (metamagic?.notes.length) notes.unshift(...metamagic.notes);
   if (stored) {
-    notes.unshift(stored.item?.note ?? (stored.holds ? t("Out of {ring}, with no slot. It takes turns to cast: this begins it and holds your action each turn.", { ring: stored.ring }) : t("Out of {ring}, with no slot.", { ring: stored.ring })));
+    const ring = contentName("items", stored.ring, locale);
+    notes.unshift(stored.item?.note ?? (stored.holds ? t("Out of {ring}, with no slot. It takes turns to cast: this begins it and holds your action each turn.", { ring }) : t("Out of {ring}, with no slot.", { ring })));
   }
   // A feature that moves the spell to the bonus action shows it there.
   const shownCost: HandCost = stored?.free ? "free" : !stored && !("error" in charge) && charge.kind === "budget" && charge.cost === "bonus action" ? "bonus" : cost;
@@ -503,6 +506,11 @@ export function spellCard(sheet: CharacterSheet, turn: HandTurn, riders: CombatR
     if (facts?.range.kind === "feet") return t("{feet} ft", { feet: facts.range.feet });
     return feet(fact.range, t);
   })();
+  // A bundled card may render before the book request finishes or with
+  // no connection. Never use a translated description to parse its dice.
+  const printed = fact.reading?.locale === locale ? fact.reading
+    : fact.bundledText && locale === "zh" ? { desc: t(fact.desc), higherLevel: t(fact.higherLevel) }
+    : fact;
   const card: HandCard = {
     id: stored?.item?.id ?? (stored ? `spell:ring:${textKey(stored.ring)}:${textKey(name)}` : `spell:${textKey(name)}`),
     type,
@@ -512,8 +520,8 @@ export function spellCard(sheet: CharacterSheet, turn: HandTurn, riders: CombatR
     dice,
     roll,
     rules: notes.slice(0, 2).join(" "),
-    description: [fact.desc, fact.higherLevel ? t("At higher levels: {text}", { text: fact.higherLevel }) : "", ...notes.map((note) => (note === BEST_EFFORT_SHORT ? t(BEST_EFFORT_NOTE) : note))].filter(Boolean).join("\n\n"),
-    resource: beam ? t("No slot") : (stored?.item?.resource ?? (stored ? t("Level {level}", { level: stored.entry.level }) : fact.level === 0 ? t("Cantrip", { context: "table.hand.spell.cantrip" }) : free?.free ? free.line : byPoints ? t("Sorcery points {points}", { points: byPoints.points }) : slot ? slotLine(slot, t) : t("Level {level} · no slots", { level: fact.level }))),
+    description: [printed.desc, printed.higherLevel ? t("At higher levels: {text}", { text: printed.higherLevel }) : "", ...notes.map((note) => (note === BEST_EFFORT_SHORT ? t(BEST_EFFORT_NOTE) : note))].filter(Boolean).join("\n\n"),
+    resource: beam ? t("No slot") : (stored?.item?.resource ?? (stored ? t("Level {level}", { level: stored.entry.level, context: "table.hand.group.spellLevel" }) : fact.level === 0 ? t("Cantrip", { context: "table.hand.spell.cantrip" }) : free?.free ? free.line : byPoints ? t("Sorcery points {points}", { points: byPoints.points }) : slot ? slotLine(slot, t) : t("Level {level} · no slots", { level: fact.level }))),
     ...(stored ? { fromItem: stored.fromItem } : {}),
     condition: beam ? "" : mech.condition?.name ?? (fact.concentration ? t("Concentration") : ""),
     icon: { kind: "spell", key: name, family: fact.school ? `spell-${fact.school.toLowerCase()}` : null },
@@ -603,7 +611,9 @@ export function spellCard(sheet: CharacterSheet, turn: HandTurn, riders: CombatR
   // here it was refused in every state, out of a fight too. A ring's own gates
   // already say so (hand-ring.ts waitsForTrigger).
   const waits: Gate = cost === "reaction" ? waitsForTrigger(name, false, t, fact.runsAs) : null;
-  if (stored) return gated(card, ...stored.gates, noNumbers ? { reason: `${stored.ring} casts ${name} with its user's own spell numbers, and ${sheet.name} has none.`, spent: false } : null);
+  if (stored) return gated(card, ...stored.gates, noNumbers ? { reason: t("{item} casts {spell} with its user's own spell numbers, and {name} has none.", {
+    item: contentName("items", stored.ring, locale), spell: contentName("spells", name, locale), name: sheet.name,
+  }), spent: false } : null);
   return gated(
     card,
     standingGate(sheet, turn, cost === "reaction" ? "reaction" : "cast", t),
@@ -640,7 +650,15 @@ export function freeUseOf(sheet: CharacterSheet, name: string, facts: ReturnType
       const castAt = grant.castAt ?? facts?.level;
       // A cast priced in a shared pool (a monk's ki) says its price.
       if (uses && grant.cost && grant.counter) {
-        return { free: true, castAt, line: `${grant.cost} ${resourceName(grant.counter)}`, note: `No slot: ${grant.cost} ${resourceName(grant.counter)} a cast, ${uses.left} more until a ${grant.rest ?? "long"} rest.` };
+        const resource = resourceDisplayName(grant.counter, t.locale ?? "en") ?? resourceName(grant.counter);
+        return {
+          free: true,
+          castAt,
+          line: `${grant.cost} ${resource}`,
+          note: t("No slot: {cost} {resource} a cast, {left} more until a {rest} rest.", {
+            cost: grant.cost, resource, left: uses.left, rest: t(grant.rest ?? "long"),
+          }),
+        };
       }
       return uses
         ? { free: true, castAt, line: t("Free {left}/{max}", { left: uses.left, max: uses.max }), note: t("No slot: {left} of {max} free uses left until a {rest} rest.", { left: uses.left, max: uses.max, rest: t(grant.rest === "short" ? "short" : "long") }) }
@@ -648,12 +666,12 @@ export function freeUseOf(sheet: CharacterSheet, name: string, facts: ReturnType
     }
     return grant.slotsToo
       ? { free: false, line: "" }
-      : { free: false, line: "", spent: t("{name} is spent until a {recharge} rest.", { name, recharge: t(grant.rest === "short" ? "short" : "long") }) };
+      : { free: false, line: "", spent: t("{name} is spent until a {recharge} rest.", { name: contentName("spells", name, t.locale ?? "en"), recharge: t(grant.rest === "short" ? "short" : "long") }) };
   }
   // A feat's free cast: at will (no counter), or a short or long rest's.
   const held = heldFreeCastId(sheet.features, facts?.name ?? name);
   if (held && freeCastRestOf(held) === "at will") {
-    return { free: true, castAt: facts?.level, line: "Free · at will" };
+    return { free: true, castAt: facts?.level, line: t("Free · at will") };
   }
   const id = held ?? freeCastResourceId(facts?.name ?? name);
   const state = sheet.resources?.[id];
@@ -817,14 +835,14 @@ export function featureCards(sheet: CharacterSheet, turn: HandTurn, t: T = enT, 
       damage = spend.dice;
       damageType = spend.damageType ?? effect.typeFromVariant?.[0] ?? "";
       save = { ability: SAVE_LABEL[spend.saveAbility] ?? spend.saveAbility, dc: spend.dc };
-      dice = t("{dice}, {ability} save", { dice: `${damage}${damageType ? ` ${damageType}` : ""}`, ability: save.ability });
+      dice = t("{dice}, {ability} save", { dice: `${damage}${damageType ? ` ${damageTypeWord(damageType, locale)}` : ""}`, ability: t(save.ability, { context: "sheet.ability.short" }) });
       type = "spell";
       target = "enemy";
     } else if (effect.kind === "enemy_save") {
       damage = effect.dice ? effect.dice(level, fxMods) : null;
       damageType = effect.type ?? "";
       save = { ability: SAVE_LABEL[effect.save] ?? effect.save, dc: counterSaveDc(effect.dcAbility, derived, Math.max(...Object.values(derived.abilityMods))) };
-      dice = damage ? t("{dice}, {ability} save", { dice: `${damage}${damageType ? ` ${damageType}` : ""}`, ability: save.ability }) : t("{ability} save", { ability: save.ability, context: "table.hand.spell.saveOnly" });
+      dice = damage ? t("{dice}, {ability} save", { dice: `${damage}${damageType ? ` ${damageTypeWord(damageType, locale)}` : ""}`, ability: t(save.ability, { context: "sheet.ability.short" }) }) : t("{ability} save", { ability: t(save.ability, { context: "sheet.ability.short" }), context: "table.hand.spell.saveOnly" });
       condition = effect.condition ?? "";
       type = condition ? "control" : "spell";
       target = "enemy";
@@ -850,7 +868,7 @@ export function featureCards(sheet: CharacterSheet, turn: HandTurn, t: T = enT, 
       range: (effect.kind === "aoe" || effect.kind === "enemy_save") && effect.rangeFt ? t("{feet} ft", { feet: effect.rangeFt }) : target === "self" || target === "none" ? t("Self", { context: "table.hand.range.self" }) : "",
       dice,
       roll: save ? t("no attack") : t("no roll", { context: "table.hand.roll.none" }),
-      rules: guidance.split(". ")[0].replace(/\.?$/, "."),
+      rules: handRuleSummary(guidance, locale),
       description: guidance,
       resource: def.atWill ? "" : t("Uses {left}/{max}", { left, max: state.max }),
       condition,

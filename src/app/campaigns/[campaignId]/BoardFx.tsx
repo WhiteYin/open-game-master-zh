@@ -1,5 +1,6 @@
 "use client";
 
+import { useT } from "@/lib/locale";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { TILE } from "@/app/campaigns/[campaignId]/battleMapCells";
 import { damageTone } from "@/lib/battlemap/damage-palette";
@@ -368,6 +369,7 @@ function FloatingNumber({
 
 // The SVG half of one effect.
 function EffectShape({ fx, sheet }: { fx: FxEvent; sheet: BeatSheet }) {
+  const uiText = useT();
   const reduced = prefersReducedMotion();
   const low = lowEffectsNow();
   const color = fxTone(fx);
@@ -516,7 +518,7 @@ function EffectShape({ fx, sheet }: { fx: FxEvent; sheet: BeatSheet }) {
       <Caption
         key="cap"
         at={first}
-        text={fx.outcome === "save" ? `${fx.label ?? ""} ends` : fx.label ?? ""}
+        text={fx.outcome === "save" ? uiText("{value} ends", { value: String(fx.label ?? "") }) : fx.label ?? ""}
         color={fx.outcome === "save" ? "#d6cfc2" : "#ff9d5c"}
         hold={sheet.status}
       />,
@@ -552,7 +554,7 @@ function EffectShape({ fx, sheet }: { fx: FxEvent; sheet: BeatSheet }) {
         />,
       );
     }
-    nodes.push(<Caption key="cap" at={first} text="slain" color="#a985d9" hold={sheet.status} />);
+    nodes.push(<Caption key="cap" at={first} text={uiText("slain")} color="#a985d9" hold={sheet.status} />);
   } else if (fx.kind === "door" && first) {
     const tile = targets[0];
     if (!reduced && (fx.state === "open" || fx.state === "closed")) {
@@ -601,7 +603,7 @@ function EffectShape({ fx, sheet }: { fx: FxEvent; sheet: BeatSheet }) {
       <Caption
         key="cap"
         at={first}
-        text={fx.state === "found" ? "a door" : fx.state ?? ""}
+        text={fx.state === "found" ? uiText("a door") : fx.state ?? ""}
         color="#d4ab3a"
         hold={sheet.impact + sheet.clear}
       />,

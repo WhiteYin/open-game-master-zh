@@ -1,3 +1,4 @@
+import { requestT } from "@/lib/request-locale";
 import { z } from "zod";
 import { isErrorResponse, requireStoryAuthority } from "@/lib/campaign-api";
 import { isAgentRequest } from "@/lib/dm/agent-turn";
@@ -31,7 +32,7 @@ export async function GET(_request: Request, { params }: Params) {
   }
   const number = sessionNumber(raw);
   if (!number) {
-    return Response.json({ error: "No such session." }, { status: 404 });
+    return Response.json({ error: requestT(_request)("No such session.") }, { status: 404 });
   }
   if (isWorkshop(context.campaign) || isPlaytest(context.campaign)) {
     return Response.json({ post: null });
@@ -48,33 +49,33 @@ export async function POST(request: Request, { params }: Params) {
     return context;
   }
   if (isAgentRequest(request)) {
-    return Response.json({ error: "Only a person at the table can post to the campaign's Discord." }, { status: 403 });
+    return Response.json({ error: requestT(request)("Only a person at the table can post to the campaign's Discord.") }, { status: 403 });
   }
   if (isWorkshop(context.campaign) || isPlaytest(context.campaign)) {
-    return Response.json({ error: "Only a campaign posts to Discord, not a workshop or a test fight." }, { status: 400 });
+    return Response.json({ error: requestT(request)("Only a campaign posts to Discord, not a workshop or a test fight.") }, { status: 400 });
   }
   const number = sessionNumber(raw);
   const parsed = postSchema.safeParse(await request.json().catch(() => null));
   if (!number || !parsed.success) {
-    return Response.json({ error: "Say which session's recap to post." }, { status: 400 });
+    return Response.json({ error: requestT(request)("Say which session's recap to post.") }, { status: 400 });
   }
   ensureDiscordRecapPosts();
   const view = recapPostView(context.campaign, number);
   if (!view.action) {
     const why = !view.connected
-      ? "This campaign has no Discord channel yet. Paste its webhook in the campaign's settings, under Discord."
+      ? requestT(request)("This campaign has no Discord channel yet. Paste its webhook in the campaign's settings, under Discord.")
       : view.gone
-        ? "Discord says the channel's webhook no longer exists. Paste a new one in the campaign's settings, under Discord."
+        ? requestT(request)("Discord says the channel's webhook no longer exists. Paste a new one in the campaign's settings, under Discord.")
         : view.state === "queued"
-          ? "This recap is already on its way to Discord."
-          : "This session has no recap to post yet.";
+          ? requestT(request)("This recap is already on its way to Discord.")
+          : requestT(request)("This session has no recap to post yet.");
     return Response.json({ error: why, post: view }, { status: 409 });
   }
   // A double press posts once.
   const pressing = (globalThis.__odmDiscordRecapPressing ??= new Set());
   const key = `${campaignId}:${number}`;
   if (pressing.has(key)) {
-    return Response.json({ error: "This recap is already on its way to Discord.", post: view }, { status: 409 });
+    return Response.json({ error: requestT(request)("This recap is already on its way to Discord."), post: view }, { status: 409 });
   }
   pressing.add(key);
   try {

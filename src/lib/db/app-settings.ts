@@ -5,6 +5,7 @@ import {
   type GlobalConfig,
 } from "@/lib/schemas/global-config";
 import { parseKeepingValid } from "@/lib/schemas/parse-keeping-valid";
+import { keyProvider } from "@/lib/setup/discovery-logic";
 
 const GLOBAL_CONFIG_KEY = "global_config";
 
@@ -64,11 +65,21 @@ function deepFreeze<T>(value: T): T {
   return value;
 }
 
+// A fresh Chinese deployment has no settings row yet. Once the admin
+// makes a choice, returning the saved row keeps it across image updates.
+const initialConfig = process.env.ODM_SETUP_PRESET === "zh-deepseek"
+  ? globalConfigSchema.parse({
+      serverLanguage: "chinese",
+      signupMode: "invite",
+      text: { provider: "custom", customBaseUrl: keyProvider("deepseek").baseUrl },
+    })
+  : DEFAULT_GLOBAL_CONFIG;
+
 export function getGlobalConfig(): GlobalConfig {
   const row = getDatabase()
     .prepare(`SELECT value_json FROM app_settings WHERE key = ?`)
     .get(GLOBAL_CONFIG_KEY) as { value_json: string } | undefined;
-  if (!row) return DEFAULT_GLOBAL_CONFIG;
+  if (!row) return initialConfig;
   if (parsedConfig?.raw === row.value_json) return parsedConfig.config;
   let raw: unknown;
   try {

@@ -1,3 +1,4 @@
+import { requestT } from "@/lib/request-locale";
 import { z } from "zod";
 import { isErrorResponse, requireStoryAuthority } from "@/lib/campaign-api";
 import { applyWorldImport, worldSource } from "@/lib/db/world-forge-io";
@@ -34,13 +35,13 @@ export async function POST(request: Request, { params }: { params: Promise<{ cam
   }
   const parsed = bodySchema.safeParse(await request.json().catch(() => ({})));
   if (!parsed.success) {
-    return Response.json({ error: "That file is empty or too large." }, { status: 400 });
+    return Response.json({ error: requestT(request)("That file is empty or too large.") }, { status: 400 });
   }
   let raw: unknown;
   try {
     raw = JSON.parse(parsed.data.text);
   } catch {
-    return Response.json({ error: "That file is not JSON." }, { status: 400 });
+    return Response.json({ error: requestT(request)("That file is not JSON.") }, { status: 400 });
   }
   const read = readWorldForge(raw);
   if ("error" in read) {

@@ -28,7 +28,8 @@ import { useLocale, useT, useTp } from "@/lib/locale";
 import { TokenFace } from "@/app/campaigns/[campaignId]/BoardChrome";
 import { DictateField } from "@/components/DictateField";
 import { appendDictation } from "@/lib/dictation";
-import { rollChronicleLead, rollKindLabel, rollToastLead } from "@/lib/roll-labels";
+import { combatantName } from "@/lib/content/names";
+import { personsNoteWords, rollChronicleLead, rollKindLabel, rollToastLead } from "@/lib/roll-labels";
 import { LengthNote } from "@/components/ui/LengthNote";
 import { atBottom, chronicleSignature, chronicleSystemLine, chronicleWindow } from "@/lib/chronicle-logic";
 import { textLength } from "@/lib/text-limits";
@@ -176,10 +177,10 @@ export function InitiativeRibbon({
               data-done={!current && index < pointerAt ? "true" : undefined}
               data-foe={entry.kind === "enemy" ? "true" : undefined}
             >
-              <button type="button" className="cine-ribbon-face" onClick={onOpen} aria-label={current ? t("{name}, their turn", { name: entry.name }) : entry.name} aria-current={current ? "step" : undefined} data-no-motion>
-                <TokenFace candidates={facesFor(entry, sheets, encounter.enemies, genre)} name={entry.name} enemy={entry.kind === "enemy"} className="cine-ribbon-img" />
+              <button type="button" className="cine-ribbon-face" onClick={onOpen} aria-label={current ? t("{name}, their turn", { name: combatantName(entry, t.locale) }) : combatantName(entry, t.locale)} aria-current={current ? "step" : undefined} data-no-motion>
+                <TokenFace candidates={facesFor(entry, sheets, encounter.enemies, genre)} name={combatantName(entry, t.locale)} enemy={entry.kind === "enemy"} className="cine-ribbon-img" />
               </button>
-              <span className="cine-ribbon-name">{shortName(entry.name)}</span>
+              <span className="cine-ribbon-name">{shortName(combatantName(entry, t.locale))}</span>
             </li>
           );
         })}
@@ -487,9 +488,9 @@ export function TabletopOrder({
       <ol className="cine-order-list">
         {encounter.order.map((entry, index, order) => (
           <li key={`${entry.id}-${index}`} className="cine-order-row" data-current={litOrderRows(order, encounter.turnIndex, encounter.acting, encounter.enemiesUp).includes(index) ? "true" : undefined} data-foe={entry.kind === "enemy" ? "true" : undefined}>
-            <TokenFace candidates={faceOf(entry)} name={entry.name} enemy={entry.kind === "enemy"} className="cine-order-face" />
+            <TokenFace candidates={faceOf(entry)} name={combatantName(entry, t.locale)} enemy={entry.kind === "enemy"} className="cine-order-face" />
             <span className="cine-order-name">
-              {entry.name}
+              {combatantName(entry, t.locale)}
               {entry.hidden ? ` ${t("(hidden)", { context: "cine.hidden" })}` : ""}
               {entry.reflex ? <sup className="motion-pop ml-0.5 text-(length:--text-mark) text-amber-300" title={extraTurnTag(entry)?.title}>{extraTurnTag(entry)?.short}</sup> : null}
             </span>
@@ -724,13 +725,19 @@ export function TabletopChronicle({
             // A person's adjudication carries its rolls (issue 713): the
             // ones this seat holds, then the line.
             if (message.rollIds?.length) {
+              const linked = message.rollIds.flatMap((id) => {
+                const roll = rollsById.get(id);
+                return roll ? [roll] : [];
+              });
+              // As in the normal chronicle, only a complete set can verify
+              // the recorded line. Never rebuild a note from hidden rolls.
+              const words = linked.length === message.rollIds.length
+                ? personsNoteWords(t, message.content, linked, (id) => sheets.find((sheet) => sheet.id === id)?.name)
+                : message.content;
               return (
                 <div key={message.id}>
-                  {message.rollIds.map((id) => {
-                    const roll = rollsById.get(id);
-                    return roll ? <ChronicleRoll key={roll.id} roll={roll} sheets={sheets} /> : null;
-                  })}
-                  <p className="cine-chronicle-system">{formatSystem(chronicleSystemLine(message.content))}</p>
+                  {linked.map((roll) => <ChronicleRoll key={roll.id} roll={roll} sheets={sheets} />)}
+                  <p className="cine-chronicle-system">{formatSystem(chronicleSystemLine(words))}</p>
                 </div>
               );
             }

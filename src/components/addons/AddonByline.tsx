@@ -1,3 +1,6 @@
+"use client";
+import { useT } from "@/lib/locale";
+
 import { cn } from "@/lib/cn";
 
 // "from Isometric Tabletop by Laurent Sparks": who made what an addon adds,
@@ -22,19 +25,20 @@ export function AddonByline({
   className?: string;
   linkClassName?: string;
 }) {
+  const uiText = useT();
   return (
     <span className={cn("text-xs text-stone-500", className)}>
       {prefix}
       {owner.addonName}
       {owner.addonAuthor ? (
         <>
-          {" by "}
+          {uiText(" by ")}
           {owner.addonUrl ? (
             <a
               href={owner.addonUrl}
               target="_blank"
               rel="noreferrer"
-              title={`Where ${owner.addonAuthor} keeps ${owner.addonName}`}
+              title={uiText("Where {addonAuthor} keeps {addonName}", { addonAuthor: String(owner.addonAuthor), addonName: String(owner.addonName) })}
               className={cn("rounded-sm text-amber-200/80 underline-offset-2 hover:text-amber-200 hover:underline focus-visible:outline-2 focus-visible:outline-amber-300", linkClassName)}
             >
               {owner.addonAuthor}

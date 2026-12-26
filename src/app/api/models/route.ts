@@ -1,3 +1,4 @@
+import { requestT } from "@/lib/request-locale";
 import { currentUser } from "@/lib/auth";
 import { unauthorized } from "@/lib/auth";
 import { assessModel, findCatalogModel, providerForBaseUrl } from "@/lib/model-registry/catalog-logic";
@@ -26,7 +27,7 @@ export async function GET(request: Request) {
   const roleParam = url.searchParams.get("role");
   const role = roleParam === "utility" || roleParam === "image" ? roleParam : "story";
   if (!model) {
-    return Response.json({ error: "Name the model." }, { status: 400 });
+    return Response.json({ error: requestT(request)("Name the model.") }, { status: 400 });
   }
   const { providers } = modelCatalog();
   const catalog = findCatalogModel(providers, model, providerForBaseUrl(baseUrl, providers));

@@ -1,0 +1,41 @@
+# 在 Altare 上运行中文跑团服务
+
+使用一个 Docker App，HTTPS 由平台提供。无需 Caddy，也不用申请额外端口。
+
+## 本地准备
+
+在项目根目录执行。需要本机已有中文离线包中的 `ogm-zh:local` 镜像。
+如果还没有，可在解开离线包后运行 `docker load -i ogm-zh-image.tar`。
+
+```sh
+docker build --network=none --pull=false -t ogm-zh:altare ./deploy/altare
+node deploy/altare/smoke.mjs
+```
+
+测试在断网容器内运行，使用独立的临时卷。它检查两次启动、数据库密钥和文件保留。
+
+## 创建应用
+
+只在确认上传后，将镜像推送到自己的私有镜像仓库。选择新包名并确认可见性为私有。
+按 [Altare Docker Apps 文档](https://docs.altare.gg/apps/docker) 在 Apps → New app → Docker image 中配置。
+
+| 字段 | 建议值 |
+| --- | --- |
+| Image | 已上传的完整镜像地址，建议固定版本标签 |
+| Private registry | 开启，使用仓库用户名和只读令牌 |
+| Port | `3005` |
+| Data folder | `/persist`，首次启动前填好 |
+| Start command | 留空，沿用镜像入口 |
+| Update automatically | 先关闭 |
+| 位置 | 有空位时优先测试新加坡 |
+| 资源 | 4096 MiB 内存，125% CPU，15 GiB 磁盘 |
+
+打开平台分配的 HTTPS 地址，在末尾加上 `/api/health`，分别用电脑和手机检查。
+域名确定后，可以在 Variables 中将 `APP_PUBLIC_URL` 设为带 https 的完整站点地址。
+首次设置代码在应用日志里，仅复制代码到 HTTPS 页面。请勿分享日志或把令牌发到聊天中。
+在向导中填写 DeepSeek 密钥。模型调用由 DeepSeek 单独计费。
+
+更新前备份整个 `/persist`，特别是隐藏文件 `data/.db-key`。
+数据库、上传、图片、音频和语音模型分别保存在这个目录的子目录中。
+如果日志显示权限错误，先确认该目录允许镜像内的 node 用户写入。
+在手机访问和存档恢复验证通过之前，保留原服务器和原域名解析。

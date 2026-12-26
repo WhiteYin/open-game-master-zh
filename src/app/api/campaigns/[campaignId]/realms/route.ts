@@ -1,3 +1,4 @@
+import { requestT } from "@/lib/request-locale";
 import { z } from "zod";
 import { capsFor, isErrorResponse, requireMember, requireStoryAuthority } from "@/lib/campaign-api";
 import { publishEphemeral } from "@/lib/events";
@@ -61,7 +62,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ cam
   }
   const parsed = createSchema.safeParse(await request.json().catch(() => ({})));
   if (!parsed.success) {
-    return Response.json({ error: "A realm needs a name and one of the kinds of land." }, { status: 400 });
+    return Response.json({ error: requestT(request)("A realm needs a name and one of the kinds of land.") }, { status: 400 });
   }
   const made = createRealm(campaignId, parsed.data);
   if ("error" in made) {

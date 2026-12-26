@@ -1,3 +1,4 @@
+import { requestT } from "@/lib/request-locale";
 import { z } from "zod";
 import { isErrorResponse, requireAdmin } from "@/lib/admin-api";
 import { getGlobalConfig } from "@/lib/db/app-settings";
@@ -41,7 +42,7 @@ export async function POST(request: Request) {
   const parsed = probeSchema.safeParse(raw);
   if (!parsed.success) {
     return Response.json(
-      { error: parsed.error.issues[0]?.message || "Invalid probe request." },
+      { error: parsed.error.issues[0]?.message || requestT(request)("Invalid probe request.") },
       { status: 400 },
     );
   }
@@ -96,8 +97,8 @@ export async function POST(request: Request) {
         ok: false,
         error:
           which === "utility"
-            ? "No utility model is set; utility calls run on the story model. Set a model or probe the story backend."
-            : "No story model is set.",
+            ? requestT(request)("No utility model is set; utility calls run on the story model. Set a model or probe the story backend.")
+            : requestT(request)("No story model is set."),
       },
       { status: 400 },
     );
@@ -146,7 +147,7 @@ export async function POST(request: Request) {
     return Response.json(window ? { ...result, window } : result);
   } catch (error) {
     return Response.json(
-      { ok: false, error: error instanceof Error ? error.message : "Probe failed." },
+      { ok: false, error: error instanceof Error ? error.message : requestT(request)("Probe failed.") },
       { status: 502 },
     );
   }

@@ -1,5 +1,6 @@
 "use client";
 
+import { combatantName } from "@/lib/content/names";
 import { useState } from "react";
 import { Check } from "lucide-react";
 import { cn } from "@/lib/cn";
@@ -127,7 +128,7 @@ export function FloorBanners({
                         )}
                       >
                         {index > 0 ? " > " : ""}
-                        {entry.name}
+                        {combatantName(entry, t.locale)}
                         {entry.reflex ? <sup className="motion-pop ml-0.5 text-[9px] text-amber-300">{extraTurnTagT(t, entry)?.short}</sup> : null}
                       </span>
                     );

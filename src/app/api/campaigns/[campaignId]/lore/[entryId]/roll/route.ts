@@ -1,3 +1,4 @@
+import { requestT } from "@/lib/request-locale";
 import { z } from "zod";
 import { isErrorResponse, requireStoryAuthority } from "@/lib/campaign-api";
 import { getLoreEntry } from "@/lib/db/lore";
@@ -25,21 +26,21 @@ export async function POST(
     return context;
   }
   if (context.campaign.kind === "workshop") {
-    return Response.json({ error: "A workshop keeps no rolls. Roll it at a table." }, { status: 400 });
+    return Response.json({ error: requestT(request)("A workshop keeps no rolls. Roll it at a table.") }, { status: 400 });
   }
   const entry = getLoreEntry(entryId);
   // The id comes from the URL, so the campaign check is what keeps one
   // table's GM off another table's lore.
   if (!entry || entry.campaignId !== campaignId) {
-    return Response.json({ error: "No such lore entry." }, { status: 404 });
+    return Response.json({ error: requestT(request)("No such lore entry.") }, { status: 404 });
   }
   const parsed = rollSchema.safeParse(await request.json().catch(() => ({})));
   if (!parsed.success) {
-    return Response.json({ error: "Say which die to roll." }, { status: 400 });
+    return Response.json({ error: requestT(request)("Say which die to roll.") }, { status: 400 });
   }
   const total = rerollInline(campaignId, loreSubject(entry.id), entry.title, entry.body, parsed.data.index);
   if (total === null) {
-    return Response.json({ error: "That entry has no die there to roll." }, { status: 400 });
+    return Response.json({ error: requestT(request)("That entry has no die there to roll.") }, { status: 400 });
   }
   return Response.json({ total });
 }

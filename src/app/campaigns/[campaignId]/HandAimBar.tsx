@@ -8,6 +8,8 @@ import { ui } from "@/lib/ui";
 import { useLocale, useT } from "@/lib/locale";
 import { Tooltip } from "@/components/ui/Tooltip";
 import type { HandAttackOption, HandAttackOptionId, HandCard } from "@/lib/battlemap/hand";
+import { hasMessage } from "@/lib/i18n/translate";
+import { spellProjectileWords } from "@/lib/battlemap/spell-glyph-logic";
 import { cardDisplayName } from "@/lib/battlemap/hand-display";
 import { handReady, shareList, type HandAim, type PreviewRow } from "@/lib/battlemap/hand-play";
 import type { HandShare } from "@/lib/battlemap/hand-intent";
@@ -20,8 +22,8 @@ import { HandSummonPick } from "@/app/campaigns/[campaignId]/HandSummonPick";
 // points for one of the party (players already see each other's).
 export type HandTargetChip = HandAim & { note: string };
 
-// The share row's own unit word (table.hand.unit.*), pluralized the way both
-// dictionaries spell it, with a plain "s".
+// The stepper names one projectile. Quantities use the same plural
+// templates as the card and the chronicle.
 const SHARE_UNIT_KEY: Record<NonNullable<HandCard["shares"]>["unit"], string> = {
   dart: "dart",
   ray: "ray",
@@ -53,7 +55,18 @@ function HandShares({
   const count = (id: string) => list.find((share) => share.id === id)?.count ?? 0;
   const others = targets.filter((target) => target.id !== aim.id);
   const left = rule.stack ? count(aim.id) - 1 : rule.count - list.length;
-  const unit = (n: number) => `${t(SHARE_UNIT_KEY[rule.unit])}${n === 1 ? "" : "s"}`;
+  const unit = t(SHARE_UNIT_KEY[rule.unit], { context: "table.hand.projectile" });
+  const allocation = (n: number) => spellProjectileWords(rule.unit, n, t);
+  const firstCount = count(aim.id);
+  const firstUnit = firstCount === 1 ? unit : `${unit}s`;
+  // Keep the sentence translated in catalogs using the original two fields.
+  const firstShare = aim.kind === "self"
+    ? hasMessage(t.locale, "You take {allocation}.")
+      ? t("You take {allocation}.", { allocation: allocation(firstCount) })
+      : t("You take {count} {unit}.", { count: firstCount, unit: firstUnit })
+    : hasMessage(t.locale, "{name} takes {allocation}.")
+      ? t("{name} takes {allocation}.", { name: aim.name, allocation: allocation(firstCount) })
+      : t("{name} takes {count} {unit}.", { name: aim.name, count: firstCount, unit: firstUnit });
   // Infectious Fury's attack: the second pick is whom the aimed creature
   // attacks. Worded as "1 more may join", it read as a second target of the
   // curse, and the card would not go until it was picked.
@@ -63,9 +76,7 @@ function HandShares({
       ? t("{name} attacks {target}.", { name: aim.name, target: struck.name })
       : t("Pick the creature {name} attacks.", { name: aim.name })
     : rule.stack
-      ? aim.kind === "self"
-        ? t("You take {count} {unit}.", { count: count(aim.id), unit: unit(count(aim.id)) })
-        : t("{name} takes {count} {unit}.", { name: aim.name, count: count(aim.id), unit: unit(count(aim.id)) })
+      ? firstShare
       : left
         ? aim.kind === "self"
           ? t("{count} more may join you.", { count: left })
@@ -74,12 +85,12 @@ function HandShares({
   const label = rule.attacks
     ? t("The creature {name} attacks", { name: aim.name })
     : rule.stack
-      ? t("Share out the {unit}s", { unit: unit(1) })
+      ? t("Share out the {unit}s", { unit })
       : t("Who else it takes");
   return (
     <div className="hand-choice mt-2 flex flex-wrap items-center gap-1.5" role="group" aria-label={label}>
       <span className="text-[11px] uppercase tracking-wider text-stone-500">
-        {rule.attacks ? t("It attacks") : rule.stack ? `${rule.count} ${unit(rule.count)}` : t("Up to {count}", { count: rule.count })}
+        {rule.attacks ? t("It attacks") : rule.stack ? allocation(rule.count) : t("Up to {count}", { count: rule.count })}
       </span>
       <span key={summary} className="motion-pop text-xs text-stone-400">
         {summary}
@@ -117,7 +128,7 @@ function HandShares({
           >
             <button
               type="button"
-              aria-label={t("One fewer {unit} on {name}", { unit: unit(1), name: target.name })}
+              aria-label={t("One fewer {unit} on {name}", { unit, name: target.name })}
               disabled={!mine}
               onClick={() => onShare(target, -1)}
               className="hand-option motion-press inline-flex size-10 items-center justify-center rounded-full hover:bg-stone-800 disabled:opacity-40 sm:size-7"
@@ -126,12 +137,12 @@ function HandShares({
             </button>
             <span className="px-0.5">{target.name}</span>
             <span key={mine} className="motion-pop min-w-4 text-center font-mono">
-              <span className="sr-only">{`${mine} ${unit(mine)}`}</span>
+              <span className="sr-only">{allocation(mine)}</span>
               <span aria-hidden="true">{mine}</span>
             </span>
             <button
               type="button"
-              aria-label={t("One more {unit} on {name} ({count})", { unit: unit(1), name: target.name, count: mine })}
+              aria-label={t("One more {unit} on {name} ({count})", { unit, name: target.name, count: mine })}
               disabled={left <= 0}
               onClick={() => onShare(target, 1)}
               className="hand-option motion-press inline-flex size-10 items-center justify-center rounded-full hover:bg-stone-800 disabled:opacity-40 sm:size-7"

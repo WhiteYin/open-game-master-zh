@@ -1,3 +1,4 @@
+import { requestT } from "@/lib/request-locale";
 import { z } from "zod";
 import { isErrorResponse, requireDm } from "@/lib/campaign-api";
 import { checkMonsterDraft } from "@/lib/bestiary/monster-draft";
@@ -28,7 +29,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ cam
   }
   const parsed = bodySchema.safeParse(await request.json().catch(() => ({})));
   if (!parsed.success) {
-    return Response.json({ error: "Say what should change." }, { status: 400 });
+    return Response.json({ error: requestT(request)("Say what should change.") }, { status: 400 });
   }
   const body = parsed.data;
   if (body.kind === "monster") {

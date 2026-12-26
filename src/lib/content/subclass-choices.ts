@@ -1,4 +1,7 @@
 import { choiceDamageTypeFeatureName } from "@/lib/srd/chosen-element";
+import { contentName, trainingLanguageLabel } from "@/lib/content/names";
+import { translate, type Locale } from "@/lib/i18n/translate";
+import { skillLabel } from "@/lib/srd/skill-labels";
 
 // A workshop subclass whose player picks one of several options at a class
 // level: a bloodline, an elemental affinity, a patron's aspect (issue #833).
@@ -116,17 +119,22 @@ const skillName = (id: string) =>
 // What an option gives, in one plain line, for the builder, the editor, the
 // help and the GM's prompt: "lightning; resists lightning damage; proficient
 // in Arcana; Shocking Grasp from level 1, Thunderwave from level 3".
-export function subclassChoiceSummary(option: SubclassChoiceOption): string {
+export function subclassChoiceSummary(option: SubclassChoiceOption, locale: Locale = "en"): string {
+  // A sheet translates the grants, but the saved pick and the GM's prompt use the original names.
+  const t = (key: string, vars?: Record<string, string>) => translate(locale, key, vars);
+  const damage = (type: string) => t(type, { context: "damage.type" });
+  const list = (values: string[]) => locale === "en" ? listed(values) : new Intl.ListFormat(locale).format(values);
+  const separator = t("; ");
   const parts: string[] = [];
-  if (option.damageType) parts.push(`${option.damageType} is its element`);
-  if (option.resistances?.length) parts.push(`resists ${listed(option.resistances)} damage`);
-  if (option.skills?.length) parts.push(`proficient in ${listed(option.skills.map(skillName))}`);
-  if (option.languages?.length) parts.push(`speaks ${listed(option.languages)}`);
+  if (option.damageType) parts.push(t("{element} is its element", { element: damage(option.damageType) }));
+  if (option.resistances?.length) parts.push(t("resists {types} damage", { types: list(option.resistances.map(damage)) }));
+  if (option.skills?.length) parts.push(t("proficient in {skills}", { skills: list(option.skills.map(id => skillLabel(id, locale, skillName(id)))) }));
+  if (option.languages?.length) parts.push(t("speaks {languages}", { languages: list(option.languages.map(name => trainingLanguageLabel(name, locale))) }));
   const spells = Object.entries(option.spells ?? {})
     .sort(([a], [b]) => Number(a) - Number(b))
-    .map(([level, names]) => `${listed(names)} from level ${level}`);
-  if (spells.length) parts.push(`always prepared: ${spells.join("; ")}`);
-  return parts.length ? parts.join("; ") : "nothing beyond its words";
+    .map(([level, names]) => t("{spells} from level {level}", { spells: list(names.map(name => contentName("spells", name, locale))), level }));
+  if (spells.length) parts.push(t("always prepared: {spells}", { spells: spells.join(separator) }));
+  return parts.length ? parts.join(separator) : t("nothing beyond its words");
 }
 
 // Stored choices read back by shape alone, for the subclass tables the

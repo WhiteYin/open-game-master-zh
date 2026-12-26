@@ -68,7 +68,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ cam
   }
   const parsed = formationSchema.safeParse(await request.json().catch(() => ({})));
   if (!parsed.success) {
-    return Response.json({ error: parsed.error.issues[0]?.message || "Say what to change about the formation." }, { status: 400 });
+    return Response.json({ error: parsed.error.issues[0]?.message || requestT(request)("Say what to change about the formation.") }, { status: 400 });
   }
   const body = parsed.data;
   const sheets = listSheets(campaignId);
@@ -127,7 +127,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ cam
     // Only for a character of the player's own: an answer is theirs to give.
     const sheet = ownSheetFor(campaignId, context.user.id, body.characterId);
     if (!sheet) {
-      return Response.json({ error: "That is not one of your characters." }, { status: 404 });
+      return Response.json({ error: requestT(request)("That is not one of your characters.") }, { status: 404 });
     }
     party = updateParty(campaignId, (current) => {
       const answered = answerFormation(current, sheet.id, body.answer, body.note ?? "", now);

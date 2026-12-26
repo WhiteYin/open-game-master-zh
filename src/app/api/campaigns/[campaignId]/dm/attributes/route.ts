@@ -1,3 +1,4 @@
+import { requestT } from "@/lib/request-locale";
 import { z } from "zod";
 import { isErrorResponse, requireDm } from "@/lib/campaign-api";
 import {
@@ -82,7 +83,7 @@ export async function POST(
 
   const parsed = attributeSchema.safeParse(await request.json().catch(() => ({})));
   if (!parsed.success) {
-    return Response.json({ error: "Say what to set, and on what." }, { status: 400 });
+    return Response.json({ error: requestT(request)("Say what to set, and on what.") }, { status: 400 });
   }
   const body = parsed.data;
 

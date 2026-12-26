@@ -1,3 +1,4 @@
+import { requestT } from "@/lib/request-locale";
 import { z } from "zod";
 import { isErrorResponse, requireStoryAuthority } from "@/lib/campaign-api";
 import { publishEphemeral, publishPersisted } from "@/lib/events";
@@ -50,11 +51,11 @@ export async function PATCH(
   }
   const realmId = realmIdOf(segment);
   if (!getRealm(campaignId, realmId)) {
-    return Response.json({ error: "That realm is not in this campaign." }, { status: 404 });
+    return Response.json({ error: requestT(request)("That realm is not in this campaign.") }, { status: 404 });
   }
   const parsed = patchSchema.safeParse(await request.json().catch(() => ({})));
   if (!parsed.success) {
-    return Response.json({ error: "Invalid realm update." }, { status: 400 });
+    return Response.json({ error: requestT(request)("Invalid realm update.") }, { status: 400 });
   }
   const { movePlace, putBack, ...patch } = parsed.data;
   if (Object.keys(patch).length) {

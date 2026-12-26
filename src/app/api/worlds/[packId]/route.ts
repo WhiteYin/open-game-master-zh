@@ -1,3 +1,4 @@
+import { requestT } from "@/lib/request-locale";
 import { currentUser, unauthorized } from "@/lib/auth";
 import { isErrorResponse, requireAdmin } from "@/lib/admin-api";
 import { worldPack } from "@/lib/worlds";
@@ -20,7 +21,7 @@ export async function GET(
   const { packId } = await params;
   const pack = worldPack(packId);
   if (!pack) {
-    return Response.json({ error: "Unknown world pack." }, { status: 404 });
+    return Response.json({ error: requestT(_request)("Unknown world pack.") }, { status: 404 });
   }
   return Response.json({ pack });
 }

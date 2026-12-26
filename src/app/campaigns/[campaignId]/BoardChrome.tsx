@@ -14,7 +14,8 @@ import type { StageToken } from "@/app/campaigns/[campaignId]/BoardStage";
 import type { PublicEncounter } from "@/lib/db/encounter-view";
 import { offSide, SidePlateBand, sidesLine, SideSr } from "@/app/campaigns/[campaignId]/SideBadge";
 import type { TargetEdge } from "@/lib/battlemap/view-tactics";
-import { contentName } from "@/lib/content/names";
+import { combatantName } from "@/lib/content/names";
+import { conditionWord } from "@/lib/battlemap/hand-display";
 import { useLocale, useT, useTp } from "@/lib/locale";
 import { variantUrl, type VariantWidth } from "@/lib/image-variant-url";
 import { turnWords } from "@/lib/battlemap/turn-words";
@@ -107,6 +108,7 @@ export function InitiativeRail({
   above?: boolean;
 }) {
   const t = useT();
+  const orderName = (entry: PublicEncounter["order"][number]) => combatantName(entry, t.locale);
   if (!encounter.orderReady || !encounter.order.length) {
     return null;
   }
@@ -124,8 +126,8 @@ export function InitiativeRail({
         {/* eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- the order scrolls inside its own box on a short board, so keyboard users need a Tab stop to scroll it */}
         <ol tabIndex={0} aria-label={t("Initiative order")}>
           {encounter.order.map((entry, at) => (
-            <li key={`${entry.id}-${at}`} aria-current={lit.includes(at) ? "step" : undefined} title={entry.name}>
-              {entry.name}
+            <li key={`${entry.id}-${at}`} aria-current={lit.includes(at) ? "step" : undefined} title={orderName(entry)}>
+              {orderName(entry)}
               <SideSr side={offSide(encounter, entry.id, entry.kind)} />
             </li>
           ))}
@@ -140,6 +142,12 @@ export function InitiativeRail({
   const MAX = 7;
   const NARROW = 5;
   const order = encounter.order;
+  // The public turn pointer includes an id only for a player character.
+  // Preserve player names even if they also occur in the bestiary.
+  const acting = encounter.acting;
+  const actingName = acting
+    ? combatantName({ kind: acting.id ? "pc" : "enemy", name: acting.name }, t.locale)
+    : order[up] ? orderName(order[up]) : "";
   const cyclic = order.length > NARROW;
   const start = cyclic ? (up - 1 + order.length) % order.length : 0;
   const shown = Array.from({ length: Math.min(MAX, order.length) }, (_, i) => {
@@ -156,7 +164,7 @@ export function InitiativeRail({
       // On the board, the resting view keeps the tiles out from under it
       // (useBoardCamera.ts, camera-fit.ts).
       data-fit-clear={above || namesOnly ? undefined : ""}
-      aria-label={t("Round {round}, initiative order. {name} is up. {sides}Open the order.", { round, name: encounter.acting?.name ?? order[up]?.name ?? "", sides: sidesLine(t, encounter) })}
+      aria-label={t("Round {round}, initiative order. {name} is up. {sides}Open the order.", { round, name: actingName, sides: sidesLine(t, encounter) })}
       className={cn(
         "flex text-left outline-none focus-visible:ring-2 focus-visible:ring-amber-400/60",
         above ? "min-h-10 max-w-full items-center gap-2" : "absolute left-2 top-2 z-10 flex-col items-start gap-1 @md:left-3.5 @md:top-3.5 @md:gap-1.5",
@@ -172,7 +180,7 @@ export function InitiativeRail({
           return (
             <span
               key={`${entry.id}-${at}`}
-              title={`${entry.name}${entry.hidden ? ` ${t("(hidden)", { context: "board.hiddenMark" })}` : ""}${entry.initiative !== undefined ? ` · ${entry.initiative}` : ""}`}
+              title={`${orderName(entry)}${entry.hidden ? ` ${t("(hidden)", { context: "board.hiddenMark" })}` : ""}${entry.initiative !== undefined ? ` · ${entry.initiative}` : ""}`}
               className={cn(
                 "board-plate relative block h-[38px] w-[31px] overflow-hidden rounded-[6px] border bg-[#0d0b1c] shadow-[0_2px_6px_rgba(4,2,12,0.55)] @md:h-14 @md:w-[46px] @md:rounded-[7px]",
                 current ? "border-transparent" : "border-[rgba(227,193,92,0.25)]",
@@ -183,7 +191,7 @@ export function InitiativeRail({
             >
               <TokenFace
                 candidates={faceOf(entry)}
-                name={entry.name}
+                name={orderName(entry)}
                 enemy={entry.kind === "enemy"}
                 className={cn("absolute inset-0 size-full", entry.hidden && "opacity-50")}
               />
@@ -341,12 +349,13 @@ function HealthWordChip({ word }: { word: HealthWord }) {
 }
 
 export function ConditionChip({ label, rounds, note }: { label: string; rounds?: number; note?: string }) {
+  const t = useT();
   const tp = useTp();
   const locale = useLocale();
   return (
     <span className="fx-pop inline-flex max-w-full items-center gap-1 rounded-full border border-amber-900/60 bg-amber-950/30 py-px pl-px pr-1.5 text-[10px] text-amber-300">
       <GameIcon icon={{ kind: "condition", key: conditionIconKey(label) }} size="size-4" />
-      <span className="capitalize">{contentName("conditions", label, locale)}</span>
+      <span className="capitalize">{conditionWord(label, t, locale)}</span>
       {rounds ? ` ${tp("({count} rd)", "({count} rd)", { count: rounds })}` : ""}
       {/* What the engine's metadata says: until whose turn, the save that
           ends it, who laid it (src/lib/battlemap/condition-notes.ts). */}
@@ -396,7 +405,7 @@ function ConditionRow({ id, label, rounds, note }: { id: string; label: string; 
           (globals.css). */}
       <span className="min-w-0 flex-1">
         <span className="block text-[11px] font-semibold text-[#ecd287]">
-          <span className="capitalize">{contentName("conditions", label, locale)}</span>
+          <span className="capitalize">{conditionWord(label, t, locale)}</span>
           {rounds ? <span className="font-normal text-[rgba(244,224,166,0.8)]">{` ${tp("({count} rd)", "({count} rd)", { count: rounds })}`}</span> : null}
         </span>
         {rule ? <span className="block text-[10px] leading-snug text-[#d8d3ea]">{rule}</span> : null}
@@ -511,7 +520,7 @@ export function TokenPlate({
   // The name reads in the reader's language; the token's own name, which the
   // board's moves and the DM's taps send, stays the stored English one.
   const locale = useLocale();
-  const plateName = contentName("monsters", token.name, locale);
+  const plateName = combatantName(token, locale);
   // Pinned: the keyboard comes to the plate once it is in place, and goes
   // back where it was when the plate closes. A press outside the plate and
   // the board closes it; the board's own taps close or move it themselves.
@@ -534,7 +543,7 @@ export function TokenPlate({
   const left = anchor ? anchor[0] * 100 : ((token.x + footprint / 2) / boardWidth) * 100;
   const top = anchor ? anchor[1] * 100 : (token.y / boardHeight) * 100;
   const height = anchor ? (anchor[2] - anchor[1]) * 100 : (footprint / boardHeight) * 100;
-  const mountName = mount ? contentName("monsters", mount.name, locale) : "";
+  const mountName = mount ? combatantName(mount, locale) : "";
   const own = conditions?.length ?? 0;
   const all = mount?.conditions ? [...(conditions ?? []), ...mount.conditions] : conditions ?? [];
   const listed = all.length > 0;
@@ -554,7 +563,7 @@ export function TokenPlate({
   const lists = mount
     ? [{ name: plateName, rows: onPage.slice(0, split), from: 0 }, { name: mountName, rows: onPage.slice(split), from: split }].filter((list) => list.rows.length)
     : [{ name: "", rows: onPage, from: 0 }];
-  const named = (rows: typeof all) => rows.map((condition) => contentName("conditions", condition.label, locale)).join(", ");
+  const named = (rows: typeof all) => rows.map((condition) => conditionWord(condition.label, t, locale)).join(", ");
   const restOwn = Math.max(0, own - size);
   const paged = pinned && pages > 1;
   useEffect(() => {
@@ -566,7 +575,7 @@ export function TokenPlate({
     <div
       ref={plateRef}
       role={pinned ? "dialog" : "tooltip"}
-      aria-label={pinned ? (mount ? t("{rider} on {mount}: details", { rider: token.name, mount: mount.name }) : t("{name}: details", { name: token.name })) : undefined}
+      aria-label={pinned ? (mount ? t("{rider} on {mount}: details", { rider: plateName, mount: mountName }) : t("{name}: details", { name: plateName })) : undefined}
       tabIndex={pinned ? -1 : undefined}
       data-pinned={pinned ? "true" : undefined}
       className={cn(
@@ -597,7 +606,7 @@ export function TokenPlate({
         {/* The plates are square paintings; a square frame shows all of one. */}
         <TokenFace
           candidates={face}
-          name={token.name}
+          name={plateName}
           enemy={token.kind === "enemy"}
           width={1024}
           className={cn(
@@ -715,7 +724,7 @@ export function TargetChips({
   }
   return (
     <div className="flex gap-1.5 overflow-x-auto pb-1" role="group" aria-label={label ?? t("Targets")}>
-      {targets.map(({ token, face, health, feet, refId, name = token.name }, index) => (
+      {targets.map(({ token, face, health, feet, refId, name = combatantName(token, t.locale) }, index) => (
         <button
           key={refId ?? token.id}
           type="button"

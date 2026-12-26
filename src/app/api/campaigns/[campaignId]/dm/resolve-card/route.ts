@@ -31,7 +31,7 @@ export async function GET(
   if (!parsed.success) {
     // Stays English: the console swallows a refused read (DmQueuedAction.tsx
     // useResolvableCards offers no button), and the agent workbench reads it.
-    return Response.json({ error: `Ask about up to ${MAX_IDS} waiting actions at a time.` }, { status: 400 });
+    return Response.json({ error: requestT(request)("Ask about up to {MAX_IDS} waiting actions at a time.", { MAX_IDS: String(MAX_IDS) }) }, { status: 400 });
   }
   return Response.json({ resolvable: resolvableCards(context.campaign, parsed.data) });
 }

@@ -206,6 +206,28 @@ await test("the hero page is a persistent text page with its own focused heading
   assert.match(ready, /<CharacterPortrait/, "the placeholder shows while the portrait paints");
 });
 
+await test("Chinese first turns translate the cards as well as the surrounding sentences", async () => {
+  await import("../src/lib/i18n/zh-catalog.ts");
+  const { translate } = await import("../src/lib/i18n/translate.ts");
+  const { RESOURCE_DEFS } = await import("../src/lib/srd/class-resources.ts");
+  const { resourceDisplayName } = await import("../src/lib/srd/class-resources-fr.ts");
+  for (const { id } of RESOURCE_DEFS) assert.match(resourceDisplayName(id, "zh") ?? "", /\p{Script=Han}/u, id);
+  const t = Object.assign((key, vars) => translate("zh", key, vars), { locale: "zh" });
+  const tips = (hero) => threeThingsToTry(freshPlaySheet(hero), FACTS, t, "zh");
+  const barbarian = { ...fighter, sheet: {
+    ...fighter.sheet, class: "barbarian", equipment: pack("Greataxe"), features: [{ name: "Rage", source: "class" }],
+  } };
+  const [attack, rage] = tips(barbarian);
+  assert.equal(attack.text, "用巨斧攻击：命中 +5，伤害 1d12+3");
+  assert.equal(rage.text, "使用「狂暴」（附赠动作）：狂暴中");
+  assert.match(rage.note, /2 次，长休后恢复/);
+  assert.match(tips(fighter)[1].text, /回气.*治疗.*1d10\+1/);
+  assert.match(tips(cleric).find((tip) => tip.kind === "spell").text, /治疗真言.*附赠动作.*治疗.*1d4\+3/);
+  assert.match(tips(wizard)[0].text, /魔法飞弹|睡眠术/);
+  assert.match(tips({ ...fighter, sheet: { ...fighter.sheet, equipment: [] } })[0].text, /徒手打击/);
+  assert.equal(threeThingsToTry(freshPlaySheet(barbarian), FACTS)[0].text, "Swing your Greataxe: +5 to hit, 1d12+3");
+});
+
 // Only English counts a slot's level as an ordinal. Spanish read "espacio
 // de nivel 1st" while the level was written out for French alone.
 await test("a slot's level is a plain number in every language but English", async () => {

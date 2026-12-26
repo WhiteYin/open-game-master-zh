@@ -1,3 +1,4 @@
+import { requestT } from "@/lib/request-locale";
 import { z } from "zod";
 import { isErrorResponse, requireAdmin } from "@/lib/admin-api";
 import { ambienceLibraryStatus, installAmbiencePack, rescanAmbienceLibrary } from "@/lib/ambience/install";
@@ -31,7 +32,7 @@ export async function POST(request: Request) {
   }
   const parsed = bodySchema.safeParse(await request.json().catch(() => ({})));
   if (!parsed.success) {
-    return Response.json({ error: "Give a pack URL or leave it out for the release pack." }, { status: 400 });
+    return Response.json({ error: requestT(request)("Give a pack URL or leave it out for the release pack.") }, { status: 400 });
   }
   const version = packageJson.version;
   if (parsed.data.action === "rescan") {
@@ -39,7 +40,7 @@ export async function POST(request: Request) {
   }
   const url = parsed.data.url ?? ambienceLibraryStatus(version).packUrl;
   if (!/^https?:\/\//.test(url)) {
-    return Response.json({ error: "The pack URL has to be http or https." }, { status: 400 });
+    return Response.json({ error: requestT(request)("The pack URL has to be http or https.") }, { status: 400 });
   }
   return Response.json(installAmbiencePack(url, version));
 }

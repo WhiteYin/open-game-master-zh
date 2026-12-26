@@ -1449,6 +1449,12 @@ async function requestCustomMessageNow(
       };
 
   if (!viaResponses) {
+    // DeepSeek defaults to thinking even on plain JSON and tool calls. It
+    // can spend the entire output budget before writing the first field.
+    // Keep the provider-specific switch off compatible proxies and local hosts.
+    if (URL.canParse(chatEndpoint) && new URL(chatEndpoint).origin === "https://api.deepseek.com") {
+      requestPayload.thinking = { type: "disabled" };
+    }
     // The output cap, under whichever name this backend takes. Dropping
     // max_tokens promotes the request to max_completion_tokens rather than
     // uncapping it, because that rename is why OpenAI's reasoning models

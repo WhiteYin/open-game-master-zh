@@ -86,7 +86,7 @@ export function HandMoreSheet({
   const all = useMemo(() => units.flatMap((unit) => (isGroup(unit) ? unit.cards : [unit])), [units]);
   const chips = useMemo(() => (all.length > GROUP_SEARCH_OVER ? filterChips(all, t) : []), [all, t]);
   const searching = filtering(filter);
-  const found = searching ? filterCards(all, filter) : [];
+  const found = searching ? filterCards(all, filter, t) : [];
   const isNew = (card: HandCard) => freshIds.has(card.id) || fresh.includes(card);
 
   let index = 0;

@@ -2,6 +2,7 @@
 
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useT } from "@/lib/locale";
+import { combatantName, contentName } from "@/lib/content/names";
 import { area as areaPath, outline, TONE } from "@/app/campaigns/[campaignId]/BoardZoneLayer";
 import {
   HAND_AIM_ASK_EVENT,
@@ -160,8 +161,8 @@ export function useAreaAim(view: PlayerMapView, canDirect: boolean, hover: { x: 
         }
         return footprintIndexes(view.width, token, view.tokenFootprint[token.id] ?? 1).some((cell) => cells.has(cell));
       })
-      .map((token) => token.name);
-  }, [overlay, aim, view.tokens, view.width, view.myTokenId, view.tokenFootprint]);
+      .map((token) => combatantName(token, t.locale));
+  }, [overlay, aim, view.tokens, view.width, view.myTokenId, view.tokenFootprint, t.locale]);
 
   // A tap on a square while a pick is open: the pick takes it and the tap
   // goes no further (no walk, no ping). True when it was taken.
@@ -186,8 +187,8 @@ export function useAreaAim(view: PlayerMapView, canDirect: boolean, hover: { x: 
   const hint = !aim
     ? ""
     : aim.source === "hand"
-      ? `${aim.area.spell}: ${pickHint(t, aim.area, aim.pick)}`
-      : `Tap the square for ${aim.request.label.toLowerCase()}. Esc stops.`;
+      ? `${contentName("spells", aim.area.spell, t.locale)}: ${pickHint(t, aim.area, aim.pick)}`
+      : t("Tap the square for {label}. Esc stops.", { label: t(aim.request.label.toLowerCase()) });
 
   return { active: taking, overlay, caught, tap, hint };
 }

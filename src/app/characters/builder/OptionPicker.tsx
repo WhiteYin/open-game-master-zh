@@ -140,7 +140,7 @@ export function OptionList({
                   role="presentation"
                   className="px-3 pt-2 pb-1 text-[0.875rem] uppercase tracking-wide text-amber-200/70"
                 >
-                  {group.label}
+                  {t(group.label)}
                 </li>
               ) : null}
               {group.options.map((option, at) => {
@@ -174,7 +174,7 @@ export function OptionList({
                         )}
                         {option.name}
                         {option.source ? (
-                          <span className="truncate font-mono text-[0.875rem] text-stone-500">{option.source}</span>
+                          <span className="truncate font-mono text-[0.875rem] text-stone-500">{t(option.source)}</span>
                         ) : null}
                         {/* A star, not a word: these rows sit in half-width
                             columns, and the group heading says the rest. */}

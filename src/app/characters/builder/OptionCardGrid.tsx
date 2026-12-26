@@ -280,7 +280,7 @@ export function OptionCardGrid({
               <Ribbon className="mb-2.5">
                 <span className="inline-flex items-center gap-1">
                   {group.recommended ? <Star className="size-2.5 fill-current" aria-hidden="true" /> : null}
-                  {group.label}
+                  {t(group.label)}
                 </span>
               </Ribbon>
             ) : null}

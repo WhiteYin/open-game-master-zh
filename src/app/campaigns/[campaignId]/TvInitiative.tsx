@@ -1,5 +1,6 @@
 "use client";
 
+import { combatantName } from "@/lib/content/names";
 import { useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { cn } from "@/lib/cn";
 import { useT } from "@/lib/locale";
@@ -109,9 +110,9 @@ export function TvInitiative({
                 className={cn("tv-plate", current && "tv-plate-current", out && "tv-plate-out")}
               >
                 <span className={cn("tv-plate-face", health && "ring-4", health && HEALTH_RING[health])}>
-                  <TokenFace candidates={faceOf(entry)} name={entry.name} enemy={entry.kind === "enemy"} className="size-full"/>
+                  <TokenFace candidates={faceOf(entry)} name={combatantName(entry, t.locale)} enemy={entry.kind === "enemy"} className="size-full"/>
                 </span>
-                <span className="tv-plate-name">{entry.name}</span>
+                <span className="tv-plate-name">{combatantName(entry, t.locale)}</span>
                 {hp ? (
                   <span className="tv-plate-bar" aria-hidden="true">
                     <span className={cn("transition-[width,background-color] duration-[420ms] ease-settle", BAR[hpTone(hp)])} style={{ width: `${Math.max(0, Math.min(100, (hp.current / Math.max(1, hp.max)) * 100))}%` }} />

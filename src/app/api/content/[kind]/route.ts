@@ -2,7 +2,7 @@ import { currentUser, unauthorized } from "@/lib/auth";
 import { withBestEffort } from "@/lib/content/entry-labels";
 import { localizeItemEntryFr } from "@/lib/content/item-descriptions-fr";
 import { publicationCatalog } from "@/lib/content/publication-catalogs";
-import { bookLocaleOf as readerLocaleOf } from "@/lib/request-locale";
+import { requestT, bookLocaleOf as readerLocaleOf } from "@/lib/request-locale";
 import { catalogPrices } from "@/lib/characters/catalog";
 import { contentPackInstalled } from "@/lib/content/db";
 import { contentScopeFor, unadmittedNames } from "@/lib/content/scope";
@@ -234,11 +234,8 @@ export async function GET(
     case "hazards":
       // The table's own hazards, then the SRD's traps, poisons and diseases,
       // bundled (hazard-catalog.ts), so either can be started from.
-      return Response.json({
-        results: asOneList([...searchHomebrewHazards(base), ...hazardCatalog(q)]),
-        packInstalled,
-        unadmitted: unadmittedNames(scope, user.id, kind, q, url.searchParams.get("class") ?? ""),
-      });
+      results = asOneList([...searchHomebrewHazards(base), ...hazardCatalog(q)]);
+      break;
     case "features":
       // The class and subclass features the workshop's borrow box does not
       // carry in the browser: the settings' classes, the pack's own
@@ -246,7 +243,7 @@ export async function GET(
       const features = servedFeatures({ userIds: scope.userIds, q, limit: base.limit });
       return Response.json({ results: reader ? await reader.features(features) : features, packInstalled });
     default:
-      return Response.json({ error: "Unknown content kind." }, { status: 404 });
+      return Response.json({ error: requestT(request)("Unknown content kind.") }, { status: 404 });
   }
 
   // The workshop's "start from" asks for what the engine runs, too.

@@ -21,11 +21,11 @@ export async function POST(request: Request, { params }: { params: Promise<{ wor
   const { workshopId } = await params;
   const workshop = getWorkshopForEditor(workshopId, user.id);
   if (!workshop) {
-    return Response.json({ error: "Workshop not found." }, { status: 404 });
+    return Response.json({ error: requestT(request)("Workshop not found.") }, { status: 404 });
   }
   const parsed = testFightBodySchema.safeParse(await request.json().catch(() => ({})));
   if (!parsed.success) {
-    return Response.json({ error: "Pick a fight and who fights it." }, { status: 400 });
+    return Response.json({ error: requestT(request)("Pick a fight and who fights it.") }, { status: 400 });
   }
   const { templateId, creature, party, condition } = parsed.data;
   const outcome = simulateWorkshopFight({

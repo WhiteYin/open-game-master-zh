@@ -1,0 +1,17 @@
+{
+  "wotc-srd:blinded": {"name":"Blinded","fields":[{"path":["desc"],"source":"y554i4fwa8","translated":"* 目盲的生物无法看见任何事物，凡是需要视觉的属性检定都会自动失败。\n* 对它进行的攻击检定具有优势，它自己的攻击检定具有劣势。"}]},
+  "wotc-srd:charmed": {"name":"Charmed","fields":[{"path":["desc"],"source":"ga4ffr4r8f","translated":"* 受魅惑的生物不能攻击魅惑它的生物，也不能将其选为有害能力或魔法效应的目标。\n* 魅惑者与受魅惑生物进行社交互动时，相关的属性检定具有优势。"}]},
+  "wotc-srd:deafened": {"name":"Deafened","fields":[{"path":["desc"],"source":"27r7txul2eh","translated":"* 耳聋的生物听不见声音，凡是需要听觉的属性检定都会自动失败。"}]},
+  "wotc-srd:exhaustion": {"name":"Exhaustion","fields":[{"path":["desc"],"source":"scq7d8voty","translated":"某些特殊能力和环境危害会导致力竭，例如饥饿、长时间暴露在严寒或酷热中。力竭分为六级。具体获得几级力竭，由造成力竭的效应决定。\n\n| 等级 | 效果 |\n|---|---|\n| 1 | 属性检定具有劣势 |\n| 2 | 速度减半 |\n| 3 | 攻击检定和豁免检定具有劣势 |\n| 4 | 生命值上限减半 |\n| 5 | 速度降至0 |\n| 6 | 死亡 |\n\n已有力竭等级的生物再次受到此类效应时，按效应说明增加相应的力竭等级。\n\n每一级都会累积此前所有等级的效果。例如，力竭达到2级时，生物的速度减半，属性检定也具有劣势。\n\n能消除力竭的效应会按说明降低力竭等级。等级降至1以下时，所有力竭效果一并结束。\n\n只要生物进食并饮水，完成一次长休就能降低1级力竭。"}]},
+  "wotc-srd:frightened": {"name":"Frightened","fields":[{"path":["desc"],"source":"iubmvv2gut","translated":"* 恐惧来源在视线范围内时，陷入恐慌的生物进行属性检定和攻击检定均具有劣势。\n* 该生物不能主动向恐惧来源靠近。"}]},
+  "wotc-srd:grappled": {"name":"Grappled","fields":[{"path":["desc"],"source":"67t4cpyj82","translated":"* 被擒抱的生物速度变为0，且无法从任何速度加值中获益。\n* 擒抱者失能时，擒抱结束。\n* 如果某种效应使该生物离开擒抱者或擒抱效应的触及范围，擒抱也会结束。例如，*雷鸣波*将该生物推离擒抱者。"}]},
+  "wotc-srd:incapacitated": {"name":"Incapacitated","fields":[{"path":["desc"],"source":"4q9lw32h58","translated":"* 失能的生物不能执行动作或使用反应。"}]},
+  "wotc-srd:invisible": {"name":"Invisible","fields":[{"path":["desc"],"source":"1ktjmy9jcn2","translated":"* 除非借助魔法或特殊感官，否则无法看见隐形的生物。判定躲藏时，视其处于重度遮蔽中。它发出的声响和留下的痕迹仍可能暴露其位置。\n* 对它进行的攻击检定具有劣势，它自己的攻击检定具有优势。"}]},
+  "wotc-srd:paralyzed": {"name":"Paralyzed","fields":[{"path":["desc"],"source":"23yfwmxf7ud","translated":"* 麻痹的生物陷入失能，不能移动或说话。\n* 它的力量和敏捷豁免自动失败。\n* 对它进行的攻击检定具有优势。\n* 若攻击者距它不超过5尺，任何命中它的攻击都算作重击。"}]},
+  "wotc-srd:petrified": {"name":"Petrified","fields":[{"path":["desc"],"source":"ov93xzaim0","translated":"* 石化的生物连同穿戴或携带的非魔法物品一起化为没有生命的固体，通常是石头。它的体重变为原来的十倍，并停止衰老。\n* 它陷入失能，不能移动或说话，也无法感知周围的情况。\n* 对它进行的攻击检定具有优势。\n* 它的力量和敏捷豁免自动失败。\n* 它对所有伤害具有抗性。\n* 它免疫毒素和疾病。体内原有的毒素和疾病在石化期间暂停发作，石化本身无法将其清除。"}]},
+  "wotc-srd:poisoned": {"name":"Poisoned","fields":[{"path":["desc"],"source":"i4agzqhfj5","translated":"* 中毒的生物进行攻击检定和属性检定均具有劣势。"}]},
+  "wotc-srd:prone": {"name":"Prone","fields":[{"path":["desc"],"source":"240ahg21tda","translated":"* 倒地的生物只能爬行，除非它站起来，从而结束倒地状态。\n* 它的攻击检定具有劣势。\n* 若攻击者距它不超过5尺，对它进行的攻击检定具有优势。若距离更远，该攻击检定具有劣势。"}]},
+  "wotc-srd:restrained": {"name":"Restrained","fields":[{"path":["desc"],"source":"1no5ih0pu7e","translated":"* 受到束缚的生物速度变为0，且无法从任何速度加值中获益。\n* 对它进行的攻击检定具有优势，它自己的攻击检定具有劣势。\n* 它的敏捷豁免具有劣势。"}]},
+  "wotc-srd:stunned": {"name":"Stunned","fields":[{"path":["desc"],"source":"1wpn5jrkdui","translated":"* 受到震慑的生物陷入失能，不能移动，说话也只能断断续续。\n* 它的力量和敏捷豁免自动失败。\n* 对它进行的攻击检定具有优势。"}]},
+  "wotc-srd:unconscious": {"name":"Unconscious","fields":[{"path":["desc"],"source":"jy0skzhqnl","translated":"* 昏迷的生物陷入失能，不能移动或说话，也无法感知周围的情况。\n* 它松开手中所有物品并倒地。\n* 它的力量和敏捷豁免自动失败。\n* 对它进行的攻击检定具有优势。\n* 若攻击者距它不超过5尺，任何命中它的攻击都算作重击。"}]}
+}

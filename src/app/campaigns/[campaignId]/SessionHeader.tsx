@@ -231,7 +231,7 @@ export const SessionHeader = memo(function SessionHeader({
           browser back button, finds. The title gives up the width. */}
       <Link
         href={out.href}
-        aria-label={out.label}
+        aria-label={exitLabel}
         className="session-back -ml-1.5 flex size-10 shrink-0 items-center justify-center rounded-md text-stone-400 transition-colors hover:text-amber-200 sm:hidden"
       >
         <ArrowLeft className="size-5" />

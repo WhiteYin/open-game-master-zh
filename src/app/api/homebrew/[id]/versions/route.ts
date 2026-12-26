@@ -1,3 +1,4 @@
+import { requestT } from "@/lib/request-locale";
 import { currentUser, unauthorized } from "@/lib/auth";
 import { describeMonster, draftFromData } from "@/lib/bestiary/monster-draft";
 import { normalizeOrigin, normalizeRecipe } from "@/lib/bestiary/origin-logic";
@@ -21,7 +22,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
   const { id } = await params;
   const entry = getHomebrew(shelfOwnerFor(new URL(request.url).searchParams.get("workshop"), user.id), id);
   if (!entry) {
-    return Response.json({ error: "Not found." }, { status: 404 });
+    return Response.json({ error: requestT(request)("Not found.") }, { status: 404 });
   }
   return Response.json({
     versions: listVersions(id).map((version) => {

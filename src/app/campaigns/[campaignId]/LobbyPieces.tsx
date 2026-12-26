@@ -112,7 +112,7 @@ export function LobbyHero({
         />
         <p className="mt-2 flex flex-wrap items-center gap-1.5 text-xs text-stone-300">
           <HeroChip>{t("Level {level} start", { level: campaign.startingLevel })}</HeroChip>
-          <HeroChip>{campaign.difficulty}</HeroChip>
+          <HeroChip>{t(campaign.difficulty)}</HeroChip>
           {campaign.theme ? <HeroChip>{campaign.theme}</HeroChip> : null}
         </p>
         {campaign.description ? (

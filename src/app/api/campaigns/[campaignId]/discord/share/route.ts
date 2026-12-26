@@ -1,3 +1,4 @@
+import { requestT } from "@/lib/request-locale";
 import { z } from "zod";
 import { isErrorResponse, requireMember } from "@/lib/campaign-api";
 import { getDiscordLink, recordDiscordPost } from "@/lib/db/discord";
@@ -36,40 +37,40 @@ export async function POST(
     return context;
   }
   if (isAgentRequest(request)) {
-    return Response.json({ error: "Only a person at the table can post to the campaign's Discord." }, { status: 403 });
+    return Response.json({ error: requestT(request)("Only a person at the table can post to the campaign's Discord.") }, { status: 403 });
   }
   if (isWorkshop(context.campaign) || isPlaytest(context.campaign)) {
-    return Response.json({ error: "Only a campaign posts to Discord, not a workshop or a test fight." }, { status: 400 });
+    return Response.json({ error: requestT(request)("Only a campaign posts to Discord, not a workshop or a test fight.") }, { status: 400 });
   }
   const link = getDiscordLink(campaignId);
   if (!link || link.gone) {
     return Response.json(
-      { error: "This campaign has no Discord channel. Whoever runs the game can add one in the campaign's settings." },
+      { error: requestT(request)("This campaign has no Discord channel. Whoever runs the game can add one in the campaign's settings.") },
       { status: 409 },
     );
   }
   // Refused before the body is read when it says it is too large.
   const declared = Number(request.headers.get("content-length") ?? "0");
   if (declared > MAX_ATTACHMENT_BYTES + 64 * 1024) {
-    return Response.json({ error: "That is too large to post to Discord: 8 MB at most." }, { status: 413 });
+    return Response.json({ error: requestT(request)("That is too large to post to Discord: 8 MB at most.") }, { status: 413 });
   }
   const form = await request.formData().catch(() => null);
   const file = form?.get("file");
   if (!form || !(file instanceof Blob)) {
-    return Response.json({ error: "Send the picture or the PDF as a file." }, { status: 400 });
+    return Response.json({ error: requestT(request)("Send the picture or the PDF as a file.") }, { status: 400 });
   }
   const caption = form.get("caption");
   const text = textSchema.safeParse({ caption: typeof caption === "string" ? caption : undefined });
   if (!text.success) {
-    return Response.json({ error: "The caption is too long." }, { status: 400 });
+    return Response.json({ error: requestT(request)("The caption is too long.") }, { status: 400 });
   }
   if (file.size > MAX_ATTACHMENT_BYTES) {
-    return Response.json({ error: "That is too large to post to Discord: 8 MB at most." }, { status: 413 });
+    return Response.json({ error: requestT(request)("That is too large to post to Discord: 8 MB at most.") }, { status: 413 });
   }
   const bytes = new Uint8Array(await file.arrayBuffer());
   const kind = sniffShareFile(bytes);
   if (!kind) {
-    return Response.json({ error: "Only a picture card (PNG) or a PDF can be sent to Discord." }, { status: 400 });
+    return Response.json({ error: requestT(request)("Only a picture card (PNG) or a PDF can be sent to Discord.") }, { status: 400 });
   }
 
   const key = `${campaignId}:${context.user.id}`;
@@ -79,7 +80,7 @@ export async function POST(
   const allowed = shareAllowed(times, now);
   if (!allowed.ok) {
     return Response.json(
-      { error: `You have sent a lot to Discord just now. Try again in ${allowed.retryAfterSec} seconds.` },
+      { error: requestT(request)("You have sent a lot to Discord just now. Try again in {retryAfterSec} seconds.", { retryAfterSec: String(allowed.retryAfterSec) }) },
       { status: 429, headers: { "Retry-After": String(allowed.retryAfterSec) } },
     );
   }

@@ -1,3 +1,4 @@
+import { requestT } from "@/lib/request-locale";
 import { isErrorResponse, requireMember, type MemberContext } from "@/lib/campaign-api";
 import { buildReportBundle, chosenParts, offeredParts } from "@/lib/report-bundle";
 import {
@@ -21,13 +22,13 @@ export const dynamic = "force-dynamic";
 // admin's own device. Nothing is kept or sent anywhere. Who may include
 // what is read from the seat here, never from the request: a part the
 // request asks for and the seat does not allow is left out.
-async function requireReporter(campaignId: string): Promise<MemberContext | Response> {
+async function requireReporter(request: Request, campaignId: string): Promise<MemberContext | Response> {
   const context = await requireMember(campaignId);
   if (isErrorResponse(context)) {
     return context;
   }
   if (!context.user.isAdmin) {
-    return Response.json({ error: "Only the server's admin can save a report." }, { status: 403 });
+    return Response.json({ error: requestT(request)("Only the server's admin can save a report.") }, { status: 403 });
   }
   return context;
 }
@@ -39,7 +40,7 @@ export async function GET(
   { params }: { params: Promise<{ campaignId: string }> },
 ) {
   const { campaignId } = await params;
-  const context = await requireReporter(campaignId);
+  const context = await requireReporter(request, campaignId);
   if (isErrorResponse(context)) {
     return context;
   }
@@ -59,13 +60,13 @@ export async function POST(
   { params }: { params: Promise<{ campaignId: string }> },
 ) {
   const { campaignId } = await params;
-  const context = await requireReporter(campaignId);
+  const context = await requireReporter(request, campaignId);
   if (isErrorResponse(context)) {
     return context;
   }
   const parsed = reportBundleBodySchema.safeParse(await request.json().catch(() => ({})));
   if (!parsed.success) {
-    return Response.json({ error: "Say which parts to include, each yes or no." }, { status: 400 });
+    return Response.json({ error: requestT(request)("Say which parts to include, each yes or no.") }, { status: 400 });
   }
   const viewer = tableReportViewer(context);
   const parts = chosenParts(parsed.data.parts, viewer);

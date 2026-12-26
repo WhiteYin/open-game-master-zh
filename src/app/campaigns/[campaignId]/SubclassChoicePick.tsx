@@ -1,5 +1,7 @@
 "use client";
 
+import { useT } from "@/lib/locale";
+import { subclassName } from "@/lib/content/names";
 import { InfoButton } from "@/components/ui/InfoDialog";
 import { cn } from "@/lib/cn";
 import { textKey } from "@/lib/language/text-logic";
@@ -19,16 +21,18 @@ export function SubclassChoicePick({
   picked: string | undefined;
   onPick: (name: string) => void;
 }) {
+  const t = useT();
+  const subclass = subclassName(slot.classId, slot.subclass, t.locale);
   const chosen = picked ? parseSubclassChoicePick(picked)?.option : undefined;
   return (
-    <div role="group" aria-label={`${slot.subclass}: ${slot.label}`}>
+    <div role="group" aria-label={`${subclass}: ${t(slot.label)}`}>
       <p className="mb-1 mt-2 text-xs uppercase tracking-wide text-amber-200/80">
-        {slot.label}: {chosen ? 1 : 0}/1 chosen
+        {t("{label}: {chosen}/{total} chosen", { label: t(slot.label), chosen: chosen ? 1 : 0, total: 1 })}
       </p>
       <div className="max-h-56 space-y-1.5 overflow-y-auto pr-1">
         {slot.options.map((option) => {
           const on = Boolean(chosen) && textKey(chosen!) === textKey(option.name);
-          const gives = subclassChoiceSummary(option);
+          const gives = subclassChoiceSummary(option, t.locale);
           return (
             <div
               key={option.id}
@@ -44,7 +48,7 @@ export function SubclassChoicePick({
                   {gives}
                 </span>
               </button>
-              <InfoButton label={option.name} meta={slot.subclass} text={[option.description, gives].filter(Boolean).join(" ")} />
+              <InfoButton label={option.name} meta={subclass} text={[option.description, gives].filter(Boolean).join(" ")} />
             </div>
           );
         })}

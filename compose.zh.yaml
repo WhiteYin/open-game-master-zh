@@ -1,0 +1,54 @@
+name: ogm-zh
+services:
+  game:
+    image: ogm-zh:local
+    pull_policy: never
+    build:
+      context: .
+      args:
+        OGM_LOW_MEMORY_BUILD: "1"
+        EMBEDDING_MODEL: Xenova/multilingual-e5-small
+        EMBEDDING_DTYPE: q8
+    restart: unless-stopped
+    stop_grace_period: 45s
+    ports:
+      - "127.0.0.1:${OGM_PORT:-3005}:3005"
+    environment:
+      ODM_SETUP_PRESET: zh-deepseek
+      ODM_HOST_PORT: "${OGM_PORT:-3005}"
+      APP_PUBLIC_URL: "${OGM_PUBLIC_URL:-}"
+      COOKIE_SECURE: "${OGM_SECURE:-}"
+    volumes:
+      - data:/app/data
+      - uploads:/app/public/uploads
+      - generated:/app/public/generated
+      - audio:/app/public/generated-audio
+      - speech:/app/models/speech
+    logging:
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  https:
+    profiles: [https]
+    image: caddy:2-alpine
+    restart: unless-stopped
+    depends_on:
+      game:
+        condition: service_healthy
+    ports:
+      - "80:80"
+      - "443:443"
+    command: ["caddy", "reverse-proxy", "--from", "${OGM_DOMAIN:-localhost}", "--to", "game:3005"]
+    volumes:
+      - certificates:/data
+      - caddy-config:/config
+
+volumes:
+  data:
+  uploads:
+  generated:
+  audio:
+  speech:
+  certificates:
+  caddy-config:

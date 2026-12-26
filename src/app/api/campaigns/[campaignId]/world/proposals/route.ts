@@ -1,3 +1,4 @@
+import { requestT } from "@/lib/request-locale";
 import { z } from "zod";
 import { isErrorResponse, requireStoryAuthority } from "@/lib/campaign-api";
 import { endedSessions, getProposalRun, listProposalRuns, settleStaleRuns } from "@/lib/db/session-proposals";
@@ -54,22 +55,22 @@ export async function POST(request: Request, { params }: { params: Promise<{ cam
   const context = await requireStoryAuthority(campaignId, request);
   if (isErrorResponse(context)) return context;
   if (isWorkshop(context.campaign) || isPlaytest(context.campaign)) {
-    return Response.json({ error: "Only a campaign has sessions to read." }, { status: 400 });
+    return Response.json({ error: requestT(request)("Only a campaign has sessions to read.") }, { status: 400 });
   }
   const parsed = bodySchema.safeParse(await request.json().catch(() => ({})));
   if (!parsed.success) {
-    return Response.json({ error: "Say which session, and whether to read it, apply proposals or set them aside." }, { status: 400 });
+    return Response.json({ error: requestT(request)("Say which session, and whether to read it, apply proposals or set them aside.") }, { status: 400 });
   }
   const body = parsed.data;
   if (!endedSessions(campaignId).some((span) => span.number === body.session)) {
-    return Response.json({ error: "That session has not ended yet." }, { status: 404 });
+    return Response.json({ error: requestT(request)("That session has not ended yet.") }, { status: 404 });
   }
   if (body.action === "run") {
     const started = queueSessionProposals(campaignId, body.session);
     return Response.json({ ok: true, ...(started ? {} : { already: true }) }, { status: 202 });
   }
   if (body.action === "dismiss") {
-    if (!dismissProposals(campaignId, body.session, body.ids)) return Response.json({ error: "That session has not been read." }, { status: 404 });
+    if (!dismissProposals(campaignId, body.session, body.ids)) return Response.json({ error: requestT(request)("That session has not been read.") }, { status: 404 });
     return Response.json({ run: getProposalRun(campaignId, body.session) });
   }
   const report = applyProposals(context.campaign, body.session, body.items);

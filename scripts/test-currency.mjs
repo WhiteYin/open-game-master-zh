@@ -72,10 +72,10 @@ test("the Market shows prices in gold and the purse in its coins", () => {
   const read = (file) => fs.readFileSync(new URL(`../${file}`, import.meta.url), "utf8").replace(/\r\n/g, "\n");
   const panel = read("src/app/campaigns/[campaignId]/MarketPanel.tsx");
   // The label's words are the dictionaries' (market.buyFor); the price
-  // still comes from the line's asking price through formatPrice.
-  assert.match(panel, /label: t\("Buy for \{price\}", \{ price: formatPrice\(line\.askingCp\) \}\)/);
-  assert.match(panel, /price: formatPrice\(line\.askingCp\)/);
-  assert.match(panel, /coin-purse" \}\} size="size-5" \/> \{formatCopper\(purse\)\}/);
+  // and the purse use the reader's language. Editable values stay parseable.
+  assert.match(panel, /label: t\("Buy for \{price\}", \{ price: formatPrice\(line\.askingCp, " ", t\.locale\) \}\)/);
+  assert.match(panel, /price: formatPrice\(line\.askingCp, " ", t\.locale\)/);
+  assert.match(panel, /coin-purse" \}\} size="size-5" \/> \{formatCopper\(purse, t\.locale\)\}/);
   assert.doesNotMatch(panel, /formatCopper\(line\./, "a price still counts out in platinum");
   assert.match(read("src/app/campaigns/[campaignId]/MarketShopEditor.tsx"), /value=\{draft \?\? formatPrice\(value\)\}/);
 });

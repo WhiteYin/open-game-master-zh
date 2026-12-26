@@ -29,7 +29,11 @@ export function FightSummaryCard({ summary, onDismiss, className }: { summary: E
   const t = useT();
   const { share, dialog: shareDialog } = useShare();
   const where = useShareCampaign();
-  const outcome = summary.outcome.replace(/_/g, " ");
+  const outcomes: Record<string, string> = {
+    victory: "Victory", party_defeated: "The party was defeated", enemies_fled: "The enemies fled",
+    party_fled: "The party fled", truce: "A truce",
+  };
+  const outcome = Object.hasOwn(outcomes, summary.outcome) ? t(outcomes[summary.outcome]) : summary.outcome.replace(/_/g, " ");
   // The fight's length is game time, six seconds a round; the real minutes
   // it took read as time at the table, below (issue 668).
   const tableTime = fightTableTime(t, summary.seconds);
@@ -88,7 +92,7 @@ export function FightSummaryCard({ summary, onDismiss, className }: { summary: E
           {summary.fighters.length > 1
             ? t("; {list} (dealt/taken)", { list: summary.fighters.map((line) => `${line.name} ${line.dealt}/${line.taken}`).join(", ") })
             : ""}
-          .
+          {t.locale === "zh" ? "。" : "."}
         </p>
       ) : null}
       {tableTime ? <p className="mt-1 text-[11px] text-stone-500">{t("{time}.", { time: tableTime })}</p> : null}

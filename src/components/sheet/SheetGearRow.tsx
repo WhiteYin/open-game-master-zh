@@ -88,11 +88,11 @@ export function SheetGearRow({
   const weaponHint = !isWeapon
     ? undefined
     : weaponLocked
-      ? "Drawing or stowing a weapon happens on your own turn; it is not your turn."
+      ? t("Drawing or stowing a weapon happens on your own turn; it is not your turn.")
       : guessStands(sheet.equipment)
-        ? "Nobody has said which weapon is out yet, so the first change is free."
+        ? t("Nobody has said which weapon is out yet, so the first change is free.")
         : inCombat
-          ? "Drawing or stowing a weapon takes your free object interaction, on your own turn."
+          ? t("Drawing or stowing a weapon takes your free object interaction, on your own turn.")
           : undefined;
   // A wand, staff or rod is held too, and sits with the weapons on the
   // paperdoll's In hand place: its button reads as theirs do.
@@ -136,7 +136,7 @@ export function SheetGearRow({
     >
       <GameIcon icon={inventoryItemIcon(item)} size="size-6" className="tone-rim" />
       <span className="min-w-0 grow truncate">
-        <span className="sr-only">{ITEM_CATEGORY_LABEL[category]}: </span>
+        <span className="sr-only">{t(ITEM_CATEGORY_LABEL[category])}: </span>
         {shownName}
       </span>
       {idle ? (
@@ -192,8 +192,8 @@ export function SheetGearRow({
                 armorChangeMinutes(sheet.equipment, { [item.name]: { equipped: !worn } }).lines.join(" ") || undefined
               : !isArmor
                 ? wornLocked
-                  ? "Putting something on or taking it off happens on your own turn; it is not your turn."
-                  : "Putting something on or taking it off takes your free object interaction, on your own turn."
+                  ? t("Putting something on or taking it off happens on your own turn; it is not your turn.")
+                  : t("Putting something on or taking it off takes your free object interaction, on your own turn.")
                 : isShield
                   ? shieldLocked
                     ? t("A shield takes your action, on your own turn; it is not your turn.")

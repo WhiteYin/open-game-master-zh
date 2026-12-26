@@ -24,6 +24,7 @@ import { useT } from "@/lib/locale";
 // when it is asked, and says so in the transcript afterwards.
 
 function MonsterButton({ campaignId }: { campaignId: string }) {
+  const uiText = useT();
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState("");
 
@@ -36,7 +37,7 @@ function MonsterButton({ campaignId }: { campaignId: string }) {
       });
       const data = await response.json().catch(() => ({}));
       if (!response.ok) {
-        setNotice(data.error || "The monsters could not act.");
+        setNotice(data.error || uiText("The monsters could not act."));
         return;
       }
       const notes = Array.isArray(data.notes) ? (data.notes as string[]) : [];
@@ -44,11 +45,11 @@ function MonsterButton({ campaignId }: { campaignId: string }) {
       // where a DM will actually read it; this is only the receipt.
       setNotice(
         notes.length
-          ? `${notes.length} ${notes.length === 1 ? "monster" : "monsters"} acted. See the log.`
-          : "Nothing to do.",
+          ? uiText("{length} {value} acted. See the log.", { length: String(notes.length), value: String(notes.length === 1 ? "monster" : "monsters") })
+          : uiText("Nothing to do."),
       );
     } catch {
-      setNotice("Could not reach the server.");
+      setNotice(uiText("Could not reach the server."));
     } finally {
       setBusy(false);
     }
@@ -60,11 +61,11 @@ function MonsterButton({ campaignId }: { campaignId: string }) {
         type="button"
         onClick={run}
         disabled={busy} aria-busy={busy}
-        title="Every living enemy takes one action, chosen by the AI and resolved by the rules engine. It does not move the initiative pointer; that stays yours."
+        title={uiText("Every living enemy takes one action, chosen by the AI and resolved by the rules engine. It does not move the initiative pointer; that stays yours.")}
         className={cn(ui.btnSmall, "min-h-10 w-full text-left text-sm")}
       >
         {busy ? <Loader2 className="size-5 animate-spin" /> : <GameIcon icon={{ kind: "glyph", key: "system-bestiary" }} size="size-6" />}
-        Take the monsters&apos; turn
+        {uiText("Take the monsters' turn")}
       </button>
       {notice ? <p className="live-in mt-1 text-[11px] text-stone-400">{notice}</p> : null}
     </div>
@@ -90,14 +91,14 @@ function CoverControl({ campaignId, cover }: { campaignId: string; cover: DmCove
       });
       if (!response.ok) {
         const data = await response.json().catch(() => ({}));
-        setError(data.error || "Could not hand it over.");
+        setError(data.error || t("Could not hand it over."));
         return;
       }
       if (nextTurns === 0) {
         setBrief("");
       }
     } catch {
-      setError("Could not reach the server.");
+      setError(t("Could not reach the server."));
     } finally {
       setBusy(false);
     }
@@ -118,7 +119,7 @@ function CoverControl({ campaignId, cover }: { campaignId: string; cover: DmCove
             aria-busy={busy}
             className={ui.btnPrimary}
           >
-            {busy ? "Taking it back..." : "I am back"}
+            {busy ? t("Taking it back...") : t("I am back")}
           </button>
         </>
       ) : (
@@ -126,8 +127,8 @@ function CoverControl({ campaignId, cover }: { campaignId: string; cover: DmCove
           <input
             value={brief}
             onChange={(event) => setBrief(event.target.value)}
-            placeholder="They are haggling in the market; keep it light and do not let them leave town."
-            aria-label="Brief for the AI while you are away"
+            placeholder={t("They are haggling in the market; keep it light and do not let them leave town.")}
+            aria-label={t("Brief for the AI while you are away")}
             className={ui.input}
           />
           <div className="flex flex-wrap items-center gap-1.5">
@@ -136,9 +137,9 @@ function CoverControl({ campaignId, cover }: { campaignId: string; cover: DmCove
               onChange={(next) => setTurns(Number(next))}
               options={[1, 3, 5, 10, MAX_COVER_TURNS].map((count) => ({
                 value: String(count),
-                label: count === 1 ? "1 answer" : `${count} answers`,
+                label: count === 1 ? t("1 answer") : t("{count} answers", { count }),
               }))}
-              label="How many answers to hand over"
+              label={t("How many answers to hand over")}
               size="sm"
               className="w-auto min-w-[8rem]"
             />
@@ -150,12 +151,12 @@ function CoverControl({ campaignId, cover }: { campaignId: string; cover: DmCove
               className={ui.btnSecondary}
             >
               {busy ? <Loader2 className="size-3.5 animate-spin" /> : <LogOut className="size-3.5" />}
-              Step away
+              {t("Step away")}
             </button>
           </div>
           {cover && cover.turnsLeft <= 0 ? (
             <p className="reveal text-[11px] text-stone-500">
-              The AI answered the last stretch you handed over.
+              {t("The AI answered the last stretch you handed over.")}
             </p>
           ) : null}
         </>
@@ -176,11 +177,12 @@ export function DmDelegationPanel({
   canMonsters: boolean;
   canCover: boolean;
 }) {
+  const uiText = useT();
   if (!canMonsters && !canCover) {
     return null;
   }
   return (
-    <DeskCard glyph="tab-dm" title="Hand it over">
+    <DeskCard glyph="tab-dm" title={uiText("Hand it over")}>
       <div className="space-y-2.5">
         {canMonsters ? <MonsterButton campaignId={campaignId} /> : null}
         {canCover ? <CoverControl campaignId={campaignId} cover={cover} /> : null}

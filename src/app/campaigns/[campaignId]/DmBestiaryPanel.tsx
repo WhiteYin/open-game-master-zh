@@ -201,7 +201,7 @@ export function DmBestiaryPanel({
       } else {
         // Said in the builder, which is folded until somebody opens it.
         setBuilding(true);
-        setError(`${page.page.title} is not in the content pack on this server, so there is no block to copy.`);
+        setError(t("{title} is not in the content pack on this server, so there is no block to copy.", { title: String(page.page.title) }));
       }
       done();
     })();

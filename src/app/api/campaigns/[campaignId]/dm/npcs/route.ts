@@ -1,3 +1,4 @@
+import { requestT } from "@/lib/request-locale";
 import { z } from "zod";
 import { isErrorResponse, requireDm, requirePrepAuthority } from "@/lib/campaign-api";
 import { createNpcFromDraft, listNpcs } from "@/lib/db/npcs";
@@ -71,7 +72,7 @@ export async function POST(
   }
   const parsed = bodySchema.safeParse(await request.json().catch(() => ({})));
   if (!parsed.success) {
-    return Response.json({ error: "Invalid NPC." }, { status: 400 });
+    return Response.json({ error: requestT(request)("Invalid NPC.") }, { status: 400 });
   }
   const outcome = normalizeNpcDraft(parsed.data.draft);
   if ("error" in outcome) {
@@ -82,7 +83,7 @@ export async function POST(
   // numbered, unlike prep that is only ever read by a person.
   if (listNpcs(campaignId).some((npc) => textKey(npc.name) === textKey(outcome.draft.name))) {
     return Response.json(
-      { error: `${outcome.draft.name} is already someone at this table.` },
+      { error: requestT(request)("{name} is already someone at this table.", { name: String(outcome.draft.name) }) },
       { status: 409 },
     );
   }

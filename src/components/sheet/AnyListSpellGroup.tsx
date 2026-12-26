@@ -49,7 +49,7 @@ export function AnyListSpellGroup({
         counters={[{ label: t("From any class"), value: picked, max: group.slots }]}
         onTile={onTile}
         notice={notice || undefined}
-        searchLabel={t("Find a spell for {feature}", { feature: group.feature })}
+        searchLabel={t("Find a spell for {feature}", { feature: group.featureLabel ?? group.feature })}
         emptyText={loading ? t("Loading every class's spells...") : t("No spell left to choose here.")}
       />
     </section>

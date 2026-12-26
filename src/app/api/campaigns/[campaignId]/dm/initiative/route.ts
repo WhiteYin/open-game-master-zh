@@ -1,3 +1,4 @@
+import { requestT } from "@/lib/request-locale";
 import { z } from "zod";
 import { isErrorResponse, requireDm } from "@/lib/campaign-api";
 import { refuseDuringBreak } from "@/lib/dm/table-break";
@@ -68,7 +69,7 @@ export async function POST(
   }
   const parsed = bodySchema.safeParse(await request.json().catch(() => ({})));
   if (!parsed.success) {
-    return Response.json({ error: "That is not an edit the order takes." }, { status: 400 });
+    return Response.json({ error: requestT(request)("That is not an edit the order takes.") }, { status: 400 });
   }
   const body = parsed.data;
   // The order is what the initiative pointer walks, and the pointer waits out

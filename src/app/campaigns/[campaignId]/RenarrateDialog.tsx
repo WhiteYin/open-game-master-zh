@@ -1,5 +1,6 @@
 "use client";
 
+import { useT } from "@/lib/locale";
 import * as Dialog from "@radix-ui/react-dialog";
 import { returnFocus } from "@/components/ui/return-focus";
 import { Loader2, X } from "lucide-react";
@@ -33,6 +34,7 @@ export function RenarrateDialog({
   message: CampaignMessage;
   onClose: () => void;
 }) {
+  const uiText = useT();
   const [guidance, setGuidance] = useState("");
   // NE-P opens its regenerate sheet at base + 0.1 and remembers a dragged
   // offset for the rest of the browse session. This dialog is per-reroll, so
@@ -57,13 +59,13 @@ export function RenarrateDialog({
       );
       const data = await response.json().catch(() => ({}));
       if (!response.ok) {
-        setError(data.error || "The reroll failed; try again.");
+        setError(data.error || uiText("The reroll failed; try again."));
         return;
       }
       offerCorrectionReason(campaignId, data);
       onClose();
     } catch {
-      setError("Could not reach the server.");
+      setError(uiText("Could not reach the server."));
     } finally {
       setRunning(false);
     }
@@ -82,22 +84,21 @@ export function RenarrateDialog({
           <div className="mb-3 flex items-center justify-between">
             <Dialog.Title className="flex items-center gap-2.5 font-display text-lg">
               <GameIcon icon={{ kind: "glyph", key: "die-d20" }} size="size-8" />
-              <span className="gold-title">Reroll the narration</span>
+              <span className="gold-title">{uiText("Reroll the narration")}</span>
             </Dialog.Title>
-            <Dialog.Close aria-label="Close" className={cn(ui.iconAction, "opacity-100")}>
+            <Dialog.Close aria-label={uiText("Close")} className={cn(ui.iconAction, "opacity-100")}>
               <X className="size-4" />
             </Dialog.Close>
           </div>
 
           <p className="mb-3 text-xs leading-5 text-stone-400">
-            The GM says the same moment in different words. Nothing else moves: the
-            same rolls, the same damage, the same outcome. Take {taken} of{" "}
+            {uiText("The GM says the same moment in different words. Nothing else moves: the same rolls, the same damage, the same outcome. Take")} {taken} {uiText("of")}{" "}
             {MAX_VARIANTS}.
-            {capped ? " That is every take; browse them and pick one." : ""}
+            {capped ? uiText(" That is every take; browse them and pick one.") : ""}
           </p>
 
           <SectionHead
-            title="Variation"
+            title={uiText("Variation")}
             glyph="sky-wind"
             level="h4"
             aside={
@@ -113,19 +114,19 @@ export function RenarrateDialog({
             value={tempOffset}
             disabled={running}
             onChange={setTempOffset}
-            label="How far this take may drift from the last"
+            label={uiText("How far this take may drift from the last")}
             bubble={(value) => `+${value.toFixed(2)}`}
             className="mb-4 w-full"
           />
 
-          <SectionHead title="Guidance for this take (optional)" glyph="tab-log" level="h4" />
+          <SectionHead title={uiText("Guidance for this take (optional)")} glyph="tab-log" level="h4" />
           <input
-            aria-label="Guidance for this take (optional)"
+            aria-label={uiText("Guidance for this take (optional)")}
             value={guidance}
             onChange={(event) => setGuidance(event.target.value)}
             maxLength={MAX_GUIDANCE_LENGTH}
             disabled={running}
-            placeholder="darker, more dialogue, shorter..."
+            placeholder={uiText("darker, more dialogue, shorter...")}
             className={ui.input}
           />
           <div data-pill-group="" className="mt-2 flex flex-wrap gap-1.5">
@@ -146,7 +147,7 @@ export function RenarrateDialog({
 
           <div className="mt-4 flex justify-end gap-2">
             <button type="button" onClick={onClose} disabled={running} className={ui.btnSmall}>
-              Cancel
+              {uiText("Cancel")}
             </button>
             <button
               type="button"
@@ -156,10 +157,10 @@ export function RenarrateDialog({
             >
               {running ? (
                 <>
-                  <Loader2 className="size-4 animate-spin" /> Writing...
+                  <Loader2 className="size-4 animate-spin" /> {uiText("Writing...")}
                 </>
               ) : (
-                "Reroll"
+                uiText("Reroll")
               )}
             </button>
           </div>

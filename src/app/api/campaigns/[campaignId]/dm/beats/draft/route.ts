@@ -1,3 +1,4 @@
+import { requestT } from "@/lib/request-locale";
 import { isErrorResponse, requireDm } from "@/lib/campaign-api";
 import { draftBeat } from "@/lib/dm/beats";
 
@@ -21,7 +22,7 @@ export async function POST(
   }
   const { campaign } = context;
   if (campaign.status !== "active") {
-    return Response.json({ error: "The adventure has not started yet." }, { status: 400 });
+    return Response.json({ error: requestT(_request)("The adventure has not started yet.") }, { status: 400 });
   }
 
   const { draft, error } = await draftBeat(campaign);

@@ -5,6 +5,7 @@ import { Keyboard, LocateFixed, Lock, Maximize2, Unlock, Users, ZoomIn, ZoomOut 
 import { useState } from "react";
 import { Dialog } from "@/components/ui/Dialog";
 import { cn } from "@/lib/cn";
+import { combatantName } from "@/lib/content/names";
 import { useT } from "@/lib/locale";
 import { TILE_FEET } from "@/lib/battlemap/types";
 import { playingSheet } from "@/lib/battlemap/hand-table";
@@ -228,11 +229,11 @@ export function BoardOrderDialog({
             >
               <TokenFace
                 candidates={faceOf(entry)}
-                name={entry.name}
+                name={combatantName(entry, t.locale)}
                 enemy={entry.kind === "enemy"}
                 className="size-7 rounded-full border border-stone-700"
               />
-              <span className="min-w-0 flex-1 truncate">{entry.name}{entry.reflex ? <sup className="motion-pop ml-0.5 text-(length:--text-mark) text-amber-300" title={extraTurnTag(entry)?.title}>{extraTurnTag(entry)?.short}</sup> : null}</span>
+              <span className="min-w-0 flex-1 truncate">{combatantName(entry, t.locale)}{entry.reflex ? <sup className="motion-pop ml-0.5 text-(length:--text-mark) text-amber-300" title={extraTurnTag(entry)?.title}>{extraTurnTag(entry)?.short}</sup> : null}</span>
               <SideBadge side={offSide(encounter, entry.id, entry.kind)} />
               {litOrderRows(order, encounter.turnIndex, encounter.acting, encounter.enemiesUp).includes(index) ? (
                 <span className="text-[10px] uppercase tracking-wide text-amber-300">{t("up now")}</span>
@@ -321,14 +322,14 @@ export function BoardOrderStrip({ encounter, faceOf }: { encounter: PublicEncoun
         >
           <TokenFace
             candidates={faceOf(entry)}
-            name={entry.name}
+            name={combatantName(entry, t.locale)}
             enemy={entry.kind === "enemy"}
             className={cn(
               "size-5 rounded-full border",
               lit.includes(index) ? "border-amber-500" : "border-stone-700",
             )}
           />
-          {entry.name}
+          {combatantName(entry, t.locale)}
           {entry.hidden ? ` ${t("(hidden)", { context: "board.hiddenMark" })}` : ""}
           {entry.reflex ? <sup className="motion-pop ml-0.5 text-(length:--text-mark) text-amber-300" title={extraTurnTag(entry)?.title}>{extraTurnTag(entry)?.short}</sup> : null}
         </li>

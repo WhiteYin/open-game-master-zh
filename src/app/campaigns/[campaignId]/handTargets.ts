@@ -1,3 +1,4 @@
+import type { HandAim, HandChoices } from "@/lib/battlemap/hand-play";
 import type { HandTargetChip } from "@/app/campaigns/[campaignId]/HandAimBar";
 import type { TargetEdge, TargetSight } from "@/lib/battlemap/view-tactics";
 import { effectiveMaxHp } from "@/lib/dm/condition-logic";
@@ -5,7 +6,9 @@ import type { PublicEncounter } from "@/lib/db/encounter-view";
 import type { CharacterSheet } from "@/lib/schemas/sheet";
 import { effectiveAcFor } from "@/lib/srd";
 import { featureAdvantage, type EdgeClock } from "@/lib/battlemap/hand-edge";
-import { translate } from "@/lib/messages-logic";
+import { combatantName } from "@/lib/content/names";
+import { conditionWord } from "@/lib/battlemap/hand-display";
+import { translate, type Locale } from "@/lib/messages-logic";
 
 // Split from Hand.tsx, which offers these chips on the aim bar.
 // The chips a raised card can be aimed at: the living creatures on the other
@@ -34,6 +37,7 @@ export function handTargets(
   // agoLabel pattern), the plain form falls back to the dictionary's English.
   const withT = typeof args[0] === "function";
   const t = (withT ? args[0] : (key: string, vars?: Record<string, string | number>) => translate("en", key, vars)) as HandTargetsT;
+  const locale = (t as { locale?: Locale }).locale ?? "en";
   const [enemies, sheets, selfId, edges, sides, clock, sight] = (withT ? args.slice(1) : args) as [
     PublicEncounter["enemies"],
     CharacterSheet[],
@@ -56,7 +60,7 @@ export function handTargets(
     .filter((enemy) => enemy.status === "alive" && sideOf(enemy.id, "enemy") !== mine)
     .map((enemy) => ({
       id: enemy.id,
-      name: enemy.name,
+      name: combatantName({ kind: "enemy", name: enemy.name }, locale),
       kind: "enemy",
       ac: enemy.ac,
       cr: enemy.cr,
@@ -76,7 +80,7 @@ export function handTargets(
           ? t(edges[enemy.id].cover === 2 ? "half cover" : "3/4 cover")
           : null,
         edges?.[enemy.id]?.flanking ? t("flanked") : null,
-        ...enemy.conditions.slice(0, 2).map((condition) => t(condition)),
+        ...enemy.conditions.slice(0, 2).map((condition) => conditionWord(condition, t, locale)),
       ]
         .filter(Boolean)
         .join(" · "),
@@ -116,4 +120,18 @@ export function deadAllyTargets(sheets: CharacterSheet[], selfId: string | undef
   return sheets
     .filter((entry) => entry.id !== selfId && entry.deathSaves?.dead && sideOf(entry.id) === mine)
     .map((entry) => ({ id: entry.id, name: entry.name, kind: "ally", conditions: entry.conditions, note: "dead" }));
+}
+
+// A chip may say "地精". Restore the recorded name by id for the engine's
+// sentence and the intent alongside it, including every split projectile.
+// A character on the other side has no matching monster id and keeps its name.
+export function actionTargets(enemies: PublicEncounter["enemies"], aim: HandAim | null, choices: HandChoices) {
+  function original<T extends { id: string; name?: string }>(target: T): T {
+    const enemy = enemies.find((entry) => entry.id === target.id);
+    return enemy && enemy.name !== target.name ? { ...target, name: enemy.name } : target;
+  }
+  return {
+    aim: aim ? original(aim) : null,
+    choices: choices.shares?.length ? { ...choices, shares: choices.shares.map(original) } : choices,
+  };
 }

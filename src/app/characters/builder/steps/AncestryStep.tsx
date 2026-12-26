@@ -134,7 +134,7 @@ export function AncestryStep({
           <span className="mb-3 flex items-start gap-1 text-xs text-stone-500">
             <span className="line-clamp-2 grow">
               <span className="text-amber-200">{contentName("species", race.name, locale)}</span>
-              {race.source ? <span className="font-mono text-[0.875rem] text-stone-500"> · {race.source}</span> : null}
+              {race.source ? <span className="font-mono text-[0.875rem] text-stone-500"> · {t(race.source)}</span> : null}
               <span className="text-amber-200">: </span>
               {race.note.split(" · ").map((trait) => speciesTraitName(race.id, trait, locale)).join(" · ")}
             </span>
@@ -343,7 +343,7 @@ function raceFacets(t: (key: string, vars?: Record<string, string | number>) => 
       ? [{ key: "size", label: t("Size"), options: sizes.map((size) => ({ value: size, label: sizeLabel(t, size) })), test: (id: string, size: string) => sizeOf(id) === size }]
       : []),
     ...(books.length > 1
-      ? [{ key: "book", label: t("Book"), options: books.map((book) => ({ value: book, label: book })), test: (id: string, book: string) => { const slide = byId.get(id); return Boolean(slide && bookOf(slide) === book); } }]
+      ? [{ key: "book", label: t("Book"), options: books.map((book) => ({ value: book, label: t(book) })), test: (id: string, book: string) => { const slide = byId.get(id); return Boolean(slide && bookOf(slide) === book); } }]
       : []),
   ];
 }

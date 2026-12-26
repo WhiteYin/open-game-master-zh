@@ -1,3 +1,4 @@
+import { requestT } from "@/lib/request-locale";
 import { z } from "zod";
 import { currentUser, unauthorized } from "@/lib/auth";
 import { publicOrigin } from "@/lib/discord-oauth";
@@ -24,7 +25,7 @@ export async function GET(_request: Request, { params }: Params) {
   const { requestId } = await params;
   const view = authorizationView(requestId);
   if (!view) {
-    return Response.json({ error: "This sign-in has expired. Start it again from the app." }, { status: 404, headers: NO_STORE });
+    return Response.json({ error: requestT(_request)("This sign-in has expired. Start it again from the app.") }, { status: 404, headers: NO_STORE });
   }
   return Response.json({ request: view }, { headers: NO_STORE });
 }
@@ -51,7 +52,7 @@ function sameOrigin(request: Request): boolean {
 
 export async function POST(request: Request, { params }: Params) {
   if (!(request.headers.get("content-type") ?? "").toLowerCase().includes("application/json") || !sameOrigin(request)) {
-    return Response.json({ error: "Answer from this server's own page." }, { status: 403, headers: NO_STORE });
+    return Response.json({ error: requestT(request)("Answer from this server's own page.") }, { status: 403, headers: NO_STORE });
   }
   const user = await currentUser();
   if (!user) {
@@ -59,7 +60,7 @@ export async function POST(request: Request, { params }: Params) {
   }
   const parsed = decisionSchema.safeParse(await request.json().catch(() => ({})));
   if (!parsed.success) {
-    return Response.json({ error: parsed.error.issues[0]?.message || "Invalid request." }, { status: 400, headers: NO_STORE });
+    return Response.json({ error: parsed.error.issues[0]?.message || requestT(request)("Invalid request.") }, { status: 400, headers: NO_STORE });
   }
   const { requestId } = await params;
   const decision = parsed.data.approve

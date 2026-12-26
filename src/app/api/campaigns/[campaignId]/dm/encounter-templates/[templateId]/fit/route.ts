@@ -28,11 +28,11 @@ export async function POST(request: Request, { params }: { params: Promise<{ cam
   }
   const template = getEncounterTemplate(templateId);
   if (!template || template.campaignId !== campaignId) {
-    return Response.json({ error: "No such prepared encounter." }, { status: 404 });
+    return Response.json({ error: requestT(request)("No such prepared encounter.") }, { status: 404 });
   }
   const parsed = bodySchema.safeParse(await request.json().catch(() => ({})));
   if (!parsed.success) {
-    return Response.json({ error: "Say how many heroes, their level and how hard the fight should be." }, { status: 400 });
+    return Response.json({ error: requestT(request)("Say how many heroes, their level and how hard the fight should be.") }, { status: 400 });
   }
   const { size, level, want, keepAs } = parsed.data;
   const levels = Array.from({ length: size }, () => level);

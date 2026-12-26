@@ -8,7 +8,7 @@ import { EmptyState } from "@/components/EmptyState";
 import { D20Spinner } from "@/components/ui/D20Spinner";
 import { Switch } from "@/components/ui/Switch";
 import { contentName } from "@/lib/content/names";
-import { useLocale } from "@/lib/locale";
+import { useT, useLocale } from "@/lib/locale";
 import type { CompareKind, CompareTable } from "@/lib/reference/compare";
 
 // Several monsters or spells side by side, with the rows that differ marked.
@@ -32,6 +32,7 @@ export function ComparePanel({
   onRemove: (slug: string) => void;
   onClear: () => void;
 }) {
+  const uiText = useT();
   const [table, setTable] = useState<CompareTable | null>(null);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
@@ -69,7 +70,7 @@ export function ComparePanel({
           return;
         }
         if (!response.ok) {
-          setError(data.error ?? "That comparison could not be built.");
+          setError(data.error ?? uiText("That comparison could not be built."));
           setTable(null);
           return;
         }
@@ -77,7 +78,7 @@ export function ComparePanel({
         setTable(data.table);
       } catch {
         if (!cancelled) {
-          setError("That comparison could not be built.");
+          setError(uiText("That comparison could not be built."));
         }
       } finally {
         if (!cancelled) {
@@ -89,14 +90,14 @@ export function ComparePanel({
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [slugs, selection.kind]);
+  }, [slugs, selection.kind, uiText]);
 
   if (selection.entries.length < 2) {
     return (
       <EmptyState
         art="scrolls"
-        title="Pick two or more spells or monsters in Browse to compare them."
-        hint="Only one kind at a time."
+        title={uiText("Pick two or more spells or monsters in Browse to compare them.")}
+        hint={uiText("Only one kind at a time.")}
       />
     );
   }
@@ -115,7 +116,7 @@ export function ComparePanel({
             <button
               type="button"
               onClick={() => onRemove(entry.slug)}
-              aria-label={`Remove ${shown(entry)}`}
+              aria-label={uiText("Remove {value}", { value: String(shown(entry)) })}
               className="motion-nudge inline-flex size-7 items-center justify-center rounded-full text-stone-400 hover:text-amber-200"
             >
               <X className="size-3" />
@@ -123,13 +124,13 @@ export function ComparePanel({
           </span>
         ))}
         <button type="button" onClick={onClear} className={ui.btnSmall}>
-          Clear
+          {uiText("Clear")}
         </button>
       </div>
 
       {loading ? (
         <p className="reveal flex items-center gap-2 text-sm text-stone-500">
-          <D20Spinner className="size-4 text-amber-300" /> Building the table
+          <D20Spinner className="size-4 text-amber-300" /> {uiText("Building the table")}
         </p>
       ) : null}
       {error ? <p role="alert" className="motion-shake text-sm text-red-300">{error}</p> : null}
@@ -137,8 +138,8 @@ export function ComparePanel({
       {table ? (
         <>
           <div className="mb-3 flex items-center gap-2 text-xs text-stone-400">
-            <Switch on={onlyDiffering} onChange={setOnlyDiffering} label="Only what differs" />
-            Only what differs ({table.differingRows} of {table.rows.length} rows)
+            <Switch on={onlyDiffering} onChange={setOnlyDiffering} label={uiText("Only what differs")} />
+            {uiText("Only what differs (")}{table.differingRows} {uiText("of")} {table.rows.length} {uiText("rows)")}
           </div>
 
           <div className="panel overflow-x-auto rounded-xl">
@@ -187,7 +188,7 @@ export function ComparePanel({
                       colSpan={table.columns.length + 1}
                       className="px-3 py-4 text-sm text-stone-500"
                     >
-                      These agree on every row the table checks.
+                      {uiText("These agree on every row the table checks.")}
                     </td>
                   </tr>
                 ) : null}

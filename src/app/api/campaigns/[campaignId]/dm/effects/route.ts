@@ -1,3 +1,4 @@
+import { requestT } from "@/lib/request-locale";
 import { z } from "zod";
 import { capsFor, isErrorResponse, requireMember } from "@/lib/campaign-api";
 import { refuseDuringBreak } from "@/lib/dm/table-break";
@@ -50,11 +51,11 @@ export async function POST(
     return context;
   }
   if (!capsFor(context).adjudicates) {
-    return Response.json({ error: "Only the Game Master can lift an effect." }, { status: 403 });
+    return Response.json({ error: requestT(request)("Only the Game Master can lift an effect.") }, { status: 403 });
   }
   const parsed = removeSchema.safeParse(await request.json().catch(() => ({})));
   if (!parsed.success) {
-    return Response.json({ error: "Say which effect." }, { status: 400 });
+    return Response.json({ error: requestT(request)("Say which effect.") }, { status: 400 });
   }
   // Lifting one is clear_effect from a list, an adjudication, which waits
   // out a break as the console's does.
@@ -64,7 +65,7 @@ export async function POST(
   }
   const lifting = listEffects(campaignId).find((effect) => effect.id === parsed.data.effectId);
   if (!deleteEffect(campaignId, parsed.data.effectId)) {
-    return Response.json({ error: "That effect is already gone." }, { status: 409 });
+    return Response.json({ error: requestT(request)("That effect is already gone.") }, { status: 409 });
   }
   // An enemy's maximum moved with it reaches the tracker, as clear_effect's does.
   publishEffects(

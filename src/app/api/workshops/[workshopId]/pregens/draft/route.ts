@@ -1,3 +1,4 @@
+import { requestT } from "@/lib/request-locale";
 import { z } from "zod";
 import { currentUser, unauthorized } from "@/lib/auth";
 import { listPregens } from "@/lib/db/characters";
@@ -37,14 +38,14 @@ declare global {
 }
 const drafting = () => (globalThis.__odmPregenDrafts ??= new Set<string>());
 
-async function resolve(workshopId: string) {
+async function resolve(request: Request, workshopId: string) {
   const user = await currentUser();
   if (!user) {
     return { error: unauthorized() };
   }
   const workshop = getWorkshopForEditor(workshopId, user.id);
   if (!workshop) {
-    return { error: Response.json({ error: "Workshop not found." }, { status: 404 }) };
+    return { error: Response.json({ error: requestT(request)("Workshop not found.") }, { status: 404 }) };
   }
   // Pregens are library characters filed under the workshop, kept on its
   // owner's shelf: a co-author works on the owner's, as with Homebrew.
@@ -53,7 +54,7 @@ async function resolve(workshopId: string) {
 
 export async function GET(_request: Request, { params }: { params: Promise<{ workshopId: string }> }) {
   const { workshopId } = await params;
-  const resolved = await resolve(workshopId);
+  const resolved = await resolve(_request, workshopId);
   if (resolved.error) {
     return resolved.error;
   }
@@ -63,14 +64,14 @@ export async function GET(_request: Request, { params }: { params: Promise<{ wor
 
 export async function POST(request: Request, { params }: { params: Promise<{ workshopId: string }> }) {
   const { workshopId } = await params;
-  const resolved = await resolve(workshopId);
+  const resolved = await resolve(request, workshopId);
   if (resolved.error) {
     return resolved.error;
   }
   const { workshop, shelfId } = resolved;
   const parsed = bodySchema.safeParse(await request.json().catch(() => ({})));
   if (!parsed.success) {
-    return Response.json({ error: `Draft between 1 and ${DRAFT_COUNT_MAX} pregens.` }, { status: 400 });
+    return Response.json({ error: requestT(request)("Draft between 1 and {DRAFT_COUNT_MAX} pregens.", { DRAFT_COUNT_MAX: String(DRAFT_COUNT_MAX) }) }, { status: 400 });
   }
   const party = draftSize(workshop);
   const count = parsed.data.count ?? party.count;
@@ -80,7 +81,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ wor
     return Response.json({ error: readiness.reason, reason: "no_ai" }, { status: 409 });
   }
   if (drafting().has(workshop.id)) {
-    return Response.json({ error: "The AI GM is already drafting pregens for this workshop." }, { status: 409 });
+    return Response.json({ error: requestT(request)("The AI GM is already drafting pregens for this workshop.") }, { status: 409 });
   }
   drafting().add(workshop.id);
   try {

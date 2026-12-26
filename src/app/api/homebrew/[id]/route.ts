@@ -1,3 +1,4 @@
+import { requestT } from "@/lib/request-locale";
 import { currentUser, unauthorized } from "@/lib/auth";
 import { archiveHomebrew, deleteHomebrew, getHomebrew, markHomebrewEditor, restoreHomebrew } from "@/lib/db/homebrew";
 import { shelfOwnerFor } from "@/lib/db/workshop-coauthors";
@@ -47,7 +48,7 @@ export async function GET(
   const entry = getHomebrew(shelfOf(request, user.id), id);
   return entry
     ? Response.json({ entry: { ...entry, ...(entry.updatedBy ? { updatedByName: editorName(entry.updatedBy) } : {}) } })
-    : Response.json({ error: "Not found." }, { status: 404 });
+    : Response.json({ error: requestT(request)("Not found.") }, { status: 404 });
 }
 
 export async function PATCH(
@@ -62,14 +63,14 @@ export async function PATCH(
   const shelf = shelfOf(request, user.id);
   const existing = getHomebrew(shelf, id);
   if (!existing) {
-    return Response.json({ error: "Not found." }, { status: 404 });
+    return Response.json({ error: requestT(request)("Not found.") }, { status: 404 });
   }
   const raw = await request.json().catch(() => ({}));
   const parsed = patchBodySchema.safeParse(raw);
   if (!parsed.success) {
     // An over-long description fails the schema as well: it is named (WA-02).
     const over = homebrewLimitProblems(existing.kind, (raw as { data?: unknown })?.data)[0];
-    return Response.json(over ? { error: over.text, field: over.field } : { error: "Invalid homebrew patch." }, { status: 400 });
+    return Response.json(over ? { error: over.text, field: over.field } : { error: requestT(request)("Invalid homebrew patch.") }, { status: 400 });
   }
   if (staleSave(parsed.data.base, existing, user.id)) {
     const name = editorName(existing.updatedBy);
@@ -129,7 +130,7 @@ export async function PATCH(
   forgetTableFeats();
   forgetTableHazards();
   if (!updated) {
-    return Response.json({ error: "Not found." }, { status: 404 });
+    return Response.json({ error: requestT(request)("Not found.") }, { status: 404 });
   }
   return Response.json({ entry: { ...updated.entry, updatedBy: user.id, updatedByName: user.username }, carried: updated.carried });
 }
@@ -153,11 +154,11 @@ export async function DELETE(
   // taken back: forgetting stays theirs (the owner brings it back), deleting
   // for good is the owner's alone.
   if (purge && shelf !== user.id) {
-    return Response.json({ error: OWNER_ONLY_PURGE }, { status: 403 });
+    return Response.json({ error: requestT(request)(OWNER_ONLY_PURGE) }, { status: 403 });
   }
   const done = purge ? deleteHomebrew(shelf, id) : archiveHomebrew(shelf, id) || Boolean(getHomebrew(shelf, id)?.archivedAt);
   if (!done) {
-    return Response.json({ error: "Not found." }, { status: 404 });
+    return Response.json({ error: requestT(request)("Not found.") }, { status: 404 });
   }
   forgetSpeciesRules(`homebrew:${id}`);
   // A species purged for good takes its spells' counters with it; one only
@@ -181,11 +182,11 @@ export async function POST(
   const { id } = await params;
   const parsed = z.object({ restore: z.literal(true) }).safeParse(await request.json().catch(() => ({})));
   if (!parsed.success) {
-    return Response.json({ error: "Expected {restore: true}." }, { status: 400 });
+    return Response.json({ error: requestT(request)("Expected {restore: true}.") }, { status: 400 });
   }
   const shelf = shelfOf(request, user.id);
   if (!restoreHomebrew(shelf, id)) {
-    return Response.json({ error: "Not found." }, { status: 404 });
+    return Response.json({ error: requestT(request)("Not found.") }, { status: 404 });
   }
   forgetSpeciesRules(`homebrew:${id}`);
   forgetTableFeats();

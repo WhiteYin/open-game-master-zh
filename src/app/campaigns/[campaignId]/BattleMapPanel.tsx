@@ -1,5 +1,6 @@
 "use client";
 
+import { combatantName } from "@/lib/content/names";
 import { useShare } from "@/components/share/useShare";
 import { useShareCampaign } from "@/components/share/share-context";
 import { mapCard } from "@/lib/share/specs-logic";
@@ -523,6 +524,9 @@ export function BattleMapPanel({
     [view.tokens],
   );
   const turnToken = view.turn ? tokensById.get(view.turn.tokenId) : undefined;
+  // Only a visible monster token can supply a translated bestiary name.
+  // The server's anonymous enemy turn and a player's name stay distinct.
+  const currentTurnName = combatantName({ kind: turnToken?.kind, name: view.currentTurnName }, t.locale);
   const turnTile = useMemo(
     () => (turnToken ? { x: turnToken.x, y: turnToken.y } : null),
     [turnToken],
@@ -1315,7 +1319,7 @@ export function BattleMapPanel({
         setPairAskId(null);
         setTargeting(mode);
       },
-      mySheet && !scene ? boardHudGates(mySheet, encounter ?? null, { myTurn, currentName: view.currentTurnName }) : undefined,
+      mySheet && !scene ? boardHudGates(mySheet, encounter ?? null, { myTurn, currentName: currentTurnName }) : undefined,
       (reason) => setError(reason),
     );
     return [...(nativeHudSupported ? actions.map(action => action.disabled ? action : { ...action, onPick: () => {
@@ -1324,7 +1328,7 @@ export function BattleMapPanel({
     } }) : actions), ...details];
     // `board` is a closure over state; the actions are rebuilt per token.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [hudToken, canDirect, onCompose, mySheet, encounter, myTurn, view.currentTurnName, scene, nativeHudSupported, nativeHudActive, nativeBattlefieldActive, campaignId, offersTakeOut, t]);
+  }, [hudToken, canDirect, onCompose, mySheet, encounter, myTurn, currentTurnName, scene, nativeHudSupported, nativeHudActive, nativeBattlefieldActive, campaignId, offersTakeOut, t]);
 
   const closeHud = useCallback(() => {
     setNativeSelection(null); setPlateTokenId(null); setPlatePinned(false);
@@ -1356,9 +1360,9 @@ export function BattleMapPanel({
   const selectedIndex = selectedEntry ? encounter?.order.indexOf(selectedEntry) ?? -1 : -1;
   const orderPanel: BoardPanel | null = encounter && orderOpen ? {
     title: t("Initiative, round {n}", { n: view.round }),
-    lines: [...(encounter.orderReady ? encounter.order.map((entry, index) => `${index === encounter.turnIndex ? "▶ " : ""}${entry.name}${entry.initiative !== undefined ? ` · ${entry.initiative}` : ""}${entry.hidden ? ` · ${t("hidden")}` : ""}${extraTurnTagT(t, entry) ? ` · ${extraTurnTagT(t, entry)!.title}` : ""}${offSide(encounter, entry.id, entry.kind) ? ` · ${sideWords(t, offSide(encounter, entry.id, entry.kind)!)}` : ""}`) : [t("Waiting for everyone's initiative roll."), ...(encounter.staged ?? []).map(entry => t("{name}: {score}", { name: entry.name, score: entry.initiative }))]), ...(canDirect ? [t("Stepping back changes the turn and round only; hit points and conditions stay as they are."), ...(encounter.enemiesDue?.length ? [t("Enemy turns due: {names}", { names: encounter.enemiesDue.map(entry => `${entry.name}${entry.acted ? ` ${t("(acted)")}` : ""}`).join(", ") })] : [])] : []), ...(error ? [error] : [])],
+    lines: [...(encounter.orderReady ? encounter.order.map((entry, index) => `${index === encounter.turnIndex ? "▶ " : ""}${combatantName(entry, t.locale)}${entry.initiative !== undefined ? ` · ${entry.initiative}` : ""}${entry.hidden ? ` · ${t("hidden")}` : ""}${extraTurnTagT(t, entry) ? ` · ${extraTurnTagT(t, entry)!.title}` : ""}${offSide(encounter, entry.id, entry.kind) ? ` · ${sideWords(t, offSide(encounter, entry.id, entry.kind)!)}` : ""}`) : [t("Waiting for everyone's initiative roll."), ...(encounter.staged ?? []).map(entry => t("{name}: {score}", { name: entry.name, score: entry.initiative }))]), ...(canDirect ? [t("Stepping back changes the turn and round only; hit points and conditions stay as they are."), ...(encounter.enemiesDue?.length ? [t("Enemy turns due: {names}", { names: encounter.enemiesDue.map(entry => `${entry.name}${entry.acted ? ` ${t("(acted)")}` : ""}`).join(", ") })] : [])] : []), ...(error ? [error] : [])],
     controls: [...(canDirect && encounter.orderReady ? [
-      choose("order-entry", t("Combatant"), selectedEntry?.id ?? "", encounter.order.map(entry => option(entry.id, entry.name))),
+      choose("order-entry", t("Combatant"), selectedEntry?.id ?? "", encounter.order.map(entry => option(entry.id, combatantName(entry, t.locale)))),
       { id: "order-up" as const, label: t("Up the order"), disabled: selectedIndex > 0 ? null : t("Already first.") }, { id: "order-down" as const, label: t("Down the order"), disabled: selectedIndex >= 0 && selectedIndex < encounter.order.length - 1 ? null : t("Already last.") },
       { id: "order-delay" as const, label: t("Delay to end"), disabled: selectedEntry ? null : t("Choose a combatant.") }, { id: "order-remove" as const, label: t("Take out of order…"), disabled: selectedEntry ? null : t("Choose a combatant.") }, { id: "order-take" as const, label: t("Give them the turn"), disabled: selectedEntry?.kind === "pc" && selectedIndex !== encounter.turnIndex ? null : t("Choose another player's slot.") },
       { id: "order-back" as const, label: t("Back a turn"), disabled: null }, { id: "order-forward" as const, label: t("On a turn"), disabled: null }, { id: "order-reset" as const, label: t("Reset initiative…"), disabled: null },
@@ -1379,10 +1383,10 @@ export function BattleMapPanel({
           return [edge.blocked ? t("No line of sight") : edge.cover ? t("Cover: +{ac} AC", { ac: edge.cover }) : "", edge.flanking ? t("Flanked: advantage in melee") : "", edge.hostileBeside && !edge.adjacent ? t("Ranged at disadvantage: enemy beside you") : ""];
         })() : [])].filter(Boolean),
     } : null,
-    turn: view.currentTurnName ? turnAndRoundWords(t, view.currentTurnName, view.round) : "",
+    turn: currentTurnName ? turnAndRoundWords(t, currentTurnName, view.round) : "",
     stats: [myTurn ? t("{feet} ft left", { feet: view.budgetLeft * TILE_FEET }) : "", mySheet ? t("HP {hp}/{max} · AC {ac}", { hp: mySheet.currentHp, max: effectiveMaxHp(mySheet), ac: mySheet.ac }) : "",
       myTurn && turnBudget ? t("Action {action} · Bonus {bonus} · Reaction {reaction}", { action: turnBudget.action ? t("ready", { context: "board.hud.budget.actionReady" }) : t("spent", { context: "board.hud.budget.actionSpent" }), bonus: turnBudget.bonus ? t("ready", { context: "board.hud.budget.bonusReady" }) : t("spent", { context: "board.hud.budget.bonusSpent" }), reaction: turnBudget.reaction ? t("ready", { context: "board.hud.budget.reactionReady" }) : t("spent", { context: "board.hud.budget.reactionSpent" }) }) : "",
-      encounter?.orderReady ? t("Order: {names}", { names: encounter.order.map(entry => entry.name).join(" → ") }) : ""].filter(Boolean),
+      encounter?.orderReady ? t("Order: {names}", { names: encounter.order.map(entry => combatantName(entry, t.locale)).join(" → ") }) : ""].filter(Boolean),
     hint: [hudHint ?? (handAim?.active ? t("Choose the card's target on the board or in your hand, then play the card.") : cameraLocked ? t("The DM is steering the view") : boardHintText(t, { canDirect, tool, teleporting: Boolean(teleporting), held: Boolean(held), liveOrigin: Boolean(liveOrigin), pointing, drawing, targeting: Boolean(targeting), canMove, moveAimed: Boolean(livePending), scene, budgetLeft: view.budgetLeft, hasToken: Boolean(view.myTokenId) })), moveModeHint(t, moveMode, view.moves), areaAim.hint].filter(Boolean).join("\n"),
     notices: [...moveNotes.notes.map(note => note.text), ...(fieldRoll ? [fieldRoll.label] : []), ...(handStatus?.notice ? [handStatus.notice] : []), ...(areaAim.caught.length ? [t("Area catches: {names}", { names: areaAim.caught.join(", ") })] : []), ...(liveMeasure?.caught.length ? [t("Measured: {names}", { names: liveMeasure.caught.map(entry => entry.name).join(", ") })] : [])], error, pending: busy || endingTurn || Boolean(handStatus?.sending),
     controls: prompt && tokensById.has(prompt.tokenId) ? [{ id: "prompt-submit", label: t("Apply"), disabled: null }, { id: "prompt-cancel", label: t("Cancel input"), disabled: null }] : [
@@ -1790,7 +1794,7 @@ export function BattleMapPanel({
       ) : null}
       {!scene ? (
         <TurnHud
-          actorName={view.currentTurnName}
+          actorName={currentTurnName}
           mine={myTurn}
           commanded={commanding}
           budget={turnBudget}
@@ -1802,7 +1806,7 @@ export function BattleMapPanel({
         />
       ) : null}
       {!scene && bannerKey ? (
-        <TurnBanner key={bannerKey} text={commanding ? t("{name}: your orders", { name: view.currentTurnName }) : myTurn ? t("Your turn") : view.currentTurnName === ENEMY_TURN_NAME ? t("The enemy's turn") : view.currentTurnName} mine={myTurn} />
+        <TurnBanner key={bannerKey} text={commanding ? t("{name}: your orders", { name: currentTurnName }) : myTurn ? t("Your turn") : currentTurnName === ENEMY_TURN_NAME ? t("The enemy's turn") : currentTurnName} mine={myTurn} />
       ) : null}
       {fieldRoll ? <FieldDie label={fieldRoll.label} /> : null}
       <BoardMoveNotes notes={moveNotes.notes} />
@@ -1886,7 +1890,7 @@ export function BattleMapPanel({
       ) : null}
       </> : null}
       <span className="sr-only" aria-live="polite">
-        {!scene && view.currentTurnName ? (commanding ? t("{name}'s turn: your orders.", { name: view.currentTurnName }) : myTurn ? t("Your turn.") : view.currentTurnName === ENEMY_TURN_NAME ? t("The enemy's turn.") : t("{name}'s turn.", { name: view.currentTurnName })) : ""}
+        {!scene && currentTurnName ? (commanding ? t("{name}'s turn: your orders.", { name: currentTurnName }) : myTurn ? t("Your turn.") : currentTurnName === ENEMY_TURN_NAME ? t("The enemy's turn.") : t("{name}'s turn.", { name: currentTurnName })) : ""}
       </span>
     </div>
   );
@@ -2036,9 +2040,9 @@ export function BattleMapPanel({
             <>
               <Swords className="size-4 text-red-400" />
               {t("Round {round}", { round: view.round })}
-              {view.currentTurnName ? (
+              {currentTurnName ? (
                 <span className="text-xs font-normal text-stone-400">
-                  {turnWords(t, view.currentTurnName)}
+                  {turnWords(t, currentTurnName)}
                 </span>
               ) : null}
             </>

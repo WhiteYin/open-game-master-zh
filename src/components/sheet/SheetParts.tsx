@@ -81,10 +81,11 @@ export function PortraitMedallion({
   className?: string;
   style?: CSSProperties;
 }) {
+  const locale = useLocale();
   return (
     <div className={cn("sheet-medallion", className)} style={style}>
       <div className="sheet-medallion-face">{children}</div>
-      <span className="sheet-medallion-emblem" title={classId}>
+      <span className="sheet-medallion-emblem" title={contentName("classes", classId, locale)}>
         <GameIcon icon={{ kind: "family", key: `class-${classId.toLowerCase()}` }} size="size-7" />
       </span>
       {level ? <span className="sheet-medallion-level">{level}</span> : null}
@@ -245,7 +246,7 @@ export function HpBar({
       <div className="min-w-0 grow">
         <div className="flex items-baseline justify-between gap-2">
           <span className="sheet-vital-label">
-            <GameTerm id="hit_points">Hit points</GameTerm>
+            <GameTerm id="hit_points">{t("Hit points")}</GameTerm>
           </span>
           <span className="font-display text-sm text-amber-50">
             {current}
@@ -393,7 +394,7 @@ export function EquipmentChips({
           grab: grab?.(index) ?? false,
           name: `${carriedItemLabel(item, locale)}${item.qty > 1 ? ` x${item.qty}` : ""}`,
           icon: cardArtwork({ kind: "item" as const, key: item.name, family: "item-gear" }),
-          lead: { icon: inventoryItemIcon(item), label: ITEM_CATEGORY_LABEL[category], tone: category, style: itemToneStyle(category, "chip") },
+          lead: { icon: inventoryItemIcon(item), label: t(ITEM_CATEGORY_LABEL[category]), tone: category, style: itemToneStyle(category, "chip") },
           note:
             [
               wornNote(item),

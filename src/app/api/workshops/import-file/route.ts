@@ -1,3 +1,4 @@
+import { requestT } from "@/lib/request-locale";
 import { z } from "zod";
 import { currentUser, unauthorized } from "@/lib/auth";
 import { campaignCreationRefusal, canCreateCampaigns } from "@/lib/shared-host";
@@ -49,7 +50,7 @@ export async function POST(request: Request) {
   const raw = await request.json().catch(() => ({}));
   const parsed = bodySchema.safeParse(raw);
   if (!parsed.success) {
-    return Response.json({ error: "Those entries could not be read. Pick the file again." }, { status: 400 });
+    return Response.json({ error: requestT(request)("Those entries could not be read. Pick the file again.") }, { status: 400 });
   }
   const { srd } = parsed.data;
   const reviews = parsed.data.entries.map((entry) =>

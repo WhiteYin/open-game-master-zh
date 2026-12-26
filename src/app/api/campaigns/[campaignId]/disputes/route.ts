@@ -1,3 +1,4 @@
+import { requestT } from "@/lib/request-locale";
 import { z } from "zod";
 import { capsFor, isErrorResponse, requireMember, requireVoice } from "@/lib/campaign-api";
 import { allocateSeq } from "@/lib/db/campaigns";
@@ -36,7 +37,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ cam
   }
   const parsed = raiseSchema.safeParse(await request.json().catch(() => ({})));
   if (!parsed.success) {
-    return Response.json({ error: "Say which passage, in a few words." }, { status: 400 });
+    return Response.json({ error: requestT(request)("Say which passage, in a few words.") }, { status: 400 });
   }
   const message = getCampaignMessage(parsed.data.messageId);
   const refusal = disputeRefusal({

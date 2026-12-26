@@ -425,10 +425,11 @@ export function SpellBook({
           {ordered.map((tile) => {
             const clickable = toggles(tile) && !busy;
             const facts = tile.data ? spellSummary(tile.data, t) : undefined;
-            const summary = tile.source ? [facts, tile.source].filter(Boolean).join(" · ") : facts;
+            const book = tile.source && !tile.homebrew ? t(tile.source) : "";
+            const summary = book ? [facts, book].filter(Boolean).join(" · ") : facts;
             // What the server leaves to the DM, said before the spell is picked.
-            const support = spellSupportFor(tile.name);
-            const described = tile.data ? describeContentEntry(tile.data) : null;
+            const support = tile.homebrew ? null : spellSupportFor(tile.name);
+            const described = tile.data ? describeContentEntry(tile.data, undefined, t) : null;
             return (
               <li
                 key={tile.name}
@@ -469,8 +470,8 @@ export function SpellBook({
                       ) : null}
                     </span>
                     <span className="spell-tile-state block truncate text-[10px]">
-                      {tile.homebrew ? t("homebrew · ") : tile.source ? `${tile.source} · ` : ""}
-                      {support ? `${spellSupportWord(support)} · ` : ""}
+                      {tile.homebrew ? t("homebrew · ") : book ? `${book} · ` : ""}
+                      {support ? `${t(spellSupportWord(support))} · ` : ""}
                       {tile.blocked ?? tile.note ?? t(STATE_KEYS[tile.state])}
                     </span>
                   </span>
@@ -479,7 +480,7 @@ export function SpellBook({
                   label={shownName(tile)}
                   meta={summary}
                   text={described ?? undefined}
-                  note={support ? `**${support.kind === "partial" ? "Partly by hand" : "Narrated"}.** ${support.manual}` : undefined}
+                  note={support ? `**${support.kind === "partial" ? t("Partly by hand") : t("Narrated")}** ${t(support.manual)}` : undefined}
                   reference={
                     tile.homebrew
                       ? undefined
@@ -541,7 +542,7 @@ function ConcentrationMark() {
       data-concentration
       className={cn(RING_MARK, "border-sky-300/70 text-sky-200")}
     >
-      C
+      {t("C", { context: "spell.concentration.mark" })}
     </span>
   );
 }
@@ -557,7 +558,7 @@ function RitualMark() {
       data-ritual
       className={cn(RING_MARK, "border-violet-300/70 text-violet-200")}
     >
-      R
+      {t("R", { context: "spell.ritual.mark" })}
     </span>
   );
 }

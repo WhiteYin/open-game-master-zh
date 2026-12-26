@@ -1,3 +1,4 @@
+import { requestT } from "@/lib/request-locale";
 import { capsFor, isErrorResponse, isLead, requireMember, requireVoice } from "@/lib/campaign-api";
 import { isAgentRequest } from "@/lib/dm/agent-turn";
 import { requestDmTurn } from "@/lib/dm/loop";
@@ -27,10 +28,10 @@ export async function POST(
     return context;
   }
   if (isAgentRequest(request)) {
-    return Response.json({ error: AGENT_REFUSAL }, { status: 403 });
+    return Response.json({ error: requestT(request)(AGENT_REFUSAL) }, { status: 403 });
   }
   if (context.campaign.status !== "active") {
-    return Response.json({ error: "The adventure is not running, so there is nothing to pause." }, { status: 400 });
+    return Response.json({ error: requestT(request)("The adventure is not running, so there is nothing to pause.") }, { status: 400 });
   }
   // Between sessions play is already held, until the next session starts.
   const between = sessionHoldOn(campaignId);
@@ -54,7 +55,7 @@ export async function DELETE(
     return context;
   }
   if (isAgentRequest(request)) {
-    return Response.json({ error: AGENT_REFUSAL }, { status: 403 });
+    return Response.json({ error: requestT(request)(AGENT_REFUSAL) }, { status: 403 });
   }
   const current = tableBreakOn(campaignId);
   if (!current) {
@@ -63,7 +64,7 @@ export async function DELETE(
   const viewer = { userId: context.user.id, isLead: isLead(context), isDm: capsFor(context).role === "dm" };
   if (!mayResumeBreak(current, viewer)) {
     return Response.json(
-      { error: `${current.name} paused the table. Only they, the party lead or the GM can resume it.` },
+      { error: requestT(request)("{name} paused the table. Only they, the party lead or the GM can resume it.", { name: String(current.name) }) },
       { status: 403 },
     );
   }

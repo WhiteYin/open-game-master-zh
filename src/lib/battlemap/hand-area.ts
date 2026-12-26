@@ -219,7 +219,7 @@ export function pickHint(
       return pick.toward
         ? t("Tap another square to turn it.")
         : area.blast
-          ? t("Tap the board where the {shape} points.", { shape: area.blast.shape })
+          ? t("Tap the board where the {shape} points.", { shape: t(area.blast.shape) })
           : t("Tap the board where the line blows toward.");
     case "wall":
       return !pick.at

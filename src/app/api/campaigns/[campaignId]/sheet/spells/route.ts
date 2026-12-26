@@ -1,3 +1,4 @@
+import { requestT } from "@/lib/request-locale";
 import { z } from "zod";
 import { isErrorResponse, requireMember } from "@/lib/campaign-api";
 import { spellFactsFor } from "@/lib/characters/catalog";
@@ -47,7 +48,7 @@ export async function POST(
   } catch (error) {
     console.error("[sheet/spells]", error);
     return Response.json(
-      { error: `The server failed to change that spell: ${error instanceof Error ? error.message : String(error)}` },
+      { error: requestT(request)("The server failed to change that spell: {value}", { value: String(error instanceof Error ? error.message : String(error)) }) },
       { status: 500 },
     );
   }
@@ -65,7 +66,7 @@ async function changeSpell(
   const parsed = spellsSchema.safeParse(await request.json().catch(() => ({})));
   if (!parsed.success) {
     return Response.json(
-      { error: parsed.error.issues[0]?.message || "Invalid spell change." },
+      { error: parsed.error.issues[0]?.message || requestT(request)("Invalid spell change.") },
       { status: 400 },
     );
   }
@@ -77,10 +78,10 @@ async function changeSpell(
       ? named
       : getSheetForUser(campaignId, context.user.id);
   if (!sheet) {
-    return Response.json({ error: "You have no character in this campaign." }, { status: 404 });
+    return Response.json({ error: requestT(request)("You have no character in this campaign.") }, { status: 404 });
   }
   if (!sheet.spellcasting) {
-    return Response.json({ error: `${sheet.name} does not cast spells.` }, { status: 403 });
+    return Response.json({ error: requestT(request)("{name} does not cast spells.", { name: String(sheet.name) }) }, { status: 403 });
   }
 
   // The table's workshop subclasses: a homebrew domain's always-prepared
@@ -90,7 +91,7 @@ async function changeSpell(
     ? views.find((entry) => entry.classId.toLowerCase() === classId.toLowerCase())
     : (views.find((entry) => entry.style !== "known") ?? views[0]);
   if (!view) {
-    return Response.json({ error: `${sheet.name} has no such caster class.` }, { status: 400 });
+    return Response.json({ error: requestT(request)("{name} has no such caster class.", { name: String(sheet.name) }) }, { status: 400 });
   }
 
   // The spell must be on the list this caster prepares from, at a level it
@@ -131,7 +132,7 @@ async function changeSpell(
   };
   const updated = patchSheet(sheet.id, patch);
   if (!updated) {
-    return Response.json({ error: "Character not found." }, { status: 404 });
+    return Response.json({ error: requestT(request)("Character not found.") }, { status: 404 });
   }
   const entry = insertSheetAudit({
     campaignId,

@@ -328,7 +328,12 @@ export function lineageChoices(entry: LineageEntry, t?: Translate): string[] {
   if (entry.asiChoice) {
     out.push(
       entry.asiChoice.amounts
-        ? `${countWord(entry.asiChoice.count)} abilities to raise, by ${entry.asiChoice.amounts.join(" and ")}`
+        ? typeof t === "function"
+          ? t("{count} abilities to raise, by {amounts}", {
+              count: entry.asiChoice.count,
+              amounts: entry.asiChoice.amounts.join(t(" and ")),
+            })
+          : `${countWord(entry.asiChoice.count)} abilities to raise, by ${entry.asiChoice.amounts.join(" and ")}`
         : plural(
             "One ability to raise by {amount}",
             "{count} abilities to raise by {amount}",
@@ -362,7 +367,7 @@ export function lineageChoices(entry: LineageEntry, t?: Translate): string[] {
       plural(
         "One {list} cantrip",
         "{count} {list} cantrips",
-        { count: entry.cantripChoice.count, list: entry.cantripChoice.list },
+        { count: entry.cantripChoice.count, list: typeof t === "function" ? t(entry.cantripChoice.list) : entry.cantripChoice.list },
         `${countWord(entry.cantripChoice.count)} ${entry.cantripChoice.list} ${entry.cantripChoice.count === 1 ? "cantrip" : "cantrips"}`,
       ),
     );

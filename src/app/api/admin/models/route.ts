@@ -1,3 +1,4 @@
+import { requestT } from "@/lib/request-locale";
 import { z } from "zod";
 import { isErrorResponse, requireAdmin } from "@/lib/admin-api";
 import { getGlobalConfig } from "@/lib/db/app-settings";
@@ -49,7 +50,7 @@ export async function POST(request: Request) {
   }
   const parsed = actionSchema.safeParse(await request.json().catch(() => ({})));
   if (!parsed.success) {
-    return Response.json({ error: parsed.error.issues[0]?.message || "Unknown request." }, { status: 400 });
+    return Response.json({ error: parsed.error.issues[0]?.message || requestT(request)("Unknown request.") }, { status: 400 });
   }
   if (parsed.data.action === "refresh-catalog") {
     const result = await refreshModelCatalog();

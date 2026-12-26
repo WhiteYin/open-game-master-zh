@@ -1,3 +1,4 @@
+import { requestT } from "@/lib/request-locale";
 import { z } from "zod";
 import { isErrorResponse, requireStoryAuthority } from "@/lib/campaign-api";
 import type { CampaignMessage } from "@/lib/db/messages";
@@ -52,7 +53,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ cam
   }
   const parsed = previewSchema.safeParse(await request.json().catch(() => ({})));
   if (!parsed.success) {
-    return Response.json({ error: "Pick a turn, or write a line the players might say." }, { status: 400 });
+    return Response.json({ error: requestT(request)("Pick a turn, or write a line the players might say.") }, { status: 400 });
   }
   const campaign = context.campaign;
   let history: CampaignMessage[];
@@ -62,7 +63,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ cam
     const recent = listRecentMessages(campaignId, 100);
     const at = recent.findIndex((message) => message.id === (parsed.data as { messageId: string }).messageId);
     if (at < 0) {
-      return Response.json({ error: "That turn is no longer in the recent transcript. Pick another." }, { status: 404 });
+      return Response.json({ error: requestT(request)("That turn is no longer in the recent transcript. Pick another.") }, { status: 404 });
     }
     history = recent.slice(0, at + 1);
   } else {

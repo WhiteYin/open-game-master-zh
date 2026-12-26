@@ -169,7 +169,7 @@ export function CommandPalette({
                   Deck on its trackpad, needs a button to press. */}
               <span className="kbd-key hidden [@media(pointer:fine)]:inline" aria-hidden="true">Esc</span>
               <RadixDialog.Close
-                aria-label="Close"
+                aria-label={t("Close")}
                 className="-my-1 shrink-0 rounded-md p-1.5 text-stone-400 transition-colors hover:bg-stone-800 hover:text-stone-200"
               >
                 <X className="size-4" />
@@ -189,13 +189,13 @@ export function CommandPalette({
                 />
               ))}
               {!shown.length ? (
-                <p className="reveal px-3 py-6 text-center text-sm text-stone-500">Nothing here answers to that.</p>
+                <p className="reveal px-3 py-6 text-center text-sm text-stone-500">{t("Nothing here answers to that.")}</p>
               ) : null}
             </div>
             <p className="flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-amber-400/10 px-3 py-1.5 text-[11px] text-stone-500">
-              <span><span className="kbd-key">↑</span> <span className="kbd-key">↓</span> move</span>
-              <span><span className="kbd-key">Enter</span> run</span>
-              <span className="ml-auto">{shown.length} of {commands.length}</span>
+              <span><span className="kbd-key">↑</span> <span className="kbd-key">↓</span> {t("move")}</span>
+              <span><span className="kbd-key">{t("Enter")}</span> {t("run")}</span>
+              <span className="ml-auto">{shown.length} {t("of")} {commands.length}</span>
             </p>
           </RadixDialog.Content>
         </RadixDialog.Portal>

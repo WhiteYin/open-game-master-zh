@@ -43,7 +43,7 @@ async function ownSpecies(id: string, request: Request) {
   const shelf = shelfOwnerFor(new URL(request.url).searchParams.get("workshop"), user.id);
   const entry = getHomebrew(shelf, id);
   if (!entry || entry.kind !== "race") {
-    return { response: Response.json({ error: "That is not one of your species." }, { status: 404 }) } as const;
+    return { response: Response.json({ error: requestT(request)("That is not one of your species.") }, { status: 404 }) } as const;
   }
   return { user, entry, shelf } as const;
 }
@@ -75,7 +75,7 @@ export async function PUT(request: Request, { params }: { params: Promise<{ id: 
   }
   const updated = setSpeciesPicture(own.shelf, own.entry.id, look, url);
   if (!updated) {
-    return Response.json({ error: "That is not one of your species." }, { status: 404 });
+    return Response.json({ error: requestT(request)("That is not one of your species.") }, { status: 404 });
   }
   return Response.json({ entry: updated, pictures: readSpeciesPictures(updated.data.pictures) });
 }

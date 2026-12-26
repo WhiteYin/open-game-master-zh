@@ -30,6 +30,7 @@ export function AbilityText({ text }: { text: string }) {
       return part;
     }
     const name = ABILITY_KEYS[part] ? t(ABILITY_KEYS[part]) : abilityName(part.toLowerCase());
+    if (t.locale === "zh") return name;
     return (
       <abbr key={index} title={name} className="no-underline">
         <span aria-hidden="true">{part}</span>

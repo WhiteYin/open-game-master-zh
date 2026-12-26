@@ -1,3 +1,4 @@
+import { requestT } from "@/lib/request-locale";
 import { randomBytes } from "node:crypto";
 import { isErrorResponse, requireAdmin } from "@/lib/admin-api";
 import { PasswordBusyError, hashPassword, passwordBusyResponse } from "@/lib/auth";
@@ -31,7 +32,7 @@ export async function POST(
   const { userId } = await params;
   const target = getUserById(userId);
   if (!target) {
-    return Response.json({ error: "User not found." }, { status: 404 });
+    return Response.json({ error: requestT(_request)("User not found.") }, { status: 404 });
   }
   if (target.id === admin.id) {
     return Response.json(
@@ -39,8 +40,8 @@ export async function POST(
         // A world one of the apps hosts has no Password section in Settings:
         // the app keeps the host's password, so there is nothing to change.
         error: isDeviceWorld()
-          ? "You can't reset your own password: it would sign you out of your own world."
-          : "You can't reset your own password: it would sign you out. Change it in Settings.",
+          ? requestT(_request)("You can't reset your own password: it would sign you out of your own world.")
+          : requestT(_request)("You can't reset your own password: it would sign you out. Change it in Settings."),
       },
       { status: 400 },
     );

@@ -1,3 +1,4 @@
+import { requestT } from "@/lib/request-locale";
 import { isErrorResponse, requireStoryAuthority } from "@/lib/campaign-api";
 import { deleteStoryClue, getStoryClue, listRevelations, updateStoryClue } from "@/lib/db/story-clues";
 import { clueTargetsFor, resolveClueTarget } from "@/lib/db/story-views";
@@ -26,7 +27,7 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ ca
   const state = clueStateSchema.safeParse(body);
   if (state.success) {
     if (context.campaign.kind === "workshop") {
-      return Response.json({ error: "A workshop is prep: clues are given to a party in a campaign." }, { status: 400 });
+      return Response.json({ error: requestT(request)("A workshop is prep: clues are given to a party in a campaign.") }, { status: 400 });
     }
     const result = state.data.delivered
       ? deliverClue(context.campaign, clueId, state.data.how?.trim().slice(0, 160) ?? "")
@@ -38,11 +39,11 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ ca
   }
   const parsed = clueBodySchema.safeParse(body);
   if (!parsed.success) {
-    return Response.json({ error: "That clue could not be read." }, { status: 400 });
+    return Response.json({ error: requestT(request)("That clue could not be read.") }, { status: 400 });
   }
   const current = getStoryClue(campaignId, clueId);
   if (!current) {
-    return Response.json({ error: "That clue is gone. Read the list again." }, { status: 404 });
+    return Response.json({ error: requestT(request)("That clue is gone. Read the list again.") }, { status: 404 });
   }
   const checked = checkClue({ text: current.text, revelationId: current.revelationId, ...parsed.data });
   if ("error" in checked) {
@@ -69,7 +70,7 @@ export async function DELETE(request: Request, { params }: { params: Promise<{ c
     return context;
   }
   if (!deleteStoryClue(campaignId, clueId)) {
-    return Response.json({ error: "That clue is already gone." }, { status: 404 });
+    return Response.json({ error: requestT(request)("That clue is already gone.") }, { status: 404 });
   }
   publishEphemeral(campaignId, "story_clues_updated", { at: Date.now() });
   return Response.json({ ok: true });

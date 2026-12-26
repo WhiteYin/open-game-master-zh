@@ -1,3 +1,4 @@
+import { requestT } from "@/lib/request-locale";
 import { currentUser, unauthorized } from "@/lib/auth";
 import { imagesAvailable } from "@/lib/capabilities";
 import { areFriends } from "@/lib/db/friends";
@@ -21,12 +22,12 @@ export async function GET(request: Request) {
   const friendId = new URL(request.url).searchParams.get("friend")?.trim() || "";
   const visiting = Boolean(friendId) && friendId !== user.id;
   if (visiting && !areFriends(user.id, friendId)) {
-    return Response.json({ error: "Only a friend's sanctuary can be visited." }, { status: 404 });
+    return Response.json({ error: requestT(request)("Only a friend's sanctuary can be visited.") }, { status: 404 });
   }
   const ownerId = visiting ? friendId : user.id;
   const owner = visiting ? getUserById(ownerId) : user;
   if (!owner) {
-    return Response.json({ error: "Only a friend's sanctuary can be visited." }, { status: 404 });
+    return Response.json({ error: requestT(request)("Only a friend's sanctuary can be visited.") }, { status: 404 });
   }
   if (!visiting) {
     adoptCurrentCreatures(user.id);

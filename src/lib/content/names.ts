@@ -251,7 +251,32 @@ export function contentName(
       }
     }
   }
+  // Generated gear names wrap another rules name. Only recognize the
+  // wrapper if its contents are known, leaving a player's own labels alone.
+  if (locale === "zh" && (table === "items" || table === "weapons")) {
+    const pact = /^Pact (.+)$/.exec(row.name);
+    if (pact) {
+      const weapon = contentName("weapons", pact[1], locale);
+      if (weapon !== pact[1]) return translate(locale, "Pact {weapon}", { weapon });
+    }
+    const scroll = /^Spell Scroll \((.+)\)$/.exec(row.name);
+    if (scroll) {
+      const spell = contentName("spells", scroll[1], locale);
+      if (spell !== scroll[1]) return translate(locale, "Spell Scroll ({spell})", { spell });
+    }
+  }
   return row.name;
+}
+
+// An encounter can append a number to a stock creature's name. Translate
+// only the visible name, never the hidden monster behind an alias. A hero,
+// NPC or pet may be called "Wolf" too, so the kind is part of the lookup.
+export function combatantName(entry: { kind?: string; name: string }, locale: Locale): string {
+  if (entry.kind !== "enemy" || locale !== "zh") return entry.name;
+  if (entry.name === "someone unseen" || entry.name === "the enemy") return translate(locale, entry.name);
+  const numbered = /^(.*\S)(\s+\d+)$/.exec(entry.name);
+  if (!numbered) return contentName("monsters", entry.name, locale);
+  return contentName("monsters", numbered[1], locale) + numbered[2];
 }
 
 // A class feature's name ("Channel Divinity: Turn Undead", "Bonus

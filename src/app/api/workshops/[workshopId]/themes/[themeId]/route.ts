@@ -23,7 +23,7 @@ export async function PATCH(request: Request, { params }: Params) {
   }
   const updated = updateCustomTheme(themeId, { name, definition });
   if (!updated) {
-    return Response.json({ error: "Theme not found." }, { status: 404 });
+    return Response.json({ error: requestT(request)("Theme not found.") }, { status: 404 });
   }
   // A picture just replaced goes, unless a campaign wearing an earlier
   // version of this theme (or any other row) still names it.

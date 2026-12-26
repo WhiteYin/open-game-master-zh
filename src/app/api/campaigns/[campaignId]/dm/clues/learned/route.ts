@@ -1,3 +1,4 @@
+import { requestT } from "@/lib/request-locale";
 import { isErrorResponse, requireStoryAuthority } from "@/lib/campaign-api";
 import { forgetRevelation, learnRevelation } from "@/lib/dm/story-progress";
 import { learnedBodySchema } from "@/lib/schemas/story";
@@ -16,11 +17,11 @@ export async function POST(request: Request, { params }: { params: Promise<{ cam
     return context;
   }
   if (context.campaign.kind === "workshop") {
-    return Response.json({ error: "A workshop is prep: a party learns secrets in a campaign." }, { status: 400 });
+    return Response.json({ error: requestT(request)("A workshop is prep: a party learns secrets in a campaign.") }, { status: 400 });
   }
   const parsed = learnedBodySchema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) {
-    return Response.json({ error: "Say which secret, and whether the party knows it." }, { status: 400 });
+    return Response.json({ error: requestT(request)("Say which secret, and whether the party knows it.") }, { status: 400 });
   }
   if (!parsed.data.learned) {
     const refused = forgetRevelation(context.campaign, parsed.data.revelationId);

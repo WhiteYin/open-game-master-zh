@@ -1,3 +1,4 @@
+import { requestT } from "@/lib/request-locale";
 import { z } from "zod";
 import { isErrorResponse, requireDm } from "@/lib/campaign-api";
 import { documentTitle, getEntryDetail, searchMonsters } from "@/lib/content";
@@ -185,7 +186,7 @@ export async function POST(
   }
   const parsed = bodySchema.safeParse(await request.json().catch(() => ({})));
   if (!parsed.success) {
-    return Response.json({ error: "That is not a monster this can start from." }, { status: 400 });
+    return Response.json({ error: requestT(request)("That is not a monster this can start from.") }, { status: 400 });
   }
   const body = parsed.data;
 
@@ -212,7 +213,7 @@ export async function POST(
     const entry = getEntryDetail("monsters", body.slug);
     if (!entry) {
       return Response.json(
-        { error: "That monster is not in the content pack." },
+        { error: requestT(request)("That monster is not in the content pack.") },
         { status: 404 },
       );
     }

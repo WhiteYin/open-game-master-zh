@@ -135,7 +135,7 @@ export function DmWorkbenchPanel({
           value={enemies}
           onChange={(event) => setEnemies(event.target.value)}
           rows={3}
-          placeholder={"goblin x4\nhobgoblin"}
+          placeholder={t("goblin x4\nhobgoblin")}
           data-tour="encounters-workbench-roster"
           aria-label={t("Roster to weigh")}
           className={cn(ui.input, "resize-y font-code text-xs")}

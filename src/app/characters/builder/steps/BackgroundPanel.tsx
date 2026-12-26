@@ -143,7 +143,7 @@ function BackgroundSkillChoice({
   return (
     <div className="mt-2" data-builder-target="backgroundSkills">
       <span className="mb-1 flex flex-wrap items-center gap-1 text-xs text-stone-400">
-        <GameTerm id="skill">Skill</GameTerm>
+        <GameTerm id="skill">{t("Skill")}</GameTerm>
         {t(" proficiencies ({count} of your choice)", { count: choice.count })}
       </span>
       <div className="grid grid-cols-1 gap-2">

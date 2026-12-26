@@ -91,7 +91,7 @@ export function AbilitySummary({
                   className={cn(cell, "truncate pl-0 text-left font-display text-base font-semibold text-stone-100")}
                 >
                   <span className="font-mono text-[0.875rem] sm:hidden" aria-hidden="true">
-                    {row.ability.toUpperCase()}
+                    {t(row.ability.toUpperCase())}
                   </span>
                   <span className="sr-only sm:not-sr-only">{row.label}</span>
                 </th>

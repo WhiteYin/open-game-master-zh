@@ -7,6 +7,7 @@ import { cn } from "@/lib/cn";
 import { offerCorrectionReason } from "@/lib/correction-offer";
 import type { PublicEncounter } from "@/lib/db/encounter-view";
 import { useT } from "@/lib/locale";
+import { combatantName } from "@/lib/content/names";
 import { hostOffers, useCapabilities } from "@/lib/use-capabilities";
 
 // "Take out of the fight" on the screens (src/lib/dm/fight-removal.ts): one
@@ -71,8 +72,9 @@ export function useTakeOut(campaignId: string): TakeOut {
   );
 
   const takeOut = useCallback(
-    ({ id, name }: Combatant) =>
+    ({ id, name: rawName }: Combatant) =>
       run(async () => {
+        const name = combatantName({ kind: "enemy", name: rawName }, t.locale);
         let answer = await send({ op: "take_out", enemyId: id });
         if (answer.data.confirm) {
           const sure = await appConfirm(
@@ -127,7 +129,7 @@ export function TakeOutButton({
   className?: string;
 }) {
   const t = useT();
-  const label = t("Take {name} out of the fight", { name: creature.name });
+  const label = t("Take {name} out of the fight", { name: combatantName({ kind: "enemy", name: creature.name }, t.locale) });
   return (
     <button
       type="button"
@@ -167,12 +169,12 @@ export function TakenOutStrip({
         <ul className="space-y-1" aria-label={t("Taken out of the fight")}>
           {creatures.map((creature) => (
             <li key={creature.id} className="reveal flex items-center gap-2 rounded-md border border-dashed border-stone-700 bg-stone-950/40 py-0.5 pl-2.5 pr-1 text-xs text-stone-400">
-              <span className="min-w-0 flex-1 break-words">{t("{name} is out of the fight.", { name: creature.name })}</span>
+              <span className="min-w-0 flex-1 break-words">{t("{name} is out of the fight.", { name: combatantName({ kind: "enemy", name: creature.name }, t.locale) })}</span>
               <button
                 type="button"
                 disabled={takeOut.busy}
                 onClick={() => void takeOut.putBack(creature)}
-                aria-label={t("Put {name} back in the fight", { name: creature.name })}
+                aria-label={t("Put {name} back in the fight", { name: combatantName({ kind: "enemy", name: creature.name }, t.locale) })}
                 className="inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-md px-2.5 text-amber-200 hover:text-amber-100 disabled:opacity-40 motion-press focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400/60"
               >
                 <Undo2 aria-hidden="true" className="size-3.5" />

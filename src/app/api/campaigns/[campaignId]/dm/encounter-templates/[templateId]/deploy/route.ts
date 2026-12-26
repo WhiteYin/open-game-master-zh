@@ -1,3 +1,4 @@
+import { requestT } from "@/lib/request-locale";
 import { capsFor, isErrorResponse, requirePrepAuthority } from "@/lib/campaign-api";
 import { refuseDuringBreak } from "@/lib/dm/table-break";
 import { getEncounterTemplate, setTemplateCued } from "@/lib/db/encounter-templates";
@@ -35,7 +36,7 @@ export async function POST(
   }
   const template = getEncounterTemplate(templateId);
   if (!template || template.campaignId !== campaignId) {
-    return Response.json({ error: "No such prepared encounter." }, { status: 404 });
+    return Response.json({ error: requestT(request)("No such prepared encounter.") }, { status: 404 });
   }
   // A workshop is prep with no party in it, so a fight deployed there had
   // nobody to fight (issue 553). It is played on a table of its own:
@@ -47,7 +48,7 @@ export async function POST(
     return Response.json(
       {
         error:
-          "A workshop has no table to deploy to. Test this fight with Test fight, on the website or in an updated app, or bring it into a campaign and deploy it there.",
+          requestT(request)("A workshop has no table to deploy to. Test this fight with Test fight, on the website or in an updated app, or bring it into a campaign and deploy it there."),
       },
       { status: 409 },
     );
@@ -57,7 +58,7 @@ export async function POST(
     const cue = (await request.json().catch(() => ({})))?.cue !== false;
     if (cue && !readyTemplates(campaignId).some((entry) => entry.id === template.id)) {
       return Response.json(
-        { error: "That fight has nobody in it yet. Give it a roster before the storyteller can run it." },
+        { error: requestT(request)("That fight has nobody in it yet. Give it a roster before the storyteller can run it.") },
         { status: 409 },
       );
     }
@@ -71,8 +72,8 @@ export async function POST(
         {
           error:
             fit.kind === "held"
-              ? "That fight is beyond the party as it stands, even cut down to its strongest creature. Change its roster, or cue it when they are stronger."
-              : `Nothing in this world is called "${fit.monster}". Fix the roster before the storyteller can run it.`,
+              ? requestT(request)("That fight is beyond the party as it stands, even cut down to its strongest creature. Change its roster, or cue it when they are stronger.")
+              : requestT(request)("Nothing in this world is called \"{monster}\". Fix the roster before the storyteller can run it.", { monster: String(fit.monster) }),
         },
         { status: 409 },
       );
@@ -94,7 +95,7 @@ export async function POST(
   const body = openingOptionsSchema.safeParse(raw ?? {});
   if (!body.success) {
     const issue = body.error.issues[0];
-    return Response.json({ error: `The fight's opening could not be read: ${issue?.path.join(".") || "the request"} ${issue?.message ?? "is not valid"}.` }, { status: 400 });
+    return Response.json({ error: requestT(request)("The fight's opening could not be read: {value} {value2}.", { value: String(issue?.path.join(".") || "the request"), value2: String(issue?.message ?? "is not valid") }) }, { status: 400 });
   }
   const outcome = await deployTemplate(context.campaign, context.user.id, template, body.data);
   if (!outcome.ok) {

@@ -1,3 +1,4 @@
+import { requestT } from "@/lib/request-locale";
 import { isErrorResponse, requireMember, requireStoryAuthority, steersStory } from "@/lib/campaign-api";
 import { hideFromParty, partyAtlasChanged, partyAtlasFor, showToParty } from "@/lib/db/party-atlas";
 import { getWorldDoc } from "@/lib/db/world-forge";
@@ -38,16 +39,16 @@ export async function POST(request: Request, { params }: { params: Promise<{ cam
     return context;
   }
   if (context.campaign.kind === "workshop") {
-    return Response.json({ error: "A workshop has no party to show a map to. Show it from a campaign's World tab." }, { status: 400 });
+    return Response.json({ error: requestT(request)("A workshop has no party to show a map to. Show it from a campaign's World tab.") }, { status: 400 });
   }
   const parsed = mapStepSchema.safeParse(await request.json().catch(() => ({})));
   if (!parsed.success) {
-    return Response.json({ error: "Name the map." }, { status: 400 });
+    return Response.json({ error: requestT(request)("Name the map.") }, { status: 400 });
   }
   const raw = parsed.data;
   const mapId = typeof raw.mapId === "string" ? raw.mapId.trim().slice(0, 80) : "";
   if (!mapId) {
-    return Response.json({ error: "Name the map." }, { status: 400 });
+    return Response.json({ error: requestT(request)("Name the map.") }, { status: 400 });
   }
   const before = getWorldDoc(campaignId);
   const result = showToParty(campaignId, mapId, raw.apply === true);
@@ -70,7 +71,7 @@ export async function DELETE(request: Request, { params }: { params: Promise<{ c
   }
   const parsed = mapStepSchema.safeParse(await request.json().catch(() => ({})));
   if (!parsed.success) {
-    return Response.json({ error: "Name the map." }, { status: 400 });
+    return Response.json({ error: requestT(request)("Name the map.") }, { status: 400 });
   }
   const raw = parsed.data;
   const mapId = typeof raw.mapId === "string" ? raw.mapId.trim().slice(0, 80) : "";

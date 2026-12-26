@@ -1,3 +1,4 @@
+import { requestT } from "@/lib/request-locale";
 import path from "node:path";
 import { z } from "zod";
 import { isErrorResponse, requirePrepAuthority } from "@/lib/campaign-api";
@@ -78,18 +79,18 @@ export async function POST(request: Request, { params }: { params: Promise<{ cam
     return context;
   }
   if (isAgentRequest(request)) {
-    return Response.json({ error: "Only a person at the table can add a session." }, { status: 403 });
+    return Response.json({ error: requestT(request)("Only a person at the table can add a session.") }, { status: 403 });
   }
   const { campaign, user } = context;
   if (isWorkshop(campaign) || isPlaytest(campaign)) {
-    return Response.json({ error: "Only a campaign has sessions." }, { status: 400 });
+    return Response.json({ error: requestT(request)("Only a campaign has sessions.") }, { status: 400 });
   }
   if (campaign.status !== "active") {
-    return Response.json({ error: campaign.status === "lobby" ? "Start the adventure first, then add its sessions." : "The campaign has ended." }, { status: 400 });
+    return Response.json({ error: campaign.status === "lobby" ? requestT(request)("Start the adventure first, then add its sessions.") : requestT(request)("The campaign has ended.") }, { status: 400 });
   }
   const parsed = createSchema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) {
-    return Response.json({ error: "Say whether you are recording, uploading a file, or pasting text, and send what it needs." }, { status: 400 });
+    return Response.json({ error: requestT(request)("Say whether you are recording, uploading a file, or pasting text, and send what it needs.") }, { status: 400 });
   }
   const body = parsed.data;
   const members = new Set(listMembers(campaignId).map((member) => member.userId));
@@ -98,7 +99,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ cam
 
   if (body.kind === "paste") {
     if (!parsePastedText(body.text).lines.length) {
-      return Response.json({ error: "There is nothing to add in that text." }, { status: 400 });
+      return Response.json({ error: requestT(request)("There is nothing to add in that text.") }, { status: 400 });
     }
     const upload = createUpload({ campaignId, createdBy: user.id, kind: "paste", status: "queued", playedAt, attendees, text: body.text });
     kickUploadJobs();
@@ -107,20 +108,20 @@ export async function POST(request: Request, { params }: { params: Promise<{ cam
 
   if (!(await sessionEngine())) {
     return Response.json(
-      { error: "This server cannot turn speech into text yet. An admin can install the built-in engine under Admin > Speech. You can still paste a transcript or write notes." },
+      { error: requestT(request)("This server cannot turn speech into text yet. An admin can install the built-in engine under Admin > Speech. You can still paste a transcript or write notes.") },
       { status: 409 },
     );
   }
   if (body.kind === "upload") {
     const name = body.fileName;
     if (!looksLikeAudioName(name) && path.extname(name).toLowerCase() !== ".zip") {
-      return Response.json({ error: "Send an MP3, M4A, WAV, OGG, OPUS, WEBM or FLAC file, or a zip of them." }, { status: 400 });
+      return Response.json({ error: requestT(request)("Send an MP3, M4A, WAV, OGG, OPUS, WEBM or FLAC file, or a zip of them.") }, { status: 400 });
     }
     if (body.bytes > MAX_UPLOAD_BYTES) {
-      return Response.json({ error: "That file is over 2 GB. Save the recording as MP3 or FLAC (a 4-hour session is about 150 MB as MP3), or split it." }, { status: 413 });
+      return Response.json({ error: requestT(request)("That file is over 2 GB. Save the recording as MP3 or FLAC (a 4-hour session is about 150 MB as MP3), or split it.") }, { status: 413 });
     }
     if ((await roomFor(body.bytes)) === false) {
-      return Response.json({ error: "The server's disk does not have room for that recording right now." }, { status: 507 });
+      return Response.json({ error: requestT(request)("The server's disk does not have room for that recording right now.") }, { status: 507 });
     }
     const upload = createUpload({
       campaignId,

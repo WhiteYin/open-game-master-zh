@@ -1,3 +1,4 @@
+import { requestT } from "@/lib/request-locale";
 import path from "node:path";
 import { findInstalledAddon } from "@/lib/addons/installed";
 import { serveAddonFile } from "@/lib/addons/static-files";
@@ -15,6 +16,6 @@ const MAX_UI_FILE_BYTES = 64 * 1024 * 1024;
 export async function GET(_request: Request, { params }: { params: Promise<{ addonId: string; path: string[] }> }) {
   const { addonId, path: segments } = await params;
   const addon = findInstalledAddon(addonId);
-  if (!addon || addon.status !== "ready") return Response.json({ error: "Not found." }, { status: 404 });
+  if (!addon || addon.status !== "ready") return Response.json({ error: requestT(_request)("Not found.") }, { status: 404 });
   return serveAddonFile(path.join(addon.dir, "ui"), segments, MAX_UI_FILE_BYTES);
 }

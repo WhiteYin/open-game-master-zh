@@ -17,14 +17,14 @@ import type { PlaceCause } from "@/lib/world/place-state-logic";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-async function requireFaction(campaignId: string, factionId: string) {
+async function requireFaction(request: Request, campaignId: string, factionId: string) {
   const context = await requireStoryAuthority(campaignId);
   if (isErrorResponse(context)) {
     return context;
   }
   const faction = getFaction(factionId);
   if (!faction || faction.campaignId !== campaignId) {
-    return Response.json({ error: "Faction not found." }, { status: 404 });
+    return Response.json({ error: requestT(request)("Faction not found.") }, { status: 404 });
   }
   return { faction, campaign: context.campaign, user: context.user };
 }
@@ -34,14 +34,14 @@ export async function PATCH(
   { params }: { params: Promise<{ campaignId: string; factionId: string }> },
 ) {
   const { campaignId, factionId } = await params;
-  const found = await requireFaction(campaignId, factionId);
+  const found = await requireFaction(request, campaignId, factionId);
   if (found instanceof Response) {
     return found;
   }
   const { base, rest } = takeBase(await request.json().catch(() => ({})));
   const parsed = factionBodySchema.safeParse(rest);
   if (!parsed.success) {
-    return Response.json({ error: "Invalid faction." }, { status: 400 });
+    return Response.json({ error: requestT(request)("Invalid faction.") }, { status: 400 });
   }
   // In a shared workshop: a save over another author's newer one is refused
   // with theirs, under the key its World tab page uses (record-guard.ts).
@@ -49,18 +49,18 @@ export async function PATCH(
   if (clash) return clash;
   const raw = parsed.data;
   if (raw.portraitPath !== undefined && raw.portraitPath !== "" && !isUploadedImagePath(raw.portraitPath)) {
-    return Response.json({ error: "Not an uploaded file." }, { status: 400 });
+    return Response.json({ error: requestT(request)("Not an uploaded file.") }, { status: 400 });
   }
   // Standing is where a party stands, and a workshop has none (issue 553);
   // no import would carry it. Attitude is the prep that does.
   if (typeof raw.standing === "number" && found.campaign.kind === "workshop") {
-    return Response.json({ error: "A workshop has no party to stand with a faction. Set its attitude instead." }, { status: 400 });
+    return Response.json({ error: requestT(request)("A workshop has no party to stand with a faction. Set its attitude instead.") }, { status: 400 });
   }
   // A god's favour is each worshipper's own: the ladder names whose.
   const kind = raw.kind ?? found.faction.kind;
   const worshipper = raw.characterId ? getSheetById(raw.characterId) : null;
   if (typeof raw.standing === "number" && kind === "deity" && (!worshipper || worshipper.campaignId !== campaignId)) {
-    return Response.json({ error: "A god's favour belongs to one character: say whose." }, { status: 400 });
+    return Response.json({ error: requestT(request)("A god's favour belongs to one character: say whose.") }, { status: 400 });
   }
   // A god someone at the table worships is one the table has heard of.
   if (raw.hidden && !found.faction.hidden) {
@@ -98,7 +98,7 @@ export async function PATCH(
   if (updated && raw.fellBy && !hasFallen(found.faction.power) && hasFallen(updated.power) && found.campaign.kind !== "workshop") {
     const sheets = raw.fellBy.kind === "characters" ? listSheets(campaignId).filter((sheet) => !sheet.isCompanion && raw.fellBy?.kind === "characters" && raw.fellBy.ids.includes(sheet.id)) : [];
     if (raw.fellBy.kind === "characters" && !sheets.length) {
-      return Response.json({ error: "Whoever brought it down is not a character of this campaign. Pick again." }, { status: 400 });
+      return Response.json({ error: requestT(request)("Whoever brought it down is not a character of this campaign. Pick again.") }, { status: 400 });
     }
     const cause: PlaceCause = raw.fellBy.kind === "characters" ? { kind: "characters", ids: sheets.map((sheet) => sheet.id), names: sheets.map((sheet) => sheet.name) } : { kind: raw.fellBy.kind };
     fall = factionFell(found.campaign, updated, cause);
@@ -119,7 +119,7 @@ export async function DELETE(
   { params }: { params: Promise<{ campaignId: string; factionId: string }> },
 ) {
   const { campaignId, factionId } = await params;
-  const faction = await requireFaction(campaignId, factionId);
+  const faction = await requireFaction(_request, campaignId, factionId);
   if (faction instanceof Response) {
     return faction;
   }

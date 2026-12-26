@@ -57,7 +57,7 @@ export async function POST(
   if (blocked) {
     return Response.json(
       {
-        error: `A companion cannot join the party here yet. ${blocked.reason} ${blocked.remedy}`,
+        error: requestT(request)("A companion cannot join the party here yet. {reason} {remedy}", { reason: String(blocked.reason), remedy: String(blocked.remedy) }),
         code: blocked.code,
         reason: blocked.reason,
         remedy: blocked.remedy,
@@ -102,7 +102,7 @@ export async function POST(
   // party lead brings in though it is not theirs.
   const from = fromId ? (getCharacterForUser(context.user.id, fromId) ?? authoredCompanion(campaignId, tableAuthors(campaignId), { id: fromId })) : null;
   if (fromId && (!from || from.role !== "companion")) {
-    return Response.json({ error: "That companion is not in your library." }, { status: 404 });
+    return Response.json({ error: requestT(request)("That companion is not in your library.") }, { status: 404 });
   }
   // One copy of a kept companion per table: two of the same person in one
   // party would share a name every lookup reads. One who left or fell here
@@ -110,11 +110,11 @@ export async function POST(
   // (issue 661), since a fresh copy would take over the row they left.
   const seen = from ? libraryCompanionsOfCampaign(campaignId).get(from.id) : undefined;
   if (from && seen === "here") {
-    return Response.json({ error: `${from.name} is already at this table.` }, { status: 409 });
+    return Response.json({ error: requestT(request)("{name} is already at this table.", { name: String(from.name) }) }, { status: 409 });
   }
   if (from && seen === "gone") {
     return Response.json(
-      { error: `${from.name} has left this party. Only the story can bring them back to this table.` },
+      { error: requestT(request)("{name} has left this party. Only the story can bring them back to this table.", { name: String(from.name) }) },
       { status: 409 },
     );
   }
@@ -142,7 +142,7 @@ export async function POST(
       olderBuilder: olderBuilderOf((raw as { sheet?: unknown } | null)?.sheet),
     });
   } else {
-    return Response.json({ error: "Invalid companion sheet." }, { status: 400 });
+    return Response.json({ error: requestT(request)("Invalid companion sheet.") }, { status: 400 });
   }
   if (!admitted.ok) {
     return refusal(admitted.problems);

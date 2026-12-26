@@ -1,3 +1,4 @@
+import { requestT } from "@/lib/request-locale";
 import { z } from "zod";
 import { isErrorResponse, requireMember, steersStory } from "@/lib/campaign-api";
 import { getSheetForUser } from "@/lib/db/sheets";
@@ -37,11 +38,11 @@ export async function POST(request: Request, { params }: { params: Promise<{ cam
   }
   const shop = getShop(shopId);
   if (!shop || shop.campaignId !== campaignId) {
-    return Response.json({ error: "No such shop." }, { status: 404 });
+    return Response.json({ error: requestT(request)("No such shop.") }, { status: 404 });
   }
   const parsed = bodySchema.safeParse(await request.json().catch(() => ({})));
   if (!parsed.success) {
-    return Response.json({ error: "Say what you are doing at the counter." }, { status: 400 });
+    return Response.json({ error: requestT(request)("Say what you are doing at the counter.") }, { status: 400 });
   }
   // A trade is play, and play waits out a table break (table audit
   // 2026-10-26, T05).
@@ -54,7 +55,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ cam
   const own = getSheetForUser(campaignId, context.user.id);
   const characterId = steersStory(context) && parsed.data.characterId ? parsed.data.characterId : own?.id;
   if (!characterId) {
-    return Response.json({ error: "You have no character to trade with." }, { status: 400 });
+    return Response.json({ error: requestT(request)("You have no character to trade with.") }, { status: 400 });
   }
   const raw = JSON.stringify({ characterId, shop: shop.id, item: parsed.data.item, qty: parsed.data.qty });
   const result =
@@ -66,7 +67,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ cam
   if ("error" in result) {
     // Something nobody has priced: the keeper names a price, through the DM.
     if (result.unpriced === true) {
-      return Response.json({ error: "The shopkeeper will name a price.", unpriced: true }, { status: 409 });
+      return Response.json({ error: requestT(request)("The shopkeeper will name a price."), unpriced: true }, { status: 409 });
     }
     // away: the shop stands where the party is not, so the panel keeps its
     // shelf on view and offers no counter.

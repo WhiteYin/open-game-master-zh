@@ -22,7 +22,9 @@
 // call the engine would turn down. Pure; scripts/test-hand-feature-doors.mjs
 // plays each one the way the Hand sends it.
 import type { CharacterSheet, EquipmentItem } from "@/lib/schemas/sheet";
-import { costGate, gated, primaryClass, standingGate, type Gate, type HandCard, type HandTarget, type HandTurn } from "@/lib/battlemap/hand-core";
+import { contentName } from "@/lib/content/names";
+import { damageTypeWord } from "@/lib/dm/damage-logic";
+import { costGate, englishHand, type HandTranslator, gated, primaryClass, standingGate, type Gate, type HandCard, type HandTarget, type HandTurn } from "@/lib/battlemap/hand-core";
 import type { HandArea } from "@/lib/battlemap/hand-area";
 import { inFightOf } from "@/lib/battlemap/hand-counters";
 import { spellNames } from "@/lib/battlemap/hand-spells";
@@ -56,12 +58,23 @@ const MANTLE = "Mantle of Inspiration";
 
 type Parts = Partial<HandCard> & Pick<HandCard, "id" | "name" | "cost" | "rules" | "intent">;
 
-function door(sheet: CharacterSheet, parts: Parts): HandCard {
+// A choice's value and the recorded sentence use the original labels.
+// Only the card face and its picker take the reader's names.
+function option(value: string, printed: string, note?: string, engineLabel = value) {
+  return { value, label: printed, ...(printed === engineLabel ? {} : { engineLabel }), ...(note ? { note } : {}) };
+}
+
+function spellOption(name: string, t: HandTranslator) {
+  return option(name, contentName("spells", name, t.locale ?? "en"), t("level {level}", { level: spellLevel(name) ?? 0, context: "table.hand.group.spellLevel" }));
+}
+
+function door(sheet: CharacterSheet, t: HandTranslator, parts: Parts): HandCard {
+  const name = t(parts.name);
   return {
     type: "feature",
-    range: "Self",
+    range: t("Self", { context: "table.hand.range.self" }),
     dice: "",
-    roll: "no roll",
+    roll: t("no roll", { context: "table.hand.roll.none" }),
     resource: "",
     condition: "",
     icon: { kind: "feature", key: parts.name, family: `class-${primaryClass(sheet)}` },
@@ -76,17 +89,18 @@ function door(sheet: CharacterSheet, parts: Parts): HandCard {
     spent: false,
     compose: false,
     ...parts,
+    ...(name === parts.name ? {} : { name, engineName: parts.name }),
   };
 }
 
-const usesGate = (sheet: CharacterSheet, counter: string, name: string): Gate => {
+const usesGate = (sheet: CharacterSheet, counter: string, name: string, t: HandTranslator): Gate => {
   const state = sheet.resources[counter];
-  return state && state.max - state.used < 1 ? { reason: `${name} has no use left (0/${state.max}). It comes back after a rest.`, spent: true } : null;
+  return state && state.max - state.used < 1 ? { reason: t("{name} has no use left (0/{max}). It comes back after a rest.", { name: t(name), max: state.max }), spent: true } : null;
 };
 
-const usesLine = (sheet: CharacterSheet, counter: string) => {
+const usesLine = (sheet: CharacterSheet, counter: string, t: HandTranslator) => {
   const state = sheet.resources[counter];
-  return state ? `Uses ${state.max - state.used}/${state.max}` : "";
+  return state ? t("Uses {left}/{max}", { left: state.max - state.used, max: state.max }) : "";
 };
 
 const spellLevel = (name: string) => bundledSpellFacts(name)?.level ?? null;
@@ -98,7 +112,7 @@ const spellLevel = (name: string) => bundledSpellFacts(name)?.level ?? null;
 // "stowed" for the magic weapon the ritual bound.
 const conjuredBy = (sheet: CharacterSheet) => (item: EquipmentItem) => item.pact === `conjured:${sheet.id}`;
 
-function pactCards(sheet: CharacterSheet, turn: HandTurn): HandCard[] {
+function pactCards(sheet: CharacterSheet, turn: HandTurn, t: HandTranslator): HandCard[] {
   if (!holdsPactOfTheBlade(sheet)) return [];
   const conjured = sheet.equipment.find(conjuredBy(sheet)) ?? null;
   const bonded = sheet.equipment.find((item) => item.pact === "bonded" || item.pact === "stowed") ?? null;
@@ -108,36 +122,39 @@ function pactCards(sheet: CharacterSheet, turn: HandTurn): HandCard[] {
   // the SRD's, and filled a fantasy warlock's card with them.
   const forms = SRD_WEAPONS.filter((weapon) => weapon.kind === "melee" && weapon.name in SRD_WEAPON_WEIGHT_LB);
   const current = conjured?.srdName ?? null;
-  const create = door(sheet, {
+  const weaponName = (name: string) => contentName("weapons", name, t.locale ?? "en");
+  const create = door(sheet, t, {
     id: "feature:pact-of-the-blade",
     name: PACT,
     cost: "action",
-    dice: bonded ? `Summon ${bonded.name}` : "A melee weapon",
+    dice: bonded ? t("Summon {weapon}", { weapon: weaponName(bonded.name) }) : t("A melee weapon"),
     rules: bonded
-      ? `${bonded.name}, your bonded pact weapon, appears in your empty hand.`
-      : "A melee weapon of the form you choose appears in your empty hand. You are proficient with it, and it counts as magical.",
+      ? t("{weapon}, your bonded pact weapon, appears in your empty hand.", { weapon: weaponName(bonded.name) })
+      : t("A melee weapon of the form you choose appears in your empty hand. You are proficient with it, and it counts as magical."),
     intent: { card: "feature", resourceId: PACT },
     ...(bonded
       ? {}
       : {
           choice: {
             arg: "variant" as const,
-            label: "Form",
-            options: forms.map((weapon) => ({ value: weapon.name, label: weapon.name, note: weapon.damage })),
+            label: t("Form"),
+            options: forms.map((weapon) => option(weapon.name, weaponName(weapon.name),
+              weapon.damage.replace(/[a-z]+$/, (type) => damageTypeWord(type, t.locale ?? "en")))),
             fallback: current ?? "Longsword",
           },
         }),
   });
-  const cards = [gated(create, standingGate(sheet, turn, "action"), costGate("action", turn, sheet, PACT))];
+  const cards = [gated(create, standingGate(sheet, turn, "action", t), costGate("action", turn, sheet, PACT, t, t(PACT)))];
   // "if you dismiss the weapon (no action required)": open while one is out.
   if (conjured || bonded?.pact === "bonded") {
     cards.push(
-      door(sheet, {
+      door(sheet, t, {
         id: "feature:pact-of-the-blade:dismiss",
         name: `${PACT} (dismiss)`,
         cost: "free",
-        dice: `Dismiss ${conjured?.name ?? bonded?.name}`,
-        rules: conjured ? `${conjured.name} vanishes.` : `${bonded?.name} goes into its extradimensional space until you create your pact weapon again.`,
+        dice: t("Dismiss {weapon}", { weapon: weaponName(conjured?.name ?? bonded?.name ?? "") }),
+        rules: conjured ? t("{weapon} vanishes.", { weapon: weaponName(conjured.name) })
+          : t("{weapon} goes into its extradimensional space until you create your pact weapon again.", { weapon: weaponName(bonded?.name ?? "") }),
         icon: { kind: "feature", key: PACT, family: `class-${primaryClass(sheet)}` },
         intent: { card: "feature", resourceId: PACT, variant: "dismiss" },
       }),
@@ -157,54 +174,54 @@ export function warCasterSpells(sheet: CharacterSheet): string[] {
   });
 }
 
-function warCasterCards(sheet: CharacterSheet, turn: HandTurn): HandCard[] {
+function warCasterCards(sheet: CharacterSheet, turn: HandTurn, t: HandTranslator): HandCard[] {
   if (!holdsFeat(sheet, "War Caster")) return [];
   const spells = warCasterSpells(sheet);
   if (!spells.length) return [];
   const current = opportunitySpellOf(sheet);
-  const card = door(sheet, {
+  const card = door(sheet, t, {
     id: "feature:war-caster",
     name: "War Caster",
     cost: "free",
-    dice: current ? `Opportunity: ${current}` : "Opportunity: weapon",
-    rules: "Choose the spell your opportunity attacks cast: one action, one creature. It stays chosen until you choose again.",
+    dice: current ? t("Opportunity: {spell}", { spell: contentName("spells", current, t.locale ?? "en") }) : t("Opportunity: weapon"),
+    rules: t("Choose the spell your opportunity attacks cast: one action, one creature. It stays chosen until you choose again."),
     intent: { card: "feature", resourceId: "War Caster" },
     choice: {
       arg: "variant",
-      label: "Opportunity attack",
-      options: [{ value: "weapon", label: "Weapon" }, ...spells.map((name) => ({ value: name, label: name }))],
+      label: t("Opportunity attack"),
+      options: [option("weapon", t("Weapon"), undefined, "Weapon"), ...spells.map((name) => option(name, contentName("spells", name, t.locale ?? "en")))],
       fallback: current ?? "weapon",
     },
   });
-  return [gated(card, standingGate(sheet, turn, "free"))];
+  return [gated(card, standingGate(sheet, turn, "free", t))];
 }
 
 // ---- Telekinetic ----
 
-function telekineticCards(sheet: CharacterSheet, turn: HandTurn): HandCard[] {
+function telekineticCards(sheet: CharacterSheet, turn: HandTurn, t: HandTranslator): HandCard[] {
   if (!holdsFeat(sheet, "Telekinetic")) return [];
   const derived = computeSheetDerived(sheet);
   const dc = 8 + derived.proficiencyBonus + derived.abilityMods[telekineticAbility(sheet)];
-  const away = inFightOf(turn) === false ? { reason: "Telekinetic's shove moves a creature on the battle map of a fight.", spent: false } : null;
+  const away = inFightOf(turn) === false ? { reason: t("Telekinetic's shove moves a creature on the battle map of a fight."), spent: false } : null;
   const shove = (target: "enemy" | "ally"): HandCard =>
     gated(
-      door(sheet, {
+      door(sheet, t, {
         id: `feature:telekinetic${target === "ally" ? ":ally" : ""}`,
         name: target === "ally" ? "Telekinetic (ally)" : "Telekinetic",
         cost: "bonus",
-        range: `${TELEKINETIC_FEET} ft`,
-        dice: target === "ally" ? "Shove 5 ft" : "STR save",
-        roll: target === "ally" ? "no roll" : "no attack",
+        range: t("{feet} ft", { feet: TELEKINETIC_FEET }),
+        dice: target === "ally" ? t("Shove 5 ft") : t("STR save"),
+        roll: target === "ally" ? t("no roll", { context: "table.hand.roll.none" }) : t("no attack"),
         rules: target === "ally"
-          ? "A willing ally you can see is moved 5 feet straight away from you."
-          : "A creature you can see makes a Strength save or is moved 5 feet straight away from you.",
+          ? t("A willing ally you can see is moved 5 feet straight away from you.")
+          : t("A creature you can see makes a Strength save or is moved 5 feet straight away from you."),
         target,
         ...(target === "enemy" ? { save: { ability: "STR", dc } } : { othersOnly: true }),
         icon: { kind: "feature", key: "Telekinetic", family: null },
         intent: { card: "feature", resourceId: "Telekinetic" },
       }),
-      standingGate(sheet, turn, "bonus"),
-      costGate("bonus", turn, sheet, "Telekinetic"),
+      standingGate(sheet, turn, "bonus", t),
+      costGate("bonus", turn, sheet, "Telekinetic", t, t("Telekinetic")),
       away,
     );
   return [shove("enemy"), shove("ally")];
@@ -216,7 +233,7 @@ function telekineticCards(sheet: CharacterSheet, turn: HandTurn): HandCard[] {
 // hand's own spell cards (hand-spells.ts), so a spell the cast guard would
 // refuse now (silenced, no hand free, no slot) is not offered, and with none
 // open the card says why the first one is shut.
-function abeyanceCards(sheet: CharacterSheet, turn: HandTurn, spells: HandCard[]): HandCard[] {
+function abeyanceCards(sheet: CharacterSheet, turn: HandTurn, spells: HandCard[], t: HandTranslator): HandCard[] {
   if (!sheet.resources[ABEYANCE_COUNTER] || !holdsFeature(sheet, "Arcane Abeyance")) return [];
   const spellOf = (card: HandCard) => (card.intent.card === "spell" ? card.intent.spell : "");
   const fits = spells.filter((card) => spellOf(card) && !card.fromItem && card.level !== undefined && card.level >= 1 && card.level <= 4);
@@ -228,47 +245,47 @@ function abeyanceCards(sheet: CharacterSheet, turn: HandTurn, spells: HandCard[]
   const open = names.filter((name) => fits.some((card) => spellOf(card) === name && !card.disabled)).sort((a, b) => Number(costOf(a) !== "action") - Number(costOf(b) !== "action"));
   const shut = fits.find((card) => card.disabled);
   const cost = costOf(open[0] ?? names[0]);
-  const card = door(sheet, {
+  const card = door(sheet, t, {
     id: "feature:arcane-abeyance",
     name: "Arcane Abeyance",
     cost,
-    dice: "A spell into a bead",
-    rules: "Cast a spell of 4th level or lower into a bead. It has no effect now; whoever breaks the bead within the hour casts it with your numbers.",
-    resource: usesLine(sheet, ABEYANCE_COUNTER),
+    dice: t("A spell into a bead"),
+    rules: t("Cast a spell of 4th level or lower into a bead. It has no effect now; whoever breaks the bead within the hour casts it with your numbers."),
+    resource: usesLine(sheet, ABEYANCE_COUNTER, t),
     pool: ABEYANCE_COUNTER,
     intent: { card: "feature", resourceId: BEAD_SLOT },
-    choice: { arg: "variant", label: "Spell", options: (open.length ? open : names).map((name) => ({ value: name, label: name, note: `level ${spellLevel(name)}` })) },
+    choice: { arg: "variant", label: t("Spell"), options: (open.length ? open : names).map((name) => spellOption(name, t)) },
   });
   return [
     gated(
       card,
-      usesGate(sheet, ABEYANCE_COUNTER, "Arcane Abeyance"),
-      open.length ? null : { reason: shut?.disabled ?? `${sheet.name} can cast none of these spells now.`, spent: shut?.spent ?? false },
-      standingGate(sheet, turn, cost === "bonus" ? "bonus" : cost === "reaction" ? "reaction" : "action"),
-      costGate(cost, turn, sheet, "Arcane Abeyance"),
+      usesGate(sheet, ABEYANCE_COUNTER, "Arcane Abeyance", t),
+      open.length ? null : { reason: shut?.disabled ?? t("{name} can cast none of these spells now.", { name: sheet.name }), spent: shut?.spent ?? false },
+      standingGate(sheet, turn, cost === "bonus" ? "bonus" : cost === "reaction" ? "reaction" : "action", t),
+      costGate(cost, turn, sheet, "Arcane Abeyance", t, t("Arcane Abeyance")),
     ),
   ];
 }
 
-function scrivenerCards(sheet: CharacterSheet, turn: HandTurn): HandCard[] {
+function scrivenerCards(sheet: CharacterSheet, turn: HandTurn, t: HandTranslator): HandCard[] {
   const spells = scrivenerSpells(sheet);
   if (!spells.length) return [];
-  const card = door(sheet, {
+  const card = door(sheet, t, {
     id: "feature:master-scrivener",
     name: SCRIVENER,
     cost: "free",
-    dice: "A scroll from the book",
-    rules: "Write a scroll of a 1st- or 2nd-level spell from your book. It is cast one level higher, and fades at your next long rest.",
-    resource: usesLine(sheet, SCRIVENER_COUNTER),
+    dice: t("A scroll from the book"),
+    rules: t("Write a scroll of a 1st- or 2nd-level spell from your book. It is cast one level higher, and fades at your next long rest."),
+    resource: usesLine(sheet, SCRIVENER_COUNTER, t),
     pool: SCRIVENER_COUNTER,
     intent: { card: "feature", resourceId: SCRIVENER },
-    choice: { arg: "variant", label: "Spell", options: spells.map((name) => ({ value: name, label: name, note: `level ${spellLevel(name)}` })) },
+    choice: { arg: "variant", label: t("Spell"), options: spells.map((name) => spellOption(name, t)) },
   });
   return [
     gated(
       card,
-      usesGate(sheet, SCRIVENER_COUNTER, SCRIVENER),
-      inFightOf(turn) === true ? { reason: `${SCRIVENER}'s scroll is written after a long rest, out of a fight.`, spent: false } : null,
+      usesGate(sheet, SCRIVENER_COUNTER, SCRIVENER, t),
+      inFightOf(turn) === true ? { reason: t("{feature}'s scroll is written after a long rest, out of a fight.", { feature: t(SCRIVENER) }), spent: false } : null,
     ),
   ];
 }
@@ -285,8 +302,8 @@ function scrivenerSpells(sheet: CharacterSheet): string[] {
 
 // The cards above, for the holder's own hand (hand.ts deriveHand), which
 // passes the spell cards it dealt.
-export function featureDoorCards(sheet: CharacterSheet, turn: HandTurn, spells: HandCard[] = []): HandCard[] {
-  return [...pactCards(sheet, turn), ...warCasterCards(sheet, turn), ...telekineticCards(sheet, turn), ...abeyanceCards(sheet, turn, spells), ...scrivenerCards(sheet, turn)];
+export function featureDoorCards(sheet: CharacterSheet, turn: HandTurn, spells: HandCard[] = [], t: HandTranslator = englishHand): HandCard[] {
+  return [...pactCards(sheet, turn, t), ...warCasterCards(sheet, turn, t), ...telekineticCards(sheet, turn, t), ...abeyanceCards(sheet, turn, spells, t), ...scrivenerCards(sheet, turn, t)];
 }
 
 // ---- Mantle of Inspiration's stride ----
@@ -296,18 +313,18 @@ const STRIDE: HandArea = { spell: MANTLE, slotLevel: null, pick: "point", shape:
 
 // Dealt with the reactions (hand-react.ts reactionCards) to a creature the
 // mantle marked, on the bard's turn.
-export function mantleStrideCards(sheet: CharacterSheet, turn: HandTurn): HandCard[] {
+export function mantleStrideCards(sheet: CharacterSheet, turn: HandTurn, t: HandTranslator = englishHand): HandCard[] {
   if (!sheet.conditions.some((entry) => isConditionNamed(entry, MANTLE_STRIDE))) return [];
-  const card = door(sheet, {
+  const card = door(sheet, t, {
     id: "reaction:mantle-of-inspiration",
     name: `${MANTLE} (move)`,
     cost: "reaction",
-    dice: "Move your speed",
-    rules: "Your reaction: move up to your speed without provoking opportunity attacks.",
-    prompt: "The mantle's light lets you move",
+    dice: t("Move your speed"),
+    rules: t("Your reaction: move up to your speed without provoking opportunity attacks."),
+    prompt: t("The mantle's light lets you move"),
     icon: { kind: "feature", key: MANTLE, family: null },
-    area: STRIDE,
+    area: { ...STRIDE, summary: t(STRIDE.summary) },
     intent: { card: "reaction", feature: MANTLE },
   });
-  return [gated(card, standingGate(sheet, turn, "reaction"), costGate("reaction", turn, sheet, MANTLE))];
+  return [gated(card, standingGate(sheet, turn, "reaction", t), costGate("reaction", turn, sheet, MANTLE, t, t(MANTLE)))];
 }

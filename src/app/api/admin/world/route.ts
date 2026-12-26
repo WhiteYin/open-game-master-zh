@@ -1,3 +1,4 @@
+import { requestT } from "@/lib/request-locale";
 import { isErrorResponse, requireAdmin } from "@/lib/admin-api";
 import {
   WorldArchiveError,
@@ -23,17 +24,17 @@ const worldSchema = z.object({
 // A device world in one file and back (src/lib/ops/world-archive.ts),
 // asked for by the apps' Settings. Only the apps' own worlds have it: a
 // server keeps its backups (/api/admin/backup).
-async function gate(): Promise<Response | null> {
+async function gate(request: Request): Promise<Response | null> {
   const admin = await requireAdmin();
   if (isErrorResponse(admin)) {
     return admin;
   }
-  return isDeviceWorld() ? null : Response.json({ error: "Not found." }, { status: 404 });
+  return isDeviceWorld() ? null : Response.json({ error: requestT(request)("Not found.") }, { status: 404 });
 }
 
 // What the export or the check is doing now, and its outcome once done.
-export async function GET() {
-  const refused = await gate();
+export async function GET(request: Request) {
+  const refused = await gate(request);
   if (refused) {
     return refused;
   }
@@ -45,13 +46,13 @@ export async function GET() {
 // with that name and the password the app keeps for the owner swaps it in;
 // "discard" drops whatever is staged.
 export async function POST(request: Request) {
-  const refused = await gate();
+  const refused = await gate(request);
   if (refused) {
     return refused;
   }
   const parsed = worldSchema.safeParse(await request.json().catch(() => ({})));
   if (!parsed.success) {
-    return Response.json({ error: "Unknown action." }, { status: 400 });
+    return Response.json({ error: requestT(request)("Unknown action.") }, { status: 400 });
   }
   const body = parsed.data;
   try {
@@ -69,10 +70,10 @@ export async function POST(request: Request) {
       await discardWorldTransfer();
       return Response.json({ ok: true });
     }
-    return Response.json({ error: "Unknown action." }, { status: 400 });
+    return Response.json({ error: requestT(request)("Unknown action.") }, { status: 400 });
   } catch (error) {
     return Response.json(
-      { error: error instanceof Error ? error.message : "The world transfer failed." },
+      { error: error instanceof Error ? error.message : requestT(request)("The world transfer failed.") },
       { status: error instanceof WorldArchiveError ? error.status : 500 },
     );
   }

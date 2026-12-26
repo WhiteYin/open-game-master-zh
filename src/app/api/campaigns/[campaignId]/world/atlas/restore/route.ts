@@ -1,3 +1,4 @@
+import { requestT } from "@/lib/request-locale";
 import { isErrorResponse, requireStoryAuthority } from "@/lib/campaign-api";
 import { restoreToAtlas } from "@/lib/db/atlas-edit";
 import { worldAnswerFor } from "@/lib/db/world-forge";
@@ -24,12 +25,12 @@ export async function POST(request: Request, { params }: { params: Promise<{ cam
   }
   const parsed = restoreSchema.safeParse(await request.json().catch(() => ({})));
   if (!parsed.success) {
-    return Response.json({ error: "Name the delete to undo." }, { status: 400 });
+    return Response.json({ error: requestT(request)("Name the delete to undo.") }, { status: 400 });
   }
   const raw = parsed.data;
   const token = typeof raw.undo === "string" ? raw.undo.trim().slice(0, 80) : "";
   if (!token) {
-    return Response.json({ error: "Name the delete to undo." }, { status: 400 });
+    return Response.json({ error: requestT(request)("Name the delete to undo.") }, { status: 400 });
   }
   const before = getWorldDoc(campaignId);
   const result = restoreToAtlas(campaignId, token);

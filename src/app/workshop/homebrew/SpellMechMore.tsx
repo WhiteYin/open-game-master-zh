@@ -133,7 +133,7 @@ export function AuraGroup({ mech, setMech }: MechProps) {
   const aura = sub(mech.aura);
   const set = (patch: Mech) => setMech({ aura: clean({ radiusFeet: 15, save: "wis", dice: "3d8", type: "radiant", halfOnSave: true, ...aura, ...patch, baseLevel: num(mech.level, 3) }) });
   return (
-    <MechGroup title={t("An aura around the caster")} summary={aura.dice ? `${num(aura.radiusFeet)} ft, ${String(aura.dice)} ${String(aura.type ?? "")}` : t("none", { context: "workshop.homebrew.hazard.none" })} open={Boolean(mech.aura)}>
+    <MechGroup title={t("An aura around the caster")} summary={aura.dice ? t("{value} ft, {value2} {value3}", { value: String(num(aura.radiusFeet)), value2: String(String(aura.dice)), value3: String(String(aura.type ?? "")) }) : t("none", { context: "workshop.homebrew.hazard.none" })} open={Boolean(mech.aura)}>
       <div className="col-span-2 flex items-end pb-1">
         <CheckField label={t("Damages enemies who start their turn in it")} checked={Boolean(mech.aura)} onChange={(on) => (on ? set({}) : setMech({ aura: undefined }))} />
       </div>

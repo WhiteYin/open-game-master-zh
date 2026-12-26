@@ -1,3 +1,4 @@
+import { requestT } from "@/lib/request-locale";
 import { z } from "zod";
 import { campaignCreationRefusal, canCreateCampaigns } from "@/lib/shared-host";
 import { currentUser, unauthorized } from "@/lib/auth";
@@ -69,7 +70,7 @@ export async function POST(request: Request) {
     return unauthorized();
   }
   if (user.mustChangePassword) {
-    return Response.json({ error: "Set a new password to continue." }, { status: 403 });
+    return Response.json({ error: requestT(request)("Set a new password to continue.") }, { status: 403 });
   }
   if (!canCreateCampaigns(user)) {
     return campaignCreationRefusal();
@@ -77,7 +78,7 @@ export async function POST(request: Request) {
 
   const parsed = createWorkshopSchema.safeParse(await request.json().catch(() => ({})));
   if (!parsed.success) {
-    return Response.json({ error: "Invalid workshop." }, { status: 400 });
+    return Response.json({ error: requestT(request)("Invalid workshop.") }, { status: 400 });
   }
 
   const workshop = createWorkshop(user.id, parsed.data);

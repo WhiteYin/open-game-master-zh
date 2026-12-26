@@ -1,3 +1,4 @@
+import { requestT } from "@/lib/request-locale";
 import { z } from "zod";
 import { currentUser, unauthorized } from "@/lib/auth";
 import { addonSupport } from "@/lib/addons/support";
@@ -26,7 +27,7 @@ export async function POST(request: Request) {
   if (!support.supported) return Response.json({ error: support.reason }, { status: 400 });
   const parsed = bodySchema.safeParse(await request.json().catch(() => ({})));
   if (!parsed.success) {
-    return Response.json({ error: "Send the file's name, type and size (up to 2 GB)." }, { status: 400 });
+    return Response.json({ error: requestT(request)("Send the file's name, type and size (up to 2 GB).") }, { status: 400 });
   }
   const upload = await beginUpload({ userId: user.id, ...parsed.data });
   return Response.json({ uploadId: upload.id, chunkBytes: UPLOAD_CHUNK_BYTES });

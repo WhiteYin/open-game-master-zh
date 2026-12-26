@@ -1,3 +1,4 @@
+import { requestT } from "@/lib/request-locale";
 import { z } from "zod";
 import { isErrorResponse, requireDm } from "@/lib/campaign-api";
 import {
@@ -43,12 +44,12 @@ export async function PATCH(
   // The id comes from the URL, so the campaign check is what stops one
   // table's id being used to edit another campaign's.
   if (!table || table.campaignId !== campaignId) {
-    return Response.json({ error: "No such table." }, { status: 404 });
+    return Response.json({ error: requestT(request)("No such table.") }, { status: 404 });
   }
   const { base, rest } = takeBase(await request.json().catch(() => ({})));
   const parsed = patchSchema.safeParse(rest);
   if (!parsed.success) {
-    return Response.json({ error: "Invalid edit." }, { status: 400 });
+    return Response.json({ error: requestT(request)("Invalid edit.") }, { status: 400 });
   }
   // A rewrite of the table (not a reset of what was drawn): in a shared
   // workshop one over another author's newer save is refused with theirs
@@ -59,7 +60,7 @@ export async function PATCH(
   if (parsed.data.name && tableNameTaken(campaignId, parsed.data.name, tableId)) {
     return Response.json(
       {
-        error: `Another table here is already called ${parsed.data.name}. Give this one a name of its own, so a row that says "@table: ${parsed.data.name}" knows which to roll.`,
+        error: requestT(request)("Another table here is already called {name}. Give this one a name of its own, so a row that says \"@table: {name2}\" knows which to roll.", { name: String(parsed.data.name), name2: String(parsed.data.name) }),
       },
       { status: 409 },
     );
@@ -69,7 +70,7 @@ export async function PATCH(
       ? undefined
       : parseRollTable(parsed.data.text).slice(0, TABLE_MAX_ENTRIES);
   if (entries && !entries.length) {
-    return Response.json({ error: "No rows found in that." }, { status: 400 });
+    return Response.json({ error: requestT(request)("No rows found in that.") }, { status: 400 });
   }
   // Checked as the table will be: its new name, its new rows, and the other
   // tables, so a rename that closes a loop is refused as an edit that does.
@@ -105,7 +106,7 @@ export async function DELETE(
   }
   const table = getRollTable(tableId);
   if (!table || table.campaignId !== campaignId) {
-    return Response.json({ error: "No such table." }, { status: 404 });
+    return Response.json({ error: requestT(_request)("No such table.") }, { status: 404 });
   }
   deleteRollTable(tableId);
   return Response.json({ ok: true });
