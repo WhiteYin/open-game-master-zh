@@ -13,14 +13,31 @@ node scripts/fetch-content-pack.mjs
 npm run fetch-model
 npm run fetch-model -- --language chinese
 
-# Keep type-checking on. The normal Next build uses Turbopack's disk cache.
-npm run build
+# Match compose.zh.yaml's smaller server bundle. Next retains both webpack's
+# filesystem cache and TypeScript's incremental state in .next/cache.
+npm run build -- --webpack
 
 # Keep the runner's caches, git checkout metadata and any runtime state out
 # of the image. These are the inputs read by the shared trim and runner stages.
-mkdir -p /out/{.next,node_modules,models,data/content}
-cp -a .next/standalone .next/static /out/.next/
+mkdir -p /out/{.next/standalone,node_modules,models,data/content}
+(
+  cd .next/standalone
+  # Tracing can pick up the whole checkout. Keep only the standalone runtime
+  # and leave the other OSes' native bindings out of the Docker transfer.
+  tar -cf - --exclude='.next/cache' \
+    --exclude='node_modules/onnxruntime-node/bin/napi-v6/darwin' \
+    --exclude='node_modules/onnxruntime-node/bin/napi-v6/win32' \
+    --exclude='node_modules/onnxruntime-node/bin/napi-v6/linux/arm64' \
+    --exclude='libonnxruntime_providers_cuda.so' \
+    --exclude='libonnxruntime_providers_tensorrt.so' \
+    .next node_modules server.js package.json |
+    tar -xf - -C /out/.next/standalone
+)
+cp LICENSE /out/.next/standalone/
+cp -a .next/static /out/.next/
 cp -a node_modules/zod /out/node_modules/
 cp -a models/embeddings /out/models/
 cp -a data/content/open5e.sqlite /out/data/content/
 cp -a public src scripts tsconfig.json /out/
+du -sh /out/.next/standalone/.next/server .next/cache
+du -sh /out
