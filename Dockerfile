@@ -12,7 +12,8 @@
 # instead, which pulls the patched Debian packages at build time.
 
 # --------------------------------------------------------------- dependencies
-FROM node:22.23.5-trixie-slim AS deps
+ARG SERVER_BUILD=compiled
+FROM node:22.23.5-trixie-slim AS tools
 WORKDIR /app
 
 # Toolchain for the two native modules, in case no prebuild matches the platform.
@@ -21,6 +22,9 @@ RUN apt-get update \
   && apt-get install -y --no-install-recommends python3 make g++ ca-certificates \
   && rm -rf /var/lib/apt/lists/*
 
+ENV ONNXRUNTIME_NODE_INSTALL=skip
+
+FROM tools AS deps
 COPY package.json package-lock.json ./
 # The postinstall hook runs this; copy it in before the rest of the source so
 # the install layer stays cached across ordinary code changes.
@@ -34,11 +38,10 @@ COPY scripts/lib/dice-textures.mjs ./scripts/lib/
 # embeds on the CPU only), and a timed-out download fails the whole install
 # (seen in CI, .github/workflows/linux-smoke.yml).
 # Its CPU binding ships in the package and is not affected.
-ENV ONNXRUNTIME_NODE_INSTALL=skip
 RUN npm ci
 
 # --------------------------------------------------------------------- build
-FROM deps AS build
+FROM deps AS compiled
 WORKDIR /app
 
 COPY . .
@@ -74,6 +77,13 @@ ARG OGM_LOW_MEMORY_BUILD=0
 RUN export DOCKER_BUILD=1 RAYON_NUM_THREADS=2 NODE_OPTIONS=--max-old-space-size=5120 ODM_BUILD_COMMIT ODM_BUILD_DESCRIBE OGM_LOW_MEMORY_BUILD; \
     if [ "$OGM_LOW_MEMORY_BUILD" = 1 ]; then npm run build -- --webpack; else npm run build; fi
 
+# CI runs the compiler inside the same tools image with its incremental cache
+# mounted from the runner. Only selected outputs enter the named build context.
+# Ordinary Docker/Compose builds use the compiled stage above.
+FROM tools AS prebuilt
+COPY --from=ci-output / /app/
+
+FROM ${SERVER_BUILD} AS build
 # Trim the standalone bundle here, not in the runner stage: deleting a file in a
 # later layer does not reclaim the bytes the earlier COPY already wrote.
 #
@@ -148,7 +158,7 @@ ENV ODM_BROKER_KEY=$ODM_BROKER_KEY
 COPY --from=build --chown=node:node /app/.next/standalone ./
 # Standalone bundles Zod into the routes. Maintenance scripts instead import
 # the schemas directly from src and need the package at its usual path.
-COPY --from=deps --chown=node:node /app/node_modules/zod ./node_modules/zod
+COPY --from=build --chown=node:node /app/node_modules/zod ./node_modules/zod
 COPY --from=build --chown=node:node /app/.next/static ./.next/static
 COPY --from=build --chown=node:node /app/public ./public
 

@@ -33,11 +33,40 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Build the Chinese server and Altare image
+      - name: Restore dependencies for this Linux toolchain
+        id: deps
+        uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5
+        with:
+          path: node_modules
+          key: altare-deps-v1-${{ runner.arch }}-${{ hashFiles('package.json', 'package-lock.json', 'Dockerfile', 'scripts/copy-dice-assets.mjs', 'scripts/lib/dice-textures.mjs') }}
+
+      - name: Restore incremental Next.js and TypeScript compilation
+        uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5
+        with:
+          path: .next/cache
+          key: altare-next-v1-${{ runner.arch }}-${{ hashFiles('package-lock.json', 'Dockerfile', 'next.config.ts', 'tsconfig.json') }}-${{ github.sha }}
+          restore-keys: |
+            altare-next-v1-${{ runner.arch }}-${{ hashFiles('package-lock.json', 'Dockerfile', 'next.config.ts', 'tsconfig.json') }}-
+
+      - name: Compile the Chinese server in the Docker toolchain
+        shell: bash
+        env:
+          DEPS_HIT: ${{ steps.deps.outputs.cache-hit }}
+        run: |
+          docker build --target tools --tag ogm-tools:ci .
+          mkdir -p "$RUNNER_TEMP/ci-output"
+          docker run --rm --user "$(id -u):$(id -g)" \
+            -v "$GITHUB_WORKSPACE:/app" -v "$RUNNER_TEMP/ci-output:/out" \
+            -e HOME=/tmp -e DEPS_HIT -e DOCKER_BUILD=1 -e NEXT_TELEMETRY_DISABLED=1 \
+            -e ODM_BUILD_COMMIT="$GITHUB_SHA" -e ODM_BUILD_DESCRIBE="${GITHUB_SHA:0:7}" \
+            -e RAYON_NUM_THREADS=4 -e NODE_OPTIONS=--max-old-space-size=6144 \
+            ogm-tools:ci bash deploy/altare/build-ci.sh
+
+      - name: Package the server and Altare image
         shell: bash
         run: |
-          # Reuse the offline edition's model, quantization and memory settings.
-          docker compose -f compose.zh.yaml build --build-arg ODM_BUILD_COMMIT="$GITHUB_SHA" game
+          docker build --build-context "ci-output=$RUNNER_TEMP/ci-output" \
+            --build-arg SERVER_BUILD=prebuilt --tag ogm-zh:local .
           # A retry gets its own tag too. Never move a running table's tag.
           image="$REGISTRY_IMAGE:main-${GITHUB_RUN_NUMBER}.${GITHUB_RUN_ATTEMPT}-${GITHUB_SHA:0:12}"
           docker build --network=none --pull=false \
