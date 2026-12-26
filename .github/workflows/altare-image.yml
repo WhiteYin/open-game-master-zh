@@ -1,0 +1,66 @@
+name: Altare image
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  image:
+    if: github.repository == 'WhiteYin/open-game-master-zh' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      DOCKER_DEFAULT_PLATFORM: linux/amd64
+      REGISTRY_IMAGE: ghcr.io/whiteyin/ogm-zh-altare-ci
+    steps:
+      - name: Check out the exact commit
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+
+      - name: Build the Chinese server and Altare image
+        shell: bash
+        run: |
+          # Reuse the offline edition's model, quantization and memory settings.
+          docker compose -f compose.zh.yaml build --build-arg ODM_BUILD_COMMIT="$GITHUB_SHA" game
+          # A retry gets its own tag too. Never move a running table's tag.
+          image="$REGISTRY_IMAGE:main-${GITHUB_RUN_NUMBER}.${GITHUB_RUN_ATTEMPT}-${GITHUB_SHA:0:12}"
+          docker build --network=none --pull=false \
+            --build-arg GAME_IMAGE=ogm-zh:local \
+            --label "org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" \
+            --label "org.opencontainers.image.revision=$GITHUB_SHA" \
+            --tag "$image" deploy/altare
+          echo "IMAGE=$image" >> "$GITHUB_ENV"
+
+      - name: Check offline Chinese model, startup and persistent storage
+        shell: bash
+        run: |
+          test "$(docker image inspect --format '{{.Os}}/{{.Architecture}}' "$IMAGE")" = linux/amd64
+          docker run --rm --pull=never --network=none --memory=4g --cpus=1.25 \
+            --entrypoint node "$IMAGE" scripts/fetch-embedding-model.mjs --language chinese
+          node deploy/altare/smoke.mjs "$IMAGE"
+
+      - name: Publish the tested image to GHCR
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          export DOCKER_CONFIG="$RUNNER_TEMP/altare-docker"
+          mkdir -m 700 -p "$DOCKER_CONFIG"
+          trap 'docker logout ghcr.io >/dev/null' EXIT
+          printf '%s' "$GH_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+          docker push "$IMAGE"
+          {
+            echo '### Altare 手动更新'
+            echo
+            echo '镜像已通过离线模型、两次启动和持久化检查。此流程不会更新线上应用。'
+            echo
+            printf '\x60%s\x60\n' "$IMAGE"
+            echo
+            echo '如需更新，请先备份 /persist，保留端口 3005、数据目录 /persist 和原有变量，关闭自动更新。'
+          } >> "$GITHUB_STEP_SUMMARY"

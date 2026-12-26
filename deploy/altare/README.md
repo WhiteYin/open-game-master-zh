@@ -2,7 +2,20 @@
 
 使用一个 Docker App，HTTPS 由平台提供。无需 Caddy，也不用申请额外端口。
 
-## 本地准备
+## 从 GitHub 构建
+
+推送到 `WhiteYin/open-game-master-zh` 的 `main` 分支后，[Altare image](https://github.com/WhiteYin/open-game-master-zh/actions/workflows/altare-image.yml) 会在 GitHub 上构建 `linux/amd64` 镜像。也可以打开该页面，选择 **Run workflow → main** 重新构建。
+
+工作流通过 `compose.zh.yaml` 构建中文基础镜像，再加上本目录的启动脚本。它在断网容器里加载中文向量模型，用同一临时卷启动两次，检查健康接口、数据库密钥和持久化文件。检查通过后，工作流使用 GitHub 临时令牌发布到私有镜像包 `ghcr.io/whiteyin/ogm-zh-altare-ci`。不需要在仓库里设置 DeepSeek 密钥、Altare 令牌或数据库密钥。
+
+## 手动更新已有应用
+
+1. 在成功的 **Altare image** 运行摘要中复制完整镜像地址。标签包含运行序号、重试次数和提交号，每次构建都会生成新标签。工作流不会覆盖旧标签，也不会调用 Altare。
+2. 选择空闲时间，记下当前镜像地址，备份整个 `/persist`，包括 `data/.db-key`。如果通过环境变量提供数据库密钥，请保留原值。更新会短暂停服。
+3. 打开现有 Docker App 的 **Settings → Image**，保持 **Update automatically** 关闭。仅替换镜像地址，沿用端口 `3005`、数据目录 `/persist`、启动命令和环境变量。私有仓库使用有权读取新包的 GitHub 用户名及具有 `read:packages` 权限的只读令牌。
+4. 确认应用启动后，检查 `/api/health` 返回 200，并登录确认角色、战役和上传文件仍在。若意外进入首次设置向导，请先检查数据目录和密钥。需要回退时，使用旧镜像和升级前对应的备份。
+
+## 可选的本地构建
 
 在项目根目录执行。需要本机已有中文离线包中的 `ogm-zh:local` 镜像。
 如果还没有，可在解开离线包后运行 `docker load -i ogm-zh-image.tar`。
@@ -16,7 +29,7 @@ node deploy/altare/smoke.mjs
 
 ## 创建应用
 
-只在确认上传后，将镜像推送到自己的私有镜像仓库。选择新包名并确认可见性为私有。
+使用上面工作流生成的完整镜像地址。如采用本地构建，请先将镜像推送到自己的私有镜像仓库并确认可见性。
 按 [Altare Docker Apps 文档](https://docs.altare.gg/apps/docker) 在 Apps → New app → Docker image 中配置。
 
 | 字段 | 建议值 |
