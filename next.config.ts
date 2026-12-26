@@ -188,7 +188,10 @@ const nextConfig: NextConfig = {
         // notice has to travel with every copy: the image's /app and the
         // apps' server payload (whose prune keeps it) both start from here.
         outputFileTracingIncludes: {
-          "/*": [
+          // Altare ships one standalone tree. Attach the shared files to
+          // one always-present Node route instead of globbing them for
+          // hundreds of routes. Keep per-route traces for other targets.
+          [process.env.ALTARE_CI === "1" ? "/api/health" : "/*"]: [
             "src/lib/content/reading-zh/books/*.json",
             "node_modules/better-sqlite3-multiple-ciphers/**/*",
             "node_modules/onnxruntime-node/package.json",

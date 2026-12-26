@@ -37,7 +37,7 @@ jobs:
         id: runtime
         shell: bash
         run: |
-          node_version=$(sed -nE 's/^FROM node:([0-9.]+)-.* AS runner$/\1/p' Dockerfile)
+          node_version=$(sed -nE 's/^FROM node:([0-9.]+)-.* AS runtime-base$/\1/p' Dockerfile)
           [[ "$node_version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
           echo "node=$node_version" >> "$GITHUB_OUTPUT"
 
@@ -58,25 +58,28 @@ jobs:
         uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5
         with:
           path: ${{ runner.temp }}/build-src/.next/cache
-          key: altare-next-webpack-ubuntu24-${{ runner.arch }}-${{ steps.runtime.outputs.node }}-${{ hashFiles('package-lock.json', 'next.config.ts', 'tsconfig.json') }}-${{ github.sha }}
+          key: altare-next-turbo-ubuntu24-${{ runner.arch }}-${{ steps.runtime.outputs.node }}-${{ hashFiles('package-lock.json', 'next.config.ts', 'tsconfig.json') }}-${{ github.sha }}
           restore-keys: |
-            altare-next-webpack-ubuntu24-${{ runner.arch }}-${{ steps.runtime.outputs.node }}-${{ hashFiles('package-lock.json', 'next.config.ts', 'tsconfig.json') }}-
+            altare-next-turbo-ubuntu24-${{ runner.arch }}-${{ steps.runtime.outputs.node }}-${{ hashFiles('package-lock.json', 'next.config.ts', 'tsconfig.json') }}-
 
       - name: Compile the Chinese server on Linux
         shell: bash
         env:
           DEPS_HIT: ${{ steps.deps.outputs.cache-hit }}
         run: |
-          # Next treats Docker filesystems as ephemeral. On the runner its
-          # webpack metadata persists between builds along with .next/cache.
+          # Populate this runner's BuildKit cache while Next compiles. The
+          # final build uses the same target and checks it again on a miss.
+          docker build --target runtime-base . &
+          base_pid=$!
           mkdir -p "$RUNNER_TEMP/build-src"
           git archive "$GITHUB_SHA" | tar -xf - -C "$RUNNER_TEMP/build-src"
           cd "$RUNNER_TEMP/build-src"
           env -i PATH="$PATH" HOME="$HOME" CI=true DEPS_HIT="$DEPS_HIT" \
-            DOCKER_BUILD=1 NEXT_TELEMETRY_DISABLED=1 ONNXRUNTIME_NODE_INSTALL=skip \
+            DOCKER_BUILD=1 ALTARE_CI=1 NEXT_TELEMETRY_DISABLED=1 ONNXRUNTIME_NODE_INSTALL=skip \
             ODM_BUILD_COMMIT="$GITHUB_SHA" ODM_BUILD_DESCRIBE="${GITHUB_SHA:0:7}" \
             RAYON_NUM_THREADS=4 NODE_OPTIONS=--max-old-space-size=6144 OGM_LOW_MEMORY_BUILD=1 \
             bash deploy/altare/build-ci.sh "$RUNNER_TEMP/ci-output"
+          wait "$base_pid"
 
       - name: Package the server and Altare image
         shell: bash

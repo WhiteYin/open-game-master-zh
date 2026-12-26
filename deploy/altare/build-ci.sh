@@ -14,9 +14,16 @@ node scripts/fetch-content-pack.mjs
 npm run fetch-model
 npm run fetch-model -- --language chinese
 
-# Match compose.zh.yaml's smaller server bundle. Next retains both webpack's
-# filesystem cache and TypeScript's incremental state in .next/cache.
-npm run build -- --webpack
+# Use Next's native incremental compiler and retain its type checks.
+npm run build -- --turbopack
+
+# Shared native files are traced once for the entire standalone image.
+runtime=.next/standalone/node_modules
+test -f "$runtime/better-sqlite3-multiple-ciphers/build/Release/better_sqlite3.node"
+test -x "$runtime/mediasoup/worker/out/Release/mediasoup-worker"
+test -f "$runtime/onnxruntime-node/bin/napi-v6/linux/x64/onnxruntime_binding.node"
+test -d "$runtime/@jsquash"
+test -d "$runtime/wasm-feature-detect"
 
 # Keep the runner's caches, git checkout metadata and any runtime state out
 # of the image. These are the inputs read by the shared trim and runner stages.

@@ -132,7 +132,7 @@ RUN set -eu; \
     done
 
 # -------------------------------------------------------------------- runner
-FROM node:22.23.5-trixie-slim AS runner
+FROM node:22.23.5-trixie-slim AS runtime-base
 WORKDIR /app
 
 # The patched Debian packages, as in the deps stage, plus the system CA
@@ -153,6 +153,7 @@ RUN apt-get update \
 ARG AGENT_PROGRAMS=""
 RUN if [ -n "$AGENT_PROGRAMS" ]; then npm install -g $AGENT_PROGRAMS && npm cache clean --force; fi
 
+FROM runtime-base AS runner
 ENV NODE_ENV=production \
     NEXT_TELEMETRY_DISABLED=1 \
     HOSTNAME=0.0.0.0 \
