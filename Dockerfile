@@ -77,10 +77,10 @@ ARG OGM_LOW_MEMORY_BUILD=0
 RUN export DOCKER_BUILD=1 RAYON_NUM_THREADS=2 NODE_OPTIONS=--max-old-space-size=5120 ODM_BUILD_COMMIT ODM_BUILD_DESCRIBE OGM_LOW_MEMORY_BUILD; \
     if [ "$OGM_LOW_MEMORY_BUILD" = 1 ]; then npm run build -- --webpack; else npm run build; fi
 
-# CI runs the compiler inside the same tools image with its incremental cache
-# mounted from the runner. Only selected outputs enter the named build context.
-# Ordinary Docker/Compose builds use the compiled stage above.
-FROM tools AS prebuilt
+# The Linux runner compiles with the same Node release. Only selected outputs
+# enter the named context. Ordinary Compose builds use the compiled stage.
+FROM node:22.23.5-trixie-slim AS prebuilt
+WORKDIR /app
 COPY --from=ci-output / /app/
 
 FROM ${SERVER_BUILD} AS build

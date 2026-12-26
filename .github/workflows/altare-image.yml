@@ -33,35 +33,50 @@ jobs:
         with:
           persist-credentials: false
 
+      - name: Select the runtime's Node version
+        id: runtime
+        shell: bash
+        run: |
+          node_version=$(sed -nE 's/^FROM node:([0-9.]+)-.* AS runner$/\1/p' Dockerfile)
+          [[ "$node_version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          echo "node=$node_version" >> "$GITHUB_OUTPUT"
+
+      - name: Set up Node
+        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: ${{ steps.runtime.outputs.node }}
+          package-manager-cache: false
+
       - name: Restore dependencies for this Linux toolchain
         id: deps
         uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5
         with:
-          path: node_modules
-          key: altare-deps-v1-${{ runner.arch }}-${{ hashFiles('package.json', 'package-lock.json', 'Dockerfile', 'scripts/copy-dice-assets.mjs', 'scripts/lib/dice-textures.mjs') }}
+          path: ${{ runner.temp }}/build-src/node_modules
+          key: altare-deps-ubuntu24-${{ runner.arch }}-${{ steps.runtime.outputs.node }}-${{ hashFiles('package.json', 'package-lock.json', 'scripts/copy-dice-assets.mjs', 'scripts/lib/dice-textures.mjs') }}
 
       - name: Restore incremental Next.js and TypeScript compilation
         uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5
         with:
-          path: .next/cache
-          key: altare-next-webpack-v1-${{ runner.arch }}-${{ hashFiles('package-lock.json', 'Dockerfile', 'next.config.ts', 'tsconfig.json') }}-${{ github.sha }}
+          path: ${{ runner.temp }}/build-src/.next/cache
+          key: altare-next-webpack-ubuntu24-${{ runner.arch }}-${{ steps.runtime.outputs.node }}-${{ hashFiles('package-lock.json', 'next.config.ts', 'tsconfig.json') }}-${{ github.sha }}
           restore-keys: |
-            altare-next-webpack-v1-${{ runner.arch }}-${{ hashFiles('package-lock.json', 'Dockerfile', 'next.config.ts', 'tsconfig.json') }}-
+            altare-next-webpack-ubuntu24-${{ runner.arch }}-${{ steps.runtime.outputs.node }}-${{ hashFiles('package-lock.json', 'next.config.ts', 'tsconfig.json') }}-
 
-      - name: Compile the Chinese server in the Docker toolchain
+      - name: Compile the Chinese server on Linux
         shell: bash
         env:
           DEPS_HIT: ${{ steps.deps.outputs.cache-hit }}
         run: |
-          docker build --target tools --tag ogm-tools:ci .
-          mkdir -p "$RUNNER_TEMP/ci-output"
-          docker run --rm --user "$(id -u):$(id -g)" \
-            -v "$GITHUB_WORKSPACE:/app" -v "$RUNNER_TEMP/ci-output:/out" \
-            --tmpfs /app/.git:ro --tmpfs /app/.github:ro \
-            -e HOME=/tmp -e DEPS_HIT -e DOCKER_BUILD=1 -e NEXT_TELEMETRY_DISABLED=1 \
-            -e ODM_BUILD_COMMIT="$GITHUB_SHA" -e ODM_BUILD_DESCRIBE="${GITHUB_SHA:0:7}" \
-            -e RAYON_NUM_THREADS=4 -e NODE_OPTIONS=--max-old-space-size=6144 -e OGM_LOW_MEMORY_BUILD=1 \
-            ogm-tools:ci bash deploy/altare/build-ci.sh
+          # Next treats Docker filesystems as ephemeral. On the runner its
+          # webpack metadata persists between builds along with .next/cache.
+          mkdir -p "$RUNNER_TEMP/build-src"
+          git archive "$GITHUB_SHA" | tar -xf - -C "$RUNNER_TEMP/build-src"
+          cd "$RUNNER_TEMP/build-src"
+          env -i PATH="$PATH" HOME="$HOME" CI=true DEPS_HIT="$DEPS_HIT" \
+            DOCKER_BUILD=1 NEXT_TELEMETRY_DISABLED=1 ONNXRUNTIME_NODE_INSTALL=skip \
+            ODM_BUILD_COMMIT="$GITHUB_SHA" ODM_BUILD_DESCRIBE="${GITHUB_SHA:0:7}" \
+            RAYON_NUM_THREADS=4 NODE_OPTIONS=--max-old-space-size=6144 OGM_LOW_MEMORY_BUILD=1 \
+            bash deploy/altare/build-ci.sh "$RUNNER_TEMP/ci-output"
 
       - name: Package the server and Altare image
         shell: bash

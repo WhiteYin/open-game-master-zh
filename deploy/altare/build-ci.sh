@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
-# Runs inside the Dockerfile's tools stage on a fresh GitHub runner.
+# Runs in an isolated archive of the commit on a fresh Linux runner.
 set -euo pipefail
-cd /app
+out=${1:?A fresh output directory is required}
+[[ "$out" = /* && ! -e "$out" ]]
 if [[ "${DEPS_HIT:-}" != true || ! -x node_modules/.bin/next ]]; then
   npm ci --no-fund --no-audit
 else
@@ -19,7 +20,7 @@ npm run build -- --webpack
 
 # Keep the runner's caches, git checkout metadata and any runtime state out
 # of the image. These are the inputs read by the shared trim and runner stages.
-mkdir -p /out/{.next/standalone,node_modules,models,data/content}
+mkdir -p "$out"/{.next/standalone,node_modules,models,data/content}
 (
   cd .next/standalone
   # Tracing can pick up the whole checkout. Keep only the standalone runtime
@@ -31,13 +32,30 @@ mkdir -p /out/{.next/standalone,node_modules,models,data/content}
     --exclude='libonnxruntime_providers_cuda.so' \
     --exclude='libonnxruntime_providers_tensorrt.so' \
     .next node_modules server.js package.json |
-    tar -xf - -C /out/.next/standalone
+    tar -xf - -C "$out/.next/standalone"
 )
-cp LICENSE /out/.next/standalone/
-cp -a .next/static /out/.next/
-cp -a node_modules/zod /out/node_modules/
-cp -a models/embeddings /out/models/
-cp -a data/content/open5e.sqlite /out/data/content/
-cp -a public src scripts tsconfig.json /out/
-du -sh /out/.next/standalone/.next/server .next/cache
-du -sh /out
+cp LICENSE "$out/.next/standalone/"
+cp -a .next/static "$out/.next/"
+cp -a node_modules/zod "$out/node_modules/"
+cp -a models/embeddings "$out/models/"
+cp -a data/content/open5e.sqlite "$out/data/content/"
+cp -a public src scripts tsconfig.json "$out/"
+
+# GHCR identifies layers by bytes including timestamps. Preserve the previous
+# timestamp only when the whole payload is identical, including file modes.
+# Changed public assets must get a fresh Last-Modified time.
+stamps="$PWD/.next/cache/altare-layers"
+mkdir -p "$stamps"
+for layer in public models/embeddings data/content src scripts; do
+  state="$stamps/${layer//\//-}"
+  digest=$(tar -C "$out" --sort=name --mtime=@0 --owner=0 --group=0 -cf - "$layer" | sha256sum | cut -d' ' -f1)
+  if [[ -f "$state" ]] && read -r previous stamp < "$state" && [[ "$digest" == "$previous" && "$stamp" =~ ^[0-9]+$ ]]; then
+    echo "Reusing timestamps for $layer"
+  else
+    stamp=$(date +%s)
+    echo "$digest $stamp" > "$state"
+  fi
+  find "$out/$layer" -exec touch -h -d "@$stamp" {} +
+done
+du -sh "$out/.next/standalone/.next/server" .next/cache
+du -sh "$out"
