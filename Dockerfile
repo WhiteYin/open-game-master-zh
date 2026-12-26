@@ -160,11 +160,19 @@ COPY --from=build --chown=node:node /app/.next/standalone ./
 # the schemas directly from src and need the package at its usual path.
 COPY --from=build --chown=node:node /app/node_modules/zod ./node_modules/zod
 COPY --from=build --chown=node:node /app/.next/static ./.next/static
-COPY --from=build --chown=node:node /app/public ./public
+
+# Each large payload gets its own layer. A plain COPY also records the
+# current timestamp of its parent directory, changing the layer digest
+# on every runner. Preserve the staged directory time on those parents
+# too. Ownership is set in the same layer as the copy.
+RUN --mount=type=bind,from=build,source=/app/public,target=/payload \
+    cp -aT /payload ./public && chown -R node:node ./public && touch -r /payload .
 
 # The embedding cache directory is hard-coded to <cwd>/models/embeddings in
 # src/lib/embeddings.ts, so it has to live here and must not be a mount point.
-COPY --from=build --chown=node:node /app/models/embeddings ./models/embeddings
+RUN --mount=type=bind,from=build,source=/app/models/embeddings,target=/payload \
+    mkdir -p models && cp -aT /payload ./models/embeddings \
+    && chown -R node:node ./models/embeddings && touch -r /payload models .
 
 # The content pack lives outside /app/data so the data volume cannot hide it.
 COPY --from=build --chown=node:node /app/data/content/open5e.sqlite ./content/open5e.sqlite
