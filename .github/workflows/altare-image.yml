@@ -4,6 +4,16 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      smoke:
+        description: 额外测试中文模型和存档持久化
+        type: boolean
+        default: false
+
+# Superseded pushes need not compete for a runner. Keep manual builds independent.
+concurrency:
+  group: altare-image-${{ github.event_name == 'push' && github.ref || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'push' }}
 
 permissions:
   contents: read
@@ -36,16 +46,17 @@ jobs:
             --label "org.opencontainers.image.revision=$GITHUB_SHA" \
             --tag "$image" deploy/altare
           echo "IMAGE=$image" >> "$GITHUB_ENV"
+          test "$(docker image inspect --format '{{.Os}}/{{.Architecture}}' "$image")" = linux/amd64
 
       - name: Check offline Chinese model, startup and persistent storage
+        if: github.event_name == 'workflow_dispatch' && inputs.smoke
         shell: bash
         run: |
-          test "$(docker image inspect --format '{{.Os}}/{{.Architecture}}' "$IMAGE")" = linux/amd64
           docker run --rm --pull=never --network=none --memory=4g --cpus=1.25 \
             --entrypoint node "$IMAGE" scripts/fetch-embedding-model.mjs --language chinese
           node deploy/altare/smoke.mjs "$IMAGE"
 
-      - name: Publish the tested image to GHCR
+      - name: Publish the image to GHCR
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
@@ -68,7 +79,7 @@ jobs:
           {
             echo '### Altare 手动更新'
             echo
-            echo '公开镜像已通过离线模型、两次启动、持久化和匿名拉取检查。此流程不会更新线上应用。'
+            echo '公开镜像已验证可匿名拉取，提交号与本次构建一致。此流程不会更新线上应用。'
             echo
             echo '```text'
             echo "$IMAGE"

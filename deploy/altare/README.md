@@ -6,7 +6,9 @@
 
 推送到 `WhiteYin/open-game-master-zh` 的 `main` 分支后，[Altare image](https://github.com/WhiteYin/open-game-master-zh/actions/workflows/altare-image.yml) 会在 GitHub 上构建 `linux/amd64` 镜像。也可以打开该页面，选择 **Run workflow → main** 重新构建。
 
-工作流通过 `compose.zh.yaml` 构建中文基础镜像，再加上本目录的启动脚本。它在断网容器里加载中文向量模型，用同一临时卷启动两次，检查健康接口、数据库密钥和持久化文件。检查通过后，工作流使用 GitHub 临时令牌发布到[公开镜像包](https://github.com/users/WhiteYin/packages/container/package/ogm-zh-altare-ci)，然后匿名拉取并核对提交号。不需要在仓库里设置 DeepSeek 密钥、Altare 令牌或数据库密钥。
+工作流通过 `compose.zh.yaml` 构建中文基础镜像，再加上本目录的启动脚本。它使用 GitHub 临时令牌发布到[公开镜像包](https://github.com/users/WhiteYin/packages/container/package/ogm-zh-altare-ci)，然后匿名拉取并核对提交号。不需要在仓库里设置 DeepSeek 密钥、Altare 令牌或数据库密钥。连续推送时，新的自动构建会取消尚未完成的旧自动构建。
+
+自动打包跳过冒烟测试。需要验证存档升级时，手动运行 **Altare image** 并勾选「额外测试中文模型和存档持久化」。这会在发布前离线加载中文模型，用同一临时卷启动两次，检查健康接口、数据库密钥和持久化文件。**Linux smoke** 和 **Windows smoke** 也只在各自页面手动运行。
 
 ## 手动更新已有应用
 

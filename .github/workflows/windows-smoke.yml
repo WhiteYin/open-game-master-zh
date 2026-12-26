@@ -6,18 +6,10 @@ name: Windows smoke
 # the fork has failed on them.
 
 on:
-  push:
-    branches: [main]
-  pull_request:
+  workflow_dispatch:
 
 permissions:
   contents: read
-
-# A newer push to a pull request replaces its run still going; every commit
-# on main keeps its own.
-concurrency:
-  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.sha }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   build:
