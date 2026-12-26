@@ -220,3 +220,16 @@ HEALTHCHECK --interval=30s --timeout=5s --start-period=45s --retries=3 \
 
 ENTRYPOINT ["/app/scripts/docker-entrypoint.sh"]
 CMD ["node", "server.js"]
+
+# Only CI splits the large generated server chunks out of the main context.
+# The resulting paths must match the standalone tree byte-for-byte.
+FROM runner AS ci-runner
+COPY --link --from=ci-chunks --chown=node:node /0/ /app/.next/server/chunks/
+COPY --link --from=ci-chunks --chown=node:node /1/ /app/.next/server/chunks/
+COPY --link --from=ci-chunks --chown=node:node /2/ /app/.next/server/chunks/
+COPY --link --from=ci-chunks --chown=node:node /3/ /app/.next/server/chunks/
+RUN --mount=type=bind,from=ci-chunks,source=/SHA256SUMS,target=/tmp/SHA256SUMS \
+    cd .next/server/chunks && sha256sum --quiet -c /tmp/SHA256SUMS
+
+# Local builds already contain every chunk in the original standalone tree.
+FROM runner AS standalone

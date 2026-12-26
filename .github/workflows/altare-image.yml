@@ -84,7 +84,8 @@ jobs:
       - name: Package the server and Altare image
         shell: bash
         run: |
-          docker build --build-context "ci-output=$RUNNER_TEMP/ci-output" \
+          docker build --target ci-runner --build-context "ci-output=$RUNNER_TEMP/ci-output" \
+            --build-context "ci-chunks=$RUNNER_TEMP/ci-output-chunks" \
             --build-arg SERVER_BUILD=prebuilt --tag ogm-zh:local .
           # A retry gets its own tag too. Never move a running table's tag.
           image="$REGISTRY_IMAGE:main-${GITHUB_RUN_NUMBER}.${GITHUB_RUN_ATTEMPT}-${GITHUB_SHA:0:12}"

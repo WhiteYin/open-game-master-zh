@@ -50,6 +50,31 @@ cp -a models/embeddings "$out/models/"
 cp -a data/content/open5e.sqlite "$out/data/content/"
 cp -a public src scripts tsconfig.json "$out/"
 
+# The server chunks alone can exceed a GiB. Move them on the same filesystem
+# into four independent layers so Docker can compress and push them in parallel.
+# Keep paths relative to chunks/ and verify the reassembled files in the image.
+parts="$out-chunks"
+mkdir "$parts"
+mkdir "$parts"/{0,1,2,3}
+(
+  cd "$out/.next/standalone/.next/server/chunks"
+  find . -type f -print0 | sort -z | xargs -0 -r sha256sum --binary > "$parts/SHA256SUMS"
+  test -s "$parts/SHA256SUMS"
+  node --input-type=module - "$parts" <<'JS'
+import { mkdirSync, readFileSync, renameSync } from 'node:fs'
+import { dirname, join } from 'node:path'
+const parts = process.argv[2]
+for (const line of readFileSync(join(parts, 'SHA256SUMS'), 'utf8').trimEnd().split('\n')) {
+  if (!/^[0-9a-f]{64} \*\.\//.test(line)) throw new Error('Unexpected chunk path')
+  const relative = line.slice(66)
+  const bucket = parseInt(line[0], 16) % 4
+  const target = join(parts, String(bucket), relative)
+  mkdirSync(dirname(target), { recursive: true })
+  renameSync(relative, target)
+}
+JS
+)
+
 # GHCR identifies layers by bytes including timestamps. Preserve the previous
 # timestamp only when the whole payload is identical, including file modes.
 # Changed public assets must get a fresh Last-Modified time.
@@ -67,4 +92,4 @@ for layer in public models/embeddings data/content src scripts; do
   find "$out/$layer" -exec touch -h -d "@$stamp" {} +
 done
 du -sh "$out/.next/standalone/.next/server" .next/cache
-du -sh "$out"
+du -sh "$out" "$parts"/[0-3]

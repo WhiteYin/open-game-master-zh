@@ -18,6 +18,7 @@ GitHub Actions 分开缓存依赖和编译结果。首次运行或缓存被淘�
 - `altare-next-turbo-` 缓存 `.next/cache`。不同提交可以复用相同工具链和配置下的 Turbopack 和 TypeScript 增量编译结果。每次构建仍执行 `next build --turbopack` 和类型检查。更新锁文件、Node.js、`next.config.ts` 或 `tsconfig.json` 后，首次构建需要重新生成编译缓存。
 - Altare 的所有路由共用一个服务目录。只需在 `/api/health` 的文件清单中加入一次共享依赖。打包前会检查数据库、语音、嵌入模型和图片处理所需的运行文件。
 - 发布前会核对静态资源、模型、规则库、源码和脚本的内容。未变化的目录沿用上次的文件时间，便于 GHCR 复用已上传的镜像层。
+- CI 将服务端生成的 JavaScript 分成四层，让 Docker 并行压缩和上传。镜像内的路径保持不变，发布前逐文件校验 SHA-256。本地 Compose 仍使用完整的服务目录。
 
 可在 [Actions 缓存列表](https://github.com/WhiteYin/open-game-master-zh/actions/caches) 查看缓存大小。排查缓存问题时，只清除相关前缀的条目，再手动构建。编译使用 `git archive` 导出的源码，提交号由 Actions 传入。`.git` 和构建缓存不进入发布镜像或 Altare 存档目录。本地 Compose 仍可独立构建。
 
