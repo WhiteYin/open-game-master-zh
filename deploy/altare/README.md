@@ -22,7 +22,17 @@ GitHub Actions 分开缓存依赖和编译结果。首次运行或缓存被淘�
 
 可在 [Actions 缓存列表](https://github.com/WhiteYin/open-game-master-zh/actions/caches) 查看缓存大小。排查缓存问题时，只清除相关前缀的条目，再手动构建。编译使用 `git archive` 导出的源码，提交号由 Actions 传入。`.git` 和构建缓存不进入发布镜像或 Altare 存档目录。本地 Compose 仍可独立构建。
 
-## 手动更新已有应用
+## 在 Altare 开启自动更新
+
+每次构建都会生成独立版本，格式为 `main-运行序号.尝试次数-提交号前12位`。只有推送至 `main` 的首次构建成功，独立版本通过匿名拉取和提交号校验，并且发布时仍是分支最新提交，才会把同一份镜像标记为 `latest`。发布任务串行执行，再匿名拉取 `latest` 核对镜像摘要。手动构建和重跑仅发布独立版本。如需自动发布修复，请向 `main` 推送新提交。
+
+1. 确认 [Actions](https://github.com/WhiteYin/open-game-master-zh/actions/workflows/altare-image.yml) 运行摘要显示 **latest 已更新并通过匿名拉取校验**。记下当前版本，在空闲时备份整个 `/persist`，包括 `data/.db-key`。使用环境变量提供数据库密钥时保留原值。
+2. 打开现有 Docker App 的 **Settings → Image**，填写 `ghcr.io/whiteyin/ogm-zh-altare-ci:latest`，关闭 **Private registry**，开启 **Update automatically**。
+3. 保留端口 `3005`、数据目录 `/persist`、原有启动命令和环境变量。保存会重新部署，更新期间会短暂离线。检查 `/api/health` 和已有战役。
+
+[Altare 每 15 分钟检查一次标签](https://docs.altare.gg/apps/docker)，发现变化会重新部署。工作流仅向 GHCR 发布镜像，应用设置由你在 Altare 管理。开团期间如需避免中断，可先关闭自动更新。
+
+## 固定版本或回滚
 
 1. 在成功的 **Altare image** 运行摘要中复制完整镜像地址。标签包含运行序号、重试次数和提交号，每次构建都会生成新标签。工作流不会覆盖旧标签，也不会调用 Altare。
 2. 选择空闲时间，记下当前镜像地址，备份整个 `/persist`，包括 `data/.db-key`。如果通过环境变量提供数据库密钥，请保留原值。更新会短暂停服。

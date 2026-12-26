@@ -10,10 +10,8 @@ on:
         type: boolean
         default: false
 
-# Superseded pushes need not compete for a runner. Keep manual builds independent.
-concurrency:
-  group: altare-image-${{ github.event_name == 'push' && github.ref || github.run_id }}
-  cancel-in-progress: ${{ github.event_name == 'push' }}
+env:
+  REGISTRY_IMAGE: ghcr.io/whiteyin/ogm-zh-altare-ci
 
 permissions:
   contents: read
@@ -22,11 +20,17 @@ permissions:
 jobs:
   image:
     if: github.repository == 'WhiteYin/open-game-master-zh' && github.ref == 'refs/heads/main'
+    # An old rerun must not cancel a new push or an ongoing tag update.
+    concurrency:
+      group: altare-compile-${{ github.event_name == 'push' && github.run_attempt == '1' && github.ref || github.run_id }}
+      cancel-in-progress: ${{ github.event_name == 'push' && github.run_attempt == '1' }}
+    outputs:
+      digest: ${{ steps.verified.outputs.digest }}
+      image: ${{ steps.verified.outputs.image }}
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     env:
       DOCKER_DEFAULT_PLATFORM: linux/amd64
-      REGISTRY_IMAGE: ghcr.io/whiteyin/ogm-zh-altare-ci
     steps:
       - name: Check out the exact commit
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
@@ -116,7 +120,8 @@ jobs:
           printf '%s' "$GH_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
           docker push "$IMAGE"
 
-      - name: Verify anonymous pull and show the manual update address
+      - name: Verify anonymous pull and revision of the versioned image
+        id: verified
         shell: bash
         run: |
           # Use a separate empty config so the publishing login cannot mask a private image.
@@ -125,14 +130,70 @@ jobs:
           pull_image() { docker pull --quiet --platform linux/amd64 "$IMAGE"; }
           pull_image || (sleep 5 && pull_image) || (sleep 15 && pull_image)
           test "$(docker image inspect --format '{{index .Config.Labels "org.opencontainers.image.revision"}}' "$IMAGE")" = "$GITHUB_SHA"
+          ref=$(docker image inspect --format '{{range .RepoDigests}}{{println .}}{{end}}' "$IMAGE" | grep -F "$REGISTRY_IMAGE@")
+          digest=${ref#"$REGISTRY_IMAGE@"}
+          [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]
+          echo "digest=$digest" >> "$GITHUB_OUTPUT"
+          echo "image=$IMAGE" >> "$GITHUB_OUTPUT"
           {
-            echo '### Altare 手动更新'
-            echo
-            echo '公开镜像已验证可匿名拉取，提交号与本次构建一致。此流程不会更新线上应用。'
-            echo
-            echo '```text'
-            echo "$IMAGE"
-            echo '```'
-            echo
-            echo '如需更新，请先备份 /persist，保留端口 3005、数据目录 /persist 和原有变量，关闭私有镜像仓库和自动更新。'
+            echo '### 可固定或回滚的版本'
+            printf '\n`%s`\n\n`%s`\n\n' "$IMAGE" "$digest"
+            echo '匿名拉取和提交号校验已通过。手动构建及重跑只发布独立版本。自动更新请确认下方 latest 发布结果。'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  promote:
+    needs: image
+    if: >-
+      needs.image.result == 'success' && github.repository == 'WhiteYin/open-game-master-zh' &&
+      github.event_name == 'push' && github.ref == 'refs/heads/main' && github.run_attempt == '1'
+    # Serialize only the tag change. Check the live branch after acquiring
+    # this slot because Actions may schedule jobs out of order.
+    concurrency:
+      group: altare-ghcr-latest
+      cancel-in-progress: false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      DIGEST: ${{ needs.image.outputs.digest }}
+      VERSION: ${{ needs.image.outputs.image }}
+    steps:
+      - name: Promote the verified manifest only for the current main commit
+        id: promote
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          [[ "$DIGEST" =~ ^sha256:[0-9a-f]{64}$ ]]
+          export DOCKER_CONFIG="$(mktemp -d)"
+          trap 'docker logout ghcr.io >/dev/null' EXIT
+          printf '%s' "$GH_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+          head_sha=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq '.object.sha')
+          [[ "$head_sha" =~ ^[0-9a-f]{40}$ ]]
+          if [[ "$head_sha" != "$GITHUB_SHA" ]]; then
+            echo 'main 已有更新提交，本次保留独立版本，跳过 latest。' >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          # Copy the existing single-platform manifest without uploading
+          # layers again or wrapping it in an index with a different digest.
+          docker buildx imagetools create --prefer-index=false \
+            --tag "$REGISTRY_IMAGE:latest" "$REGISTRY_IMAGE@$DIGEST"
+          echo "updated=true" >> "$GITHUB_OUTPUT"
+
+      - name: Verify latest anonymously on a fresh runner
+        if: steps.promote.outputs.updated == 'true'
+        shell: bash
+        run: |
+          export DOCKER_CONFIG="$(mktemp -d)"
+          latest="$REGISTRY_IMAGE:latest"
+          verify() {
+            docker pull --quiet --platform linux/amd64 "$latest" &&
+              docker image inspect --format '{{range .RepoDigests}}{{println .}}{{end}}' "$latest" |
+              grep -Fx "$REGISTRY_IMAGE@$DIGEST"
+          }
+          verify || (sleep 5 && verify) || (sleep 15 && verify)
+          {
+            echo '### latest 已更新并通过匿名拉取校验'
+            printf '\n`%s` 与 `%s` 指向同一镜像。\n\n`%s`\n\n' "$latest" "$VERSION" "$DIGEST"
+            echo '首次切换前备份 /persist。在 Altare → Settings → Image 填写 latest 完整地址，关闭 Private registry，开启 Update automatically。保留 3005、/persist、变量和启动命令。'
+            echo 'Altare 每 15 分钟检查一次，更新期间会短暂离线。需要回滚时关闭自动更新并填入旧版独立标签。'
           } >> "$GITHUB_STEP_SUMMARY"
