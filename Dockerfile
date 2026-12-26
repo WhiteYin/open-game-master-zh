@@ -224,12 +224,14 @@ CMD ["node", "server.js"]
 # Only CI splits the large generated server chunks out of the main context.
 # The resulting paths must match the standalone tree byte-for-byte.
 FROM runner AS ci-runner
-COPY --link --from=ci-chunks --chown=node:node /0/ /app/.next/server/chunks/
-COPY --link --from=ci-chunks --chown=node:node /1/ /app/.next/server/chunks/
-COPY --link --from=ci-chunks --chown=node:node /2/ /app/.next/server/chunks/
-COPY --link --from=ci-chunks --chown=node:node /3/ /app/.next/server/chunks/
+# Linked layers cannot look up names in the parent image's /etc/passwd.
+COPY --link --from=ci-chunks --chown=1000:1000 /0/ /app/.next/server/chunks/
+COPY --link --from=ci-chunks --chown=1000:1000 /1/ /app/.next/server/chunks/
+COPY --link --from=ci-chunks --chown=1000:1000 /2/ /app/.next/server/chunks/
+COPY --link --from=ci-chunks --chown=1000:1000 /3/ /app/.next/server/chunks/
 RUN --mount=type=bind,from=ci-chunks,source=/SHA256SUMS,target=/tmp/SHA256SUMS \
-    cd .next/server/chunks && sha256sum --quiet -c /tmp/SHA256SUMS
+    test "$(id -u):$(id -g)" = 1000:1000 \
+    && cd .next/server/chunks && sha256sum --quiet -c /tmp/SHA256SUMS
 
 # Local builds already contain every chunk in the original standalone tree.
 FROM runner AS standalone
