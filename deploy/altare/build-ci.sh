@@ -32,7 +32,9 @@ mkdir -p "$out"/{.next/standalone,node_modules,models,data/content}
   cd .next/standalone
   # Tracing can pick up the whole checkout. Keep only the standalone runtime
   # and leave the other OSes' native bindings out of the Docker transfer.
-  tar -cf - --exclude='.next/cache' \
+  # Next has already copied the traced files. The per-route inventories
+  # themselves are build metadata and can repeat hundreds of MB of paths.
+  tar -cf - --exclude='.next/cache' --exclude='*.nft.json' \
     --exclude='node_modules/onnxruntime-node/bin/napi-v6/darwin' \
     --exclude='node_modules/onnxruntime-node/bin/napi-v6/win32' \
     --exclude='node_modules/onnxruntime-node/bin/napi-v6/linux/arm64' \

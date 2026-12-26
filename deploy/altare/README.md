@@ -6,7 +6,7 @@
 
 推送到 `WhiteYin/open-game-master-zh` 的 `main` 分支后，[Altare image](https://github.com/WhiteYin/open-game-master-zh/actions/workflows/altare-image.yml) 会在 GitHub 上构建 `linux/amd64` 镜像。也可以打开该页面，选择 **Run workflow → main** 重新构建。
 
-工作流在 GitHub 的 Ubuntu 运行器上编译当前提交的源码，使用项目 Dockerfile 指定的 Node.js 版本。编译完成后，Dockerfile 打包运行环境，再加上本目录的启动脚本。工作流使用 GitHub 临时令牌发布到[公开镜像包](https://github.com/users/WhiteYin/packages/container/package/ogm-zh-altare-ci)，然后匿名拉取并核对提交号。不需要在仓库里设置 DeepSeek 密钥、Altare 令牌或数据库密钥。连续推送时，新的自动构建会取消尚未完成的旧自动构建。
+工作流在 GitHub 的 Ubuntu 运行器上编译当前提交的源码，使用项目 Dockerfile 指定的 Node.js 版本。Docker 同时准备运行环境，编译完成后再打包程序和启动脚本。工作流使用 GitHub 临时令牌发布到[公开镜像包](https://github.com/users/WhiteYin/packages/container/package/ogm-zh-altare-ci)，然后匿名拉取并核对提交号。不需要在仓库里设置 DeepSeek 密钥、Altare 令牌或数据库密钥。连续推送时，新的自动构建会取消尚未完成的旧自动构建。
 
 自动打包跳过冒烟测试。需要验证存档升级时，手动运行 **Altare image** 并勾选「额外测试中文模型和存档持久化」。这会在发布前离线加载中文模型，用同一临时卷启动两次，检查健康接口、数据库密钥和持久化文件。**Linux smoke** 和 **Windows smoke** 也只在各自页面手动运行。
 
@@ -15,7 +15,8 @@
 GitHub Actions 分开缓存依赖和编译结果。首次运行或缓存被淘汰后会自动重新生成。
 
 - `altare-deps-` 缓存 Linux 运行器安装的依赖。依赖清单、锁文件、Node.js 版本或安装脚本变化时，重新执行 `npm ci`。
-- `altare-next-webpack-` 缓存 `.next/cache`。不同提交可以复用相同工具链和配置下的 Webpack 和 TypeScript 增量编译结果。每次构建仍执行 `next build --webpack` 和类型检查。
+- `altare-next-turbo-` 缓存 `.next/cache`。不同提交可以复用相同工具链和配置下的 Turbopack 和 TypeScript 增量编译结果。每次构建仍执行 `next build --turbopack` 和类型检查。更新锁文件、Node.js、`next.config.ts` 或 `tsconfig.json` 后，首次构建需要重新生成编译缓存。
+- Altare 的所有路由共用一个服务目录。只需在 `/api/health` 的文件清单中加入一次共享依赖。打包前会检查数据库、语音、嵌入模型和图片处理所需的运行文件。
 - 发布前会核对静态资源、模型、规则库、源码和脚本的内容。未变化的目录沿用上次的文件时间，便于 GHCR 复用已上传的镜像层。
 
 可在 [Actions 缓存列表](https://github.com/WhiteYin/open-game-master-zh/actions/caches) 查看缓存大小。排查缓存问题时，只清除相关前缀的条目，再手动构建。编译使用 `git archive` 导出的源码，提交号由 Actions 传入。`.git` 和构建缓存不进入发布镜像或 Altare 存档目录。本地 Compose 仍可独立构建。
