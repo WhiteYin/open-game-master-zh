@@ -113,6 +113,24 @@ RUN cd .next/standalone \
   && rm -rf data models docs public src package-lock.json tsconfig.tsbuildinfo \
             README.md CLAUDE.md AGENTS.md eslint.config.mjs postcss.config.mjs
 
+# Stage each payload with its parent directories. RUN in the final image
+# would also record unrelated changes to /etc from the build container.
+# COPY --link below publishes only this tree, with stable directory times.
+RUN set -eu; \
+    for name in public models content src scripts; do \
+      dest="/layers/$name/app"; \
+      mkdir -p "$dest"; \
+      case "$name" in \
+        models) mkdir "$dest/models"; cp -a models/embeddings "$dest/models/"; \
+                touch -r models/embeddings "$dest/models" ;; \
+        content) mkdir "$dest/content"; cp -a data/content/open5e.sqlite "$dest/content/"; \
+                 touch -r data/content/open5e.sqlite "$dest/content" ;; \
+        *) cp -a "$name" "$dest/" ;; \
+      esac; \
+      chown -R node:node "$dest/$name"; \
+      touch -r "$dest/$name" "$dest"; \
+    done
+
 # -------------------------------------------------------------------- runner
 FROM node:22.23.5-trixie-slim AS runner
 WORKDIR /app
@@ -161,26 +179,19 @@ COPY --from=build --chown=node:node /app/.next/standalone ./
 COPY --from=build --chown=node:node /app/node_modules/zod ./node_modules/zod
 COPY --from=build --chown=node:node /app/.next/static ./.next/static
 
-# Each large payload gets its own layer. A plain COPY also records the
-# current timestamp of its parent directory, changing the layer digest
-# on every runner. Preserve the staged directory time on those parents
-# too. Ownership is set in the same layer as the copy.
-RUN --mount=type=bind,from=build,source=/app/public,target=/payload \
-    cp -aT /payload ./public && chown -R node:node ./public && touch -r /payload .
+COPY --link --from=build /layers/public/ /
 
 # The embedding cache directory is hard-coded to <cwd>/models/embeddings in
 # src/lib/embeddings.ts, so it has to live here and must not be a mount point.
-RUN --mount=type=bind,from=build,source=/app/models/embeddings,target=/payload \
-    mkdir -p models && cp -aT /payload ./models/embeddings \
-    && chown -R node:node ./models/embeddings && touch -r /payload models .
+COPY --link --from=build /layers/models/ /
 
 # The content pack lives outside /app/data so the data volume cannot hide it.
-COPY --from=build --chown=node:node /app/data/content/open5e.sqlite ./content/open5e.sqlite
+COPY --link --from=build /layers/content/ /
 
 # Source and scripts, so maintenance commands work through `docker compose exec`
 # (make-admin.mjs and backfill-embeddings.mjs import TypeScript from src/).
-COPY --from=build --chown=node:node /app/src ./src
-COPY --from=build --chown=node:node /app/scripts ./scripts
+COPY --link --from=build /layers/src/ /
+COPY --link --from=build /layers/scripts/ /
 COPY --from=build --chown=node:node /app/tsconfig.json ./tsconfig.json
 
 # Runtime state. Creating these before any volume is attached is what seeds a
