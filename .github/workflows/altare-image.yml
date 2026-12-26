@@ -55,12 +55,24 @@ jobs:
           trap 'docker logout ghcr.io >/dev/null' EXIT
           printf '%s' "$GH_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
           docker push "$IMAGE"
+
+      - name: Verify anonymous pull and show the manual update address
+        shell: bash
+        run: |
+          # Use a separate empty config so the publishing login cannot mask a private image.
+          DOCKER_CONFIG=$(mktemp -d)
+          export DOCKER_CONFIG
+          pull_image() { docker pull --quiet --platform linux/amd64 "$IMAGE"; }
+          pull_image || (sleep 5 && pull_image) || (sleep 15 && pull_image)
+          test "$(docker image inspect --format '{{index .Config.Labels "org.opencontainers.image.revision"}}' "$IMAGE")" = "$GITHUB_SHA"
           {
             echo '### Altare 手动更新'
             echo
-            echo '镜像已通过离线模型、两次启动和持久化检查。此流程不会更新线上应用。'
+            echo '公开镜像已通过离线模型、两次启动、持久化和匿名拉取检查。此流程不会更新线上应用。'
             echo
-            printf '\x60%s\x60\n' "$IMAGE"
+            echo '```text'
+            echo "$IMAGE"
+            echo '```'
             echo
-            echo '如需更新，请先备份 /persist，保留端口 3005、数据目录 /persist 和原有变量，关闭自动更新。'
+            echo '如需更新，请先备份 /persist，保留端口 3005、数据目录 /persist 和原有变量，关闭私有镜像仓库和自动更新。'
           } >> "$GITHUB_STEP_SUMMARY"

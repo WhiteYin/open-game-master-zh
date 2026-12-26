@@ -6,13 +6,13 @@
 
 推送到 `WhiteYin/open-game-master-zh` 的 `main` 分支后，[Altare image](https://github.com/WhiteYin/open-game-master-zh/actions/workflows/altare-image.yml) 会在 GitHub 上构建 `linux/amd64` 镜像。也可以打开该页面，选择 **Run workflow → main** 重新构建。
 
-工作流通过 `compose.zh.yaml` 构建中文基础镜像，再加上本目录的启动脚本。它在断网容器里加载中文向量模型，用同一临时卷启动两次，检查健康接口、数据库密钥和持久化文件。检查通过后，工作流使用 GitHub 临时令牌发布到私有镜像包 `ghcr.io/whiteyin/ogm-zh-altare-ci`。不需要在仓库里设置 DeepSeek 密钥、Altare 令牌或数据库密钥。
+工作流通过 `compose.zh.yaml` 构建中文基础镜像，再加上本目录的启动脚本。它在断网容器里加载中文向量模型，用同一临时卷启动两次，检查健康接口、数据库密钥和持久化文件。检查通过后，工作流使用 GitHub 临时令牌发布到[公开镜像包](https://github.com/users/WhiteYin/packages/container/package/ogm-zh-altare-ci)，然后匿名拉取并核对提交号。不需要在仓库里设置 DeepSeek 密钥、Altare 令牌或数据库密钥。
 
 ## 手动更新已有应用
 
 1. 在成功的 **Altare image** 运行摘要中复制完整镜像地址。标签包含运行序号、重试次数和提交号，每次构建都会生成新标签。工作流不会覆盖旧标签，也不会调用 Altare。
 2. 选择空闲时间，记下当前镜像地址，备份整个 `/persist`，包括 `data/.db-key`。如果通过环境变量提供数据库密钥，请保留原值。更新会短暂停服。
-3. 打开现有 Docker App 的 **Settings → Image**，保持 **Update automatically** 关闭。仅替换镜像地址，沿用端口 `3005`、数据目录 `/persist`、启动命令和环境变量。私有仓库使用有权读取新包的 GitHub 用户名及具有 `read:packages` 权限的只读令牌。
+3. 打开现有 Docker App 的 **Settings → Image**，保持 **Update automatically** 关闭。将镜像地址换成复制的 `ghcr.io/whiteyin/ogm-zh-altare-ci:...` 完整版本，关闭 **Private registry**。沿用端口 `3005`、数据目录 `/persist`、启动命令和环境变量。若回退到旧私有镜像包 `ogm-zh-altare`，还需恢复私有仓库登录。
 4. 确认应用启动后，检查 `/api/health` 返回 200，并登录确认角色、战役和上传文件仍在。若意外进入首次设置向导，请先检查数据目录和密钥。需要回退时，使用旧镜像和升级前对应的备份。
 
 ## 可选的本地构建
@@ -35,7 +35,7 @@ node deploy/altare/smoke.mjs
 | 字段 | 建议值 |
 | --- | --- |
 | Image | 已上传的完整镜像地址，建议固定版本标签 |
-| Private registry | 开启，使用仓库用户名和只读令牌 |
+| Private registry | 公开的 CI 镜像关闭此项。仅使用私有镜像时开启 |
 | Port | `3005` |
 | Data folder | `/persist`，首次启动前填好 |
 | Start command | 留空，沿用镜像入口 |
