@@ -72,7 +72,7 @@ function foundSince(before: string, after: string, kept: ReadonlySet<number>): R
   return out.size === 0 && kept.size === 0 ? kept : out;
 }
 
-// Pure SVG renderer for a player's fogged battle-map view, themed by the
+// Renderer for a player's fogged battle-map view, themed by the
 // environment the generator picked. All game rules live server-side; this
 // only draws what the projection says and reports tile clicks upward.
 //
@@ -169,11 +169,8 @@ export const BattleMapGrid = memo(
     const labelRef = useRef(onLabelClick);
     const tokenHoverRef = useRef(onTokenHover);
     const hoveredTokenRef = useRef<string | null>(null);
-    // The painted canvas is placed by hand: React never renders it, only the
-    // foreignObject slot it sits in, so a repaint is one element swap and no
-    // encode. The slot is sized in board units and the canvas fills it
-    // (usePaintedMap.ts styles it), which is exactly how the <image> that
-    // used to sit here was stretched.
+    // Move the original canvas between the panel and enlarged board without
+    // encoding another copy. React owns only the slot it sits in.
     const paintedSlotRef = useRef<HTMLDivElement | null>(null);
     useLayoutEffect(() => {
       const slot = paintedSlotRef.current;
@@ -442,10 +439,20 @@ export const BattleMapGrid = memo(
     }
 
     return (
-      <div ref={frameRef} className="relative">
+      <div ref={frameRef} className="relative isolate overflow-hidden rounded-lg border border-stone-800 bg-stone-950">
+      {/* WebKit can composite an animated canvas inside foreignObject over
+          the tokens. Keep it behind the SVG in the same camera frame. The
+          SVG sizes the frame, so both layers fill the same area at any zoom. */}
+      {isPainted ? (
+        <div
+          ref={paintedSlotRef}
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 grid grid-cols-1 grid-rows-1"
+        />
+      ) : null}
       <svg
         viewBox={`0 0 ${width * TILE} ${height * TILE}`}
-        className="h-auto w-full select-none rounded-lg border border-stone-800 bg-stone-950"
+        className="relative block h-auto w-full select-none"
         role="img"
         aria-label={uiText("Battle map")}
         onClick={handleSvgClick}
@@ -514,13 +521,6 @@ export const BattleMapGrid = memo(
             preserveAspectRatio="none"
             pointerEvents="none"
           />
-        ) : painted ? (
-          // The painted board: the same layer, drawn from the terrain itself,
-          // so it needs no register and no tint (render/painted.ts). The
-          // canvas goes into the slot above, not through an image URL.
-          <foreignObject x={0} y={0} width={width * TILE} height={height * TILE} pointerEvents="none">
-            <div ref={paintedSlotRef} style={{ width: "100%", height: "100%", display: "grid" }} />
-          </foreignObject>
         ) : null}
         {cells}
         <Suspense fallback={null}>

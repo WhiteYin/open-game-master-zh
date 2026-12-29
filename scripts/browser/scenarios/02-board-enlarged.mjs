@@ -18,6 +18,22 @@ const panelCanvases = (page, root) =>
       .reduce((n, board) => n + board.querySelectorAll("canvas[data-painted-map]").length, 0);
   }, root);
 
+// WebKit can paint a canvas inside an SVG foreignObject over every figure,
+// even when Chromium shows them. Check the layer boundary and registration
+// on both sides of the move between the small and enlarged board.
+async function checkLayers(canvas) {
+  const aligned = await canvas.evaluate((picture) => {
+    const grid = picture.closest(".board-view")?.querySelector('svg[aria-label="Battle map"]');
+    if (!grid?.querySelector("[data-token-id]") || picture.closest("svg")) return false;
+    const ground = picture.getBoundingClientRect();
+    const board = grid.getBoundingClientRect();
+    return ground.width > 0 && ground.height > 0 &&
+      ["left", "top", "right", "bottom"].every((edge) => Math.abs(ground[edge] - board[edge]) < 1) &&
+      getComputedStyle(picture).pointerEvents === "none";
+  });
+  check(aligned, "the painted ground lines up with the separate token layer and lets taps through");
+}
+
 export default {
   name: "board-enlarged",
   viewports: ["desktop", "phone"],
@@ -35,8 +51,8 @@ export default {
       await t.tap(page.locator(`${root}[aria-label="Enlarge battle map"]`).locator("visible=true").first());
       await eventually(() => page.locator(DIALOG_CANVAS).count(), { label: `the painted board in the enlarged view (open ${round})` });
       check((await panelCanvases(page, root)) === 0, "while the enlarged view is open, the panel's board draws its plain cells (the one canvas is in the dialog)");
-      // Canvas ownership above is the check. The documentary picture can
-      // fast-forward the decorative frame glint instead of waiting for a
+      await checkLayers(page.locator(DIALOG_CANVAS));
+      // Fast-forward the decorative frame glint instead of waiting for a
       // compositor animation to settle on a loaded headless runner.
       await t.shot(`enlarged-${round}`, { animations: "disabled" });
       await t.tap(page.locator(".cine-tabletop-close").first());
@@ -48,6 +64,7 @@ export default {
     await eventually(() => page.locator(DIALOG_CANVAS).count(), { label: "the enlarged view (escape round)" });
     await page.keyboard.press("Escape");
     await eventually(() => panelCanvases(page, root), { label: "the painted board back on the panel after Escape" });
+    await checkLayers(page.locator(`${root}.board-view canvas[data-painted-map]`).locator("visible=true").first());
     await t.shot("after-close");
   },
 };
