@@ -1,5 +1,6 @@
 import { ARC_MARKER_STREAM_SOURCE, partialServerTextStart, SERVER_TEXT_STREAM_SOURCE, withoutIdArguments, withoutServerLines } from "./dm/tool-text.ts";
 import { TOKEN_CALL_REMAINS_SOURCE } from "./dm/token-calls.ts";
+import { DSML_START, withoutDsml } from "./dm/dsml-logic.ts";
 import { partialWrittenCallStart, withoutWrittenCalls, writtenCallStart } from "./dm/written-calls.ts";
 
 // What a model's reply says once everything that is not the story is out of
@@ -275,6 +276,7 @@ export function createStreamingArtifactFilter() {
         // a call written as a function or as argument lines (issue 1025), or in
         // the model's control tokens (issue 1581).
         const callStarts = [
+          held.search(DSML_START),
           held.search(/\{\s*"|\bto=functions\.|<\|tool_call>|<(?:[\w-]+:)?(?:invoke\s+name\s*=|function_calls\b)/i),
           writtenCallStart(held, lineStart()),
         ].filter((start) => start >= 0);
@@ -326,7 +328,7 @@ export function createStreamingArtifactFilter() {
     },
 
     flush(): string {
-      const rest = insideReasoning || restIsForTheCaller ? "" : cutStreamed(held);
+      const rest = insideReasoning || restIsForTheCaller ? "" : cutStreamed(withoutDsml(held));
       held = "";
       insideReasoning = false;
       if (rest) {

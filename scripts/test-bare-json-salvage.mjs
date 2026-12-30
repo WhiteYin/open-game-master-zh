@@ -218,6 +218,19 @@ const server = http.createServer((req, res) => {
       sse(res, [{ content: invokeDamageText() }]);
     } else if (reply === "narrate-invoke-damage") {
       sse(res, [{ content: `${NARRATION}\n\n${invokeDamageText()}` }]);
+    } else if (reply === "dsml-gold" || reply === "dsml-echo") {
+      const block = `<｜｜DSML｜｜calls>
+<｜｜DSML｜｜invoke name="modify_gold">
+<｜｜DSML｜｜parameter name="characterId" string="true">${sheetId}</｜｜DSML｜｜parameter>
+<｜｜DSML｜｜parameter name="delta" string="false">3</｜｜DSML｜｜parameter>
+<｜｜DSML｜｜parameter name="reason" string="true">Found in the box.</｜｜DSML｜｜parameter>
+</｜｜DSML｜｜invoke>
+</｜｜DSML｜｜calls>`;
+      const deltas = [{ content: block.slice(0, 5) }, { content: block.slice(5) }];
+      if (reply === "dsml-echo") {
+        deltas.push(toolCall("modify_gold", { characterId: sheetId, delta: 3, reason: "Found in the box." }));
+      }
+      sse(res, deltas);
     } else if (reply === "token-gold") {
       const block = tokenGoldText();
       sse(res, [{ content: block.slice(0, 6) }, { content: block.slice(6) }]);
@@ -500,6 +513,18 @@ console.log("ok: a call in control tokens runs mid-turn and is narrated");
 // On the forced last call it cannot run. The narration is asked for with the
 // tools closed, and once more with none when that leaks the call again.
 const unknowns = Array(MAX_MODEL_CALLS - 1).fill("unknown-tool");
+for (const kind of ["dsml-gold", "dsml-echo"]) {
+  const paid = await run(kind, [kind, "narrate"]);
+  assert.equal(paid.text, NARRATION);
+  assert.equal(getSheetById(sheetId).gold, 3, "a DSML reward is paid exactly once");
+  assert.equal(toolResults(paid.requests[1]).size, 1);
+  assert.doesNotMatch(JSON.stringify(paid.requests[1].messages), /DSML/);
+}
+const closed = await run("DSML with tools closed", [...unknowns, "dsml-gold", "narrate"]);
+assert.equal(closed.text, NARRATION);
+assert.equal(getSheetById(sheetId).gold, 0);
+console.log("ok: DSML runs once during a turn and never with tools closed");
+
 const tokenLast = await run("Token call on the last call", [...unknowns, "token-gold", "token-gold", "narrate"]);
 assert.equal(tokenLast.requests[MAX_MODEL_CALLS - 1].tool_choice, "none", "the leak was on the forced last call");
 assert.equal(tokenLast.text, NARRATION, `expected narration, got: ${tokenLast.text}`);

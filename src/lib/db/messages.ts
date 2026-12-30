@@ -1,4 +1,5 @@
 import { readRitualOutcomes, type RitualOutcome } from "@/lib/dm/ritual-outcome";
+import { withoutDsml } from "@/lib/dm/dsml-logic";
 import { normalizeSpeaker, normalizeSpokenLines, type Speaker, type SpokenLine } from "@/lib/dm/speech";
 import { getDatabase, nowIso, parseJson } from "@/lib/db/core";
 import { touchCampaign } from "@/lib/db/campaigns";
@@ -111,6 +112,10 @@ function rollIdsOf(json: string | null | undefined): { rollIds?: string[] } {
 
 function mapMessage(row: MessageRow): CampaignMessage {
   const outcomes = row.author_type === "dm" ? readRitualOutcomes(parseJson<unknown>(row.ritual_outcomes_json ?? "null", null)) : [];
+  // Old turns may have saved raw tool arguments. Keep them out of both
+  // transcript APIs and the next prompt without replaying or rewriting a turn.
+  const variants = parseJson<string[] | undefined>(row.variants_json, undefined);
+  const narration = row.author_type === "dm";
   return {
     id: row.id,
     campaignId: row.campaign_id,
@@ -118,12 +123,12 @@ function mapMessage(row: MessageRow): CampaignMessage {
     authorType: row.author_type,
     userId: row.user_id,
     characterId: row.character_id,
-    content: row.content,
+    content: narration ? withoutDsml(row.content) : row.content,
     ...(row.original_content && isLocale(row.original_locale) ? { original: { content: row.original_content, locale: row.original_locale } } : {}),
     imageRequest: parseJson<ImageRequest | undefined>(row.image_request_json, undefined),
     generatedImage: parseJson<GeneratedImage | undefined>(row.generated_image_json, undefined),
     locationId: row.location_id ?? undefined,
-    variants: parseJson<string[] | undefined>(row.variants_json, undefined),
+    variants: narration ? variants?.map((text) => withoutDsml(text)) : variants,
     variantIndex: row.variant_index ?? undefined,
     editedTake: row.edited_take ?? undefined,
     dmTurnId: row.dm_turn_id ?? undefined,

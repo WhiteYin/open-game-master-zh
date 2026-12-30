@@ -29,6 +29,7 @@ import { rollFeatureRiders } from "@/lib/dm/roll-feature-riders";
 import type { RollArgs } from "@/lib/dm/roll-args";
 import { DM_TOOL_NAME_PATTERN, invokeToolCallRegex, toolTextRegex, withoutIdArguments, withoutServerLines, withoutTokenCalls, xmlToolCallRegex } from "@/lib/dm/tool-text";
 import { findTokenCalls } from "@/lib/dm/token-calls";
+import { withoutDsml, type DsmlCall } from "@/lib/dm/dsml-logic";
 import { MORE_TOOLS } from "@/lib/dm/tool-profiles";
 import { acBreakdownFor, computeSheetDerived, findSkill, SRD_SKILLS } from "@/lib/srd";
 import { CALCULATED_ANSWER, calculatedAnswer } from "@/lib/dm/genre-gb-calculated";
@@ -149,12 +150,15 @@ const INVOKE_TEXT_TOOLS: ReadonlySet<string> = new Set(["request_player_input"])
 // The Anthropic-style dialect is parsed here too, under INVOKE_TEXT_TOOLS.
 // So is a call in control tokens (token-calls.ts, issue 1581), Gemma's own
 // format as this one is Qwen's, so any known tool runs from it.
-export function salvageXmlToolCalls(reply: string): {
+export function salvageXmlToolCalls(reply: string, structured: readonly ParsedToolCall[] = []): {
   text: string;
   calls: ParsedToolCall[];
 } {
-  const tokenCalls = reply ? findTokenCalls(reply) : [];
-  const text = reply ? withoutTokenCalls(reply) : reply;
+  // No other salvage pass should read a call inside a DSML argument.
+  const dsml: DsmlCall[] = [];
+  const remaining = withoutDsml(reply, dsml);
+  const tokenCalls = remaining ? findTokenCalls(remaining) : [];
+  const text = remaining ? withoutTokenCalls(remaining) : remaining;
   if (text === reply && (!text || (!/<\/?(?:tool_call|function[=>]|parameter=)/i.test(text) && !invokeToolCallRegex().test(text)))) {
     return { text, calls: [] };
   }
@@ -172,6 +176,14 @@ export function salvageXmlToolCalls(reply: string): {
       rawArguments: JSON.stringify(args),
     });
   };
+
+  for (const call of dsml) {
+    // Some backends echo a structured call in content. Trust the structured
+    // version for that tool so a reward cannot be paid again from the echo.
+    if (!structured.some((other) => other.name === call.name)) {
+      addCall(call.name, call.args);
+    }
+  }
 
   for (const call of tokenCalls) {
     if (call.args) {

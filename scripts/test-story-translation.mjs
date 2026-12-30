@@ -355,6 +355,20 @@ await test("a reload asks again for nothing that just failed, and never reaches 
   assert.equal(byHand.status, 200, "the reader's own press still asks");
 });
 
+await test("old DSML stays out of the transcript and its variants without rewriting the stored take", async () => {
+  const clean = "The chest opens.";
+  const raw = clean + '\n<｜｜DSML｜｜calls>\n<｜｜DSML｜｜parameter name="characterId" string="true">c1</｜｜DSML｜｜parameter>\n</｜｜DSML｜｜invoke>\n</｜｜DSML｜｜calls>';
+  const dm = insertCampaignMessage({ campaignId: world.campaignId, seq: allocateSeq(world.campaignId), authorType: "dm", content: raw });
+  setMessageVariants(dm.id, [raw, "Another take."], 0, []);
+  const player = insertCampaignMessage({ campaignId: world.campaignId, seq: allocateSeq(world.campaignId), authorType: "player", userId: host.id, content: raw });
+  const { messages } = await (await as(host, EN, older.GET)).json();
+  const sent = messages.find((m) => m.id === dm.id);
+  assert.equal(sent.content, clean);
+  assert.deepEqual(sent.variants, [clean, "Another take."]);
+  assert.equal(messages.find((m) => m.id === player.id).content, raw);
+  assert.equal(getDatabase().prepare("SELECT content FROM campaign_messages WHERE id = ?").get(dm.id).content, raw);
+});
+
 model.close();
 world.close();
 finish();

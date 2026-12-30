@@ -369,4 +369,71 @@ test("the draft never shows the tokens, however the chunks split them", () => {
   }
 });
 
+// DSML sometimes reaches content with full-width pipes, sometimes ASCII.
+const dsml = "｜｜DSML｜｜";
+const field = (key, value, string = true) =>
+  `<${dsml}parameter name="${key}" string="${string}">${value}</${dsml}parameter>`;
+const dsmlCall = (name, ...fields) =>
+  `<${dsml}invoke name="${name}">\n${fields.join("\n")}\n</${dsml}invoke>`;
+const wrap = (body) => `<${dsml}calls>\n${body}\n</${dsml}calls>`;
+const coins = dsmlCall("modify_gold", field("characterId", "001"), field("delta", "3", false), field("reason", "旧铜片"));
+const request = dsmlCall("request_player_input", field("characterIds", '["001"]', false), field("prompt", "true"));
+
+test("complete DSML calls keep their types and the prose on either side", () => {
+  for (const marker of [dsml, "||DSML||", "｜DSML｜", "|DSML|"]) {
+    const block = wrap(coins + request).replaceAll(dsml, marker);
+    const reply = `桥下。${block}风停了。`;
+    const result = salvageXmlToolCalls(reply);
+    assert.equal(result.text, "桥下。风停了。");
+    assert.equal(stripToolText(reply), result.text);
+    assert.deepEqual(result.calls.map((c) => c.name), ["modify_gold", "request_player_input"]);
+    assert.deepEqual(args(result), { characterId: "001", delta: 3, reason: "旧铜片" });
+    assert.deepEqual(args(result, 1), { characterIds: ["001"], prompt: "true" });
+    assert.notEqual(result.calls[0].id, result.calls[1].id);
+  }
+});
+
+test("an echoed structured call is not paid again, other DSML calls still run", () => {
+  const result = salvageXmlToolCalls(wrap(coins + request).replaceAll("calls>", "function_calls>"), [
+    { name: "modify_gold", rawArguments: "{}" },
+  ]);
+  assert.deepEqual(result.calls.map((c) => c.name), ["request_player_input"]);
+  assert.equal(result.text, "");
+});
+
+// The old narration tidy dropped the opening invoke line alone.
+const remnants = wrap([field("characterId", "c1"), field("reason", "旧铜片"), field("items", "[]", false), `</${dsml}invoke>`].join("\n"));
+test("old messages keep the real roll card and lose even headless DSML", () => {
+  const card = "[roll:aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa]";
+  for (const block of [remnants, field("reason", "旧铜片"), `</${dsml}invoke></${dsml}calls>`, wrap(coins)]) {
+    assert.equal(stripToolText(`${PROSE}\n${card}\n${block}`), `${PROSE}\n${card}`);
+  }
+  const prose = "The sign reads <DSML> and 3 < 5.";
+  assert.equal(stripToolText(prose), prose);
+  assert.equal(streamed([...prose]), prose);
+});
+
+test("unknown, broken and incomplete DSML never reaches another salvage pass", () => {
+  for (const block of [
+    remnants, wrap(dsmlCall("summon_dragon", field("size", "huge"))),
+    wrap(coins).slice(0, -1), coins.split("</")[0], "<｜｜DSM",
+    dsmlCall("modify_gold", field("delta", "not-json", false)),
+    dsmlCall("modify_gold", field("delta", "3", false), field("delta", "4", false)),
+    wrap(field("reason", LIVE_LEAK)),
+  ]) {
+    assert.deepEqual(salvageXmlToolCalls(PROSE + block), { text: PROSE, calls: [] });
+    assert.equal(stripToolText(PROSE + block), PROSE);
+    assert.equal(streamed([PROSE, ...block]), PROSE);
+  }
+});
+
+test("DSML stays out of the draft at every split, even without its wrapper", () => {
+  for (const block of [wrap(coins), remnants, coins, field("reason", "旧铜片"), wrap(request).replaceAll(dsml, "||DSML||")]) {
+    for (let i = 0; i <= block.length; i++) {
+      assert.equal(streamed([PROSE + block.slice(0, i), block.slice(i)]), PROSE, `split at ${i}`);
+    }
+    assert.equal(streamed([...block]), "");
+  }
+});
+
 console.log(`test-xml-salvage: ${passed} passed`);

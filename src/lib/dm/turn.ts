@@ -1173,14 +1173,15 @@ async function runAdvance(context: TurnContext, turn: DmTurn) {
     // player's words, or another line of the server's, copied back (issue
     // 900): asked again, it narrates.
     const replyText = extractReplyText(message?.content);
-    const onlyStrayJson = (text: string) => {
-      const xml = salvageXmlToolCalls(text);
-      const written = salvageWrittenCalls(xml.text, tools);
+    const nativeCalls = extractToolCalls(message?.tool_calls);
+    const xmlSalvage = salvageXmlToolCalls(replyText, nativeCalls);
+    const onlyStrayJson = () => {
+      const written = salvageWrittenCalls(xmlSalvage.text, tools);
       const salvaged = salvageJsonToolCalls(written.text, tools);
-      return !xml.calls.length && !written.calls.length && !salvaged.calls.length && !withoutServerLines(extractStoryText(salvaged.text)).trim();
+      return !xmlSalvage.calls.length && !written.calls.length && !salvaged.calls.length && !withoutServerLines(extractStoryText(salvaged.text)).trim();
     };
     lastReplyEmpty =
-      !extractToolCalls(message?.tool_calls).length && (!replyText.trim() || onlyStrayJson(replyText));
+      !nativeCalls.length && (!replyText.trim() || onlyStrayJson());
     // An empty reply that stopped at the output cap is the window running
     // out, not the model declining to speak (issue #120: the prompt filled
     // the window and a thinking model hit the cap mid-thought). Named in the
@@ -1209,7 +1210,6 @@ async function runAdvance(context: TurnContext, turn: DmTurn) {
     // before extractStoryText, which takes a reply that is one JSON object
     // for the structured story format and would swallow it), bracket leaks,
     // prose roll-asks.
-    const xmlSalvage = salvageXmlToolCalls(extractReplyText(message?.content));
     const writtenSalvage = salvageWrittenCalls(xmlSalvage.text, tools);
     const jsonSalvage = salvageJsonToolCalls(writtenSalvage.text, tools);
     const salvage = salvageTextualToolCalls(extractStoryText(jsonSalvage.text));
@@ -1222,7 +1222,7 @@ async function runAdvance(context: TurnContext, turn: DmTurn) {
     // that already rolls must not roll twice). Kept prose left unread is
     // read by the guard at the end of the turn.
     const structuredCalls = [
-      ...extractToolCalls(message?.tool_calls),
+      ...nativeCalls,
       ...xmlSalvage.calls,
       ...writtenSalvage.calls,
       ...jsonSalvage.calls,
@@ -1329,7 +1329,7 @@ async function runAdvance(context: TurnContext, turn: DmTurn) {
           })),
         ]
       : message?.tool_calls;
-    const toolCalls = [...extractToolCalls(message?.tool_calls), ...salvagedCalls];
+    const toolCalls = [...nativeCalls, ...salvagedCalls];
     // Only an action this table's turn can be offered is run. The lists
     // below sort calls by name alone, so without this a model could reach a
     // tool the table's settings had taken off its list (pictures switched
@@ -2861,12 +2861,13 @@ async function ensureWhisperReplies(context: TurnContext, turn: DmTurn) {
   );
   noteTurnCall(turn, "whisper_backstop", whisperTools, backstop);
   const { message } = backstop;
-  const xmlSalvage = salvageXmlToolCalls(extractReplyText(message?.content));
+  const nativeCalls = extractToolCalls(message?.tool_calls);
+  const xmlSalvage = salvageXmlToolCalls(extractReplyText(message?.content), nativeCalls);
   const writtenSalvage = salvageWrittenCalls(xmlSalvage.text, [sendWhisperTool]);
   const jsonSalvage = salvageJsonToolCalls(writtenSalvage.text, [sendWhisperTool]);
   const salvage = salvageTextualToolCalls(extractStoryText(jsonSalvage.text));
   const whisperCalls = [
-    ...extractToolCalls(message?.tool_calls),
+    ...nativeCalls,
     ...xmlSalvage.calls,
     ...writtenSalvage.calls,
     ...jsonSalvage.calls,
