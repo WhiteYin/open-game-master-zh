@@ -39,7 +39,7 @@ import { mergeLines } from "@/lib/dm/speech";
 import { modelLines } from "@/lib/dm/speech-lines";
 import { extractStoryText, stripReasoningArtifacts } from "@/lib/story-prompt";
 import type { CharacterSheet } from "@/lib/schemas/sheet";
-import { canEnemyAct } from "@/lib/dm/can-act";
+import { canEnemyAct, type CannotActReason } from "@/lib/dm/can-act";
 import { rallyTurn } from "@/lib/dm/rally-turn";
 import { searchTurn } from "@/lib/dm/enemy-search-turn";
 import { incapacitatedBy } from "@/lib/dm/condition-logic";
@@ -157,13 +157,13 @@ function livingEnemies(campaignId: string): EncounterEnemy[] {
 }
 
 // Why the engine would refuse this enemy its action now, or null.
-function idleReason(campaignId: string, enemy: EncounterEnemy): "incapacitated" | "surprised" | "already_acted" | null {
+function idleReason(campaignId: string, enemy: EncounterEnemy): CannotActReason | null {
   const encounter = getActiveEncounter(campaignId);
   const allowed = canEnemyAct({ enemy, encounter, kind: "action" });
   if (allowed.ok || allowed.reason === "no_initiative") {
     return null;
   }
-  return allowed.reason === "incapacitated" || allowed.reason === "surprised" || allowed.reason === "already_acted" ? allowed.reason : null;
+  return allowed.reason;
 }
 
 // The DM hands the monsters over for one pass: every living enemy acts once,

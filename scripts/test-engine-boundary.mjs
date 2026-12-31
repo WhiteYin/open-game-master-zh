@@ -20,6 +20,7 @@ const {
   fightAnnounced,
   fightEnded,
   fleeingFoes,
+  surrenderingFoes,
   guardOutcomes,
   normalizeCreatureName,
   resolveOutcomes,
@@ -689,6 +690,14 @@ test("the unended-fight correction quotes the end, names end_encounter and a tru
   assert.match(prompt, /truce when both sides stop or it is called off/);
   assert.match(prompt, /victory only when every foe is beaten/);
   assert.match(prompt, /If the fight is not over, call no tool and tell the moment again with the fight still on/);
+});
+
+test("a surrender covers the stated group, never a guess among several foes of one kind", () => {
+  const enemies = [1, 2, 3].map((n) => ({ id: String(n), name: "Guard " + n, hp: 10, maxHp: 10, status: "alive" }));
+  const claim = { kind: "surrenders", target: "guard", count: 3, quote: "All three guards lay down their arms." };
+  assert.deepEqual(surrenderingFoes([claim, claim], { enemies }, "english"), ["1", "2", "3"]);
+  assert.deepEqual(surrenderingFoes([{ ...claim, count: 1 }], { enemies }, "english"), []);
+  assert.deepEqual(surrenderingFoes([{ ...claim, kind: "flees" }], { enemies }, "english"), []);
 });
 
 test("a foe run off in prose names the foes still standing under its key, and none that fell or fled", () => {

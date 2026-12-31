@@ -823,6 +823,7 @@ export function ruleClaims(claims: readonly NarrationClaim[], outcomes: Resolved
       case "fight_start":
       case "fight_end":
       case "flees":
+      case "surrenders":
       case "roll_ask":
         break;
     }
@@ -935,7 +936,7 @@ export function fightEnded(claims: readonly NarrationClaim[]): boolean {
 // asking. A fight both sides call off is a truce, not a victory.
 export function unendedFightPrompt(claims: readonly NarrationClaim[]): string {
   const quote = claims.find((claim) => claim.kind === "fight_end")?.quote ?? "";
-  return `[System] Your narration ends the fight${quote ? ` ("${quote}")` : ""}, but you never called end_encounter, so the encounter is still running: the initiative order, the turn and the foes' hit points stay on the board. If the fight is over now, call end_encounter with the outcome that fits (truce when both sides stop or it is called off, enemies_fled when the foes give up or run, party_fled when the party gets away; victory only when every foe is beaten), then narrate from the result. If the fight is not over, call no tool and tell the moment again with the fight still on.`;
+  return `[System] Your narration ends the fight${quote ? ` ("${quote}")` : ""}, but you never called end_encounter, so the encounter is still running: the initiative order, the turn and the foes' hit points stay on the board. If the fight is over now, call end_encounter with the outcome that fits (truce when both sides stop or it is called off, including surrender, enemies_fled when the foes run, party_fled when the party gets away; victory only when every foe is beaten), then narrate from the result. If the fight is not over, call no tool and tell the moment again with the fight still on.`;
 }
 
 // The same for one foe: the narration runs it off into the trees while the
@@ -944,6 +945,24 @@ export function unendedFightPrompt(claims: readonly NarrationClaim[]): string {
 // "Goblin 2" are both "goblin"): every foe still standing under that key is
 // listed, and only the caller knows whether it may pick among them.
 export type FleeingFoe = { name: string; enemyIds: string[]; quote: string };
+
+// "One of the guards" cannot identify a token. "All three guards"
+// can, but only when the number agrees with the living group.
+export function surrenderingFoes(claims: readonly NarrationClaim[], live: LiveState | null, language: TableLanguage): string[] {
+  const ids = new Set<string>();
+  for (const claim of claims) {
+    if (claim.kind !== "surrenders" || !live) {
+      continue;
+    }
+    const group = live.enemies.filter((enemy) => enemy.status === "alive" && enemy.hp > 0 && normalizeCreatureName(enemy.name, language) === claim.target);
+    if (group.length === (claim.count ?? 1)) {
+      for (const enemy of group) {
+        ids.add(enemy.id);
+      }
+    }
+  }
+  return [...ids];
+}
 
 export function fleeingFoes(claims: readonly NarrationClaim[], live: LiveState | null, language: TableLanguage): FleeingFoe[] {
   if (!live) {

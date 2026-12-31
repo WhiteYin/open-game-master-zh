@@ -19,7 +19,7 @@ import { tableName } from "@/lib/dm/turn-lines-logic";
 import { getActiveEncounter, getEnemy, listEnemies, type EncounterEnemy } from "@/lib/db/encounters";
 import { getBattleMapForEncounter, getTokenByRef } from "@/lib/db/battle-maps";
 import { footprintLookup } from "@/lib/battlemap/view";
-import { handleEnemyFlees } from "@/lib/dm/encounter-tools-extra";
+import { handleEnemyFlees, surrenderEnemy } from "@/lib/dm/encounter-tools-extra";
 import { nowhereToRun, runAway } from "@/lib/dm/enemy-flight";
 import { nerveBroken } from "@/lib/dm/combatant";
 import type { CharacterSheet } from "@/lib/schemas/sheet";
@@ -59,6 +59,7 @@ export function brokenTurn(
     return typeof left.stopped === "string" ? `${name} is broken and runs for it.${struck} ${String(left.note ?? "")}`.trim() : `${name} is broken and flees the fight.${struck}`;
   }
   if (nowhereToRun(campaign.id, enemy)) {
+    surrenderEnemy(campaign, encounter, enemy, { turn, sheets, sheetsById });
     return `${name} is broken and has nowhere to run: it yields.`;
   }
   return runAway(campaign, turn, enemy, sheets, sheetsById, "broken");

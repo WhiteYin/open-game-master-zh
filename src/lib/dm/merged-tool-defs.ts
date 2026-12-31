@@ -78,7 +78,7 @@ export const setConditionTool: ToolDef = {
   function: {
     name: "set_condition",
     description:
-      "Apply a condition to a character or an enemy; always give a duration the fiction has, since only timed conditions expire on their own. The 5e names are blinded, charmed, deafened, frightened, grappled, incapacitated, invisible, paralyzed, petrified, poisoned, prone, restrained, stunned, unconscious and exhaustion. Any other name is a story effect. A duration is rounds, minutes, hours or days, or saveAbility + saveDc for a save-ends effect the server re-rolls; out of a fight the in-world clock runs it down.",
+      "Apply a condition to a character or an enemy; always give a duration the fiction has, since only timed conditions expire on their own. The 5e names are blinded, charmed, deafened, frightened, grappled, incapacitated, invisible, paralyzed, petrified, poisoned, prone, restrained, stunned, unconscious and exhaustion. For an enemy yielding or laying down arms in surrender use \"surrendered\" without a duration. It stops fighting and provokes no opportunity attacks. Any other name is a story effect. A duration is rounds, minutes, hours or days, or saveAbility + saveDc for a save-ends effect the server re-rolls; out of a fight the in-world clock runs it down.",
     parameters: {
       type: "object",
       additionalProperties: false,

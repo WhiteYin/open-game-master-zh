@@ -70,6 +70,20 @@ await test("An enemy fleeing from beside a character takes their opportunity att
   assert.equal(kit.token(gnoll.id) ?? null, null, "its token stayed on the board");
 });
 
+await test("A surrendered foe leaves two heroes' reach without a swing, a prompt or a reaction, even with Sentinel.", async () => {
+  const [prisoner] = await stage(2);
+  kit.place(hero.id, 6, 7);
+  kit.place(warden.id, 5, 8);
+  const set = await world.invoke("set_condition", { enemyId: prisoner.id, condition: "surrendered" });
+  assert.equal(set.ok, true, set.error);
+  const out = await flee(prisoner);
+  assert.equal(out.ok, true, out.error);
+  assert.equal(out.result.opportunityAttacks, undefined);
+  assert.equal(kit.enemy(prisoner.id).currentHp, 40);
+  assert.equal(reacted(hero) || reacted(warden), false);
+  assert.deepEqual(listOpenPendingRolls(world.campaignId), []);
+});
+
 await test("A miss lets it go, with the reaction spent.", async () => {
   const [gnoll] = await stage(2);
   kit.place(hero.id, 6, 7);

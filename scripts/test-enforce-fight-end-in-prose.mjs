@@ -184,6 +184,44 @@ await test("A foe the last call runs off on its own turn is taken off the board 
   assert.ok(world.encounter());
 });
 
+await test("A surrender in the last narration is recorded before the foe's skipped turn, leaving the other foe in play.", async () => {
+  const { runner, other, key } = await twoFoes();
+  const quote = "放下武器，举手投降。";
+  model.script([...busy(3), reply({ text: runner.displayName + quote })]);
+  const yields = { for: quote, claims: [{ kind: "surrenders", target: key, quote }] };
+  model.claims([yields, yields]);
+  await model.turn(world, "I demand surrender.", bryn.id, bryn.userId);
+  assert.ok(getEnemy(runner.id).conditions.includes("surrendered"));
+  assert.ok(!getEnemy(other.id).conditions.includes("surrendered"));
+  assert.ok(world.encounter());
+});
+
+await test("Group surrender at the end of narration leaves three living prisoners and closes the fight once.", async () => {
+  if (world.encounter()) {
+    await world.invoke("end_encounter", { outcome: "truce" });
+  }
+  // Three bandits exceed a lone first-level hero's encounter budget.
+  world.patch(bryn.id, { level: 3 });
+  await world.beginFight([{ monster: "bandit", count: 3 }], { heroFaces: { [bryn.id]: 18 } });
+  world.patch(bryn.id, { level: bryn.level });
+  const group = world.enemies();
+  assert.equal(group.length, 3);
+  const quote = "三名强盗都放下武器，举手投降。";
+  model.script([...busy(3), reply({ text: quote })]);
+  const yields = { for: quote, claims: [
+    { kind: "surrenders", target: normalizeCreatureName(group[0].displayName, "english"), count: 3, quote },
+    { kind: "fight_end", quote },
+  ] };
+  model.claims([yields, yields]);
+  await model.turn(world, "I demand surrender.", bryn.id, bryn.userId);
+  assert.equal(world.encounter(), null);
+  assert.equal(getLatestEndedEncounter(world.campaignId)?.outcome, "truce");
+  for (const enemy of group) {
+    assert.equal(getEnemy(enemy.id).status, "alive");
+    assert.ok(getEnemy(enemy.id).conditions.includes("surrendered"));
+  }
+});
+
 await test("A foe the last call runs off when it is not its turn stays: enemy_flees holds its rules for the server too.", async () => {
   const { other } = await twoFoes({ due: false });
   const otherKey = normalizeCreatureName(other.displayName, "english");

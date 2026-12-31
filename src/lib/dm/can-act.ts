@@ -16,6 +16,7 @@ import { holdsOn } from "@/lib/dm/vitals-logic";
 import type { Encounter, EncounterEnemy } from "@/lib/db/encounters";
 import type { CharacterSheet } from "@/lib/schemas/sheet";
 import { incapacitatedBy } from "@/lib/dm/condition-logic";
+import { hasSurrendered } from "@/lib/dm/surrender-logic";
 import { spellTurnHold } from "@/lib/srd/condition-effect-queries";
 import { isConditionNamed } from "@/lib/srd/feature-names";
 import type { ToolError } from "@/lib/dm/tool-errors";
@@ -29,6 +30,7 @@ export type ActKind = "action" | "bonus" | "reaction" | "attack" | "cast" | "mov
 export type CannotActReason =
   | "dead"
   | "down"
+  | "surrendered"
   | "incapacitated"
   | "surprised"
   | "no_initiative"
@@ -392,6 +394,11 @@ export function canEnemyAct(input: {
   const encounter = isRunningFight(input.encounter) ? input.encounter : null;
   if (enemy.status !== "alive") {
     return refuse("dead", { error: `${enemy.displayName} is ${enemy.status} and cannot act.`, retry: true });
+  }
+  // It can still walk away under guard. Refuse its turn before the
+  // backstop can turn a broken creature's surrender into a rout.
+  if (kind !== "move" && hasSurrendered(enemy)) {
+    return refuse("surrendered", { error: `${enemy.displayName} has surrendered and takes no combat actions.`, refused: "rules" });
   }
   if (kind === "move" || kind === "intent") {
     return enemyMoveOrIntent(enemy, encounter, kind);

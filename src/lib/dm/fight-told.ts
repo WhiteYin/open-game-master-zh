@@ -20,15 +20,17 @@
 
 import type { Campaign } from "@/lib/db/campaigns";
 import type { DmTurn } from "@/lib/db/dm-turns";
-import { getActiveEncounter } from "@/lib/db/encounters";
+import { getActiveEncounter, getEnemy } from "@/lib/db/encounters";
+import { sideOf } from "@/lib/dm/combatant";
+import { hasSurrendered, SURRENDERED } from "@/lib/dm/surrender-logic";
 import { liveStateFor } from "@/lib/dm/claims";
 import type { NarrationClaim } from "@/lib/dm/claims-logic";
-import { fightEnded, fleeingFoes, UNSTARTED_FIGHT, unstartedFightNote } from "@/lib/dm/engine-boundary";
+import { fightEnded, fleeingFoes, surrenderingFoes, UNSTARTED_FIGHT, unstartedFightNote } from "@/lib/dm/engine-boundary";
 import { insertFact, listActiveFacts, setFactStatus } from "@/lib/db/facts";
 import { normalizeSubject } from "@/lib/dm/fact-logic";
 import { publishEphemeral } from "@/lib/events";
 
-export type FightCall = { name: "end_encounter" | "enemy_flees"; args: Record<string, unknown> };
+export type FightCall = { name: "end_encounter" | "enemy_flees" | "set_condition"; args: Record<string, unknown> };
 
 // Carries out the fight's end, or else each foe's going, that the narration
 // told; returns how many calls the engine took.
@@ -38,17 +40,36 @@ export async function settleFightTold(
   claims: readonly NarrationClaim[],
   run: (call: FightCall) => Promise<Record<string, unknown>>,
 ): Promise<number> {
-  if (!claims.length || !getActiveEncounter(campaign.id)) {
+  const encounter = getActiveEncounter(campaign.id);
+  if (!claims.length || !encounter) {
     return 0;
   }
   const failed = (result: Record<string, unknown>) => typeof result.error === "string";
+  let settled = 0;
+  const live = liveStateFor(campaign.id);
+  // Record a surrender before movement or the automatic enemy turns:
+  // a prisoner walking away must never draw an opportunity attack.
+  for (const enemyId of surrenderingFoes(claims, live, campaign.gameSettings.tableLanguage)) {
+    const enemy = getEnemy(enemyId);
+    if (!enemy || hasSurrendered(enemy) || sideOf(encounter, "enemy", enemyId, enemy) !== "foe") {
+      continue;
+    }
+    const result = await run({ name: "set_condition", args: { enemyId, condition: SURRENDERED } });
+    if (failed(result)) {
+      console.warn(`[fight-told] turn ${turn.id}: could not record the surrender: ${String(result.error)}`);
+      continue;
+    }
+    settled += 1;
+    if (result.encounterOver) {
+      return settled;
+    }
+  }
   if (fightEnded(claims)) {
     const result = await run({ name: "end_encounter", args: { outcome: "truce" } });
     console.warn(`[fight-told] turn ${turn.id}: the story ended the fight with no end_encounter; the server ${failed(result) ? `could not end it (${String(result.error)})` : "ended it as a truce"}`);
-    return failed(result) ? 0 : 1;
+    return failed(result) ? settled : settled + 1;
   }
-  let gone = 0;
-  for (const foe of fleeingFoes(claims, liveStateFor(campaign.id), campaign.gameSettings.tableLanguage)) {
+  for (const foe of fleeingFoes(claims, live, campaign.gameSettings.tableLanguage)) {
     if (foe.enemyIds.length !== 1) {
       console.warn(`[fight-told] turn ${turn.id}: the story ran off one of ${foe.enemyIds.length} foes called "${foe.name}" with no enemy_flees; none of them is named, so none was moved`);
       continue;
@@ -57,10 +78,10 @@ export async function settleFightTold(
     if (failed(result)) {
       console.warn(`[fight-told] turn ${turn.id}: the story ran off ${foe.name} with no enemy_flees, and the engine kept it in the fight: ${String(result.error)}`);
     } else {
-      gone += 1;
+      settled += 1;
     }
   }
-  return gone;
+  return settled;
 }
 
 // By the subject, as the facts table keeps it (normalized).

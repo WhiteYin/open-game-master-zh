@@ -26,6 +26,7 @@ import {
 } from "@/lib/dm/combat-sides-logic";
 import { outsiderRefusal, takenOutLine } from "@/lib/dm/cast-foes";
 import { isDefeated } from "@/lib/dm/knockout";
+import { hasSurrendered } from "@/lib/dm/surrender-logic";
 import { unknownRef, type ToolError } from "@/lib/dm/tool-errors";
 import { textKey } from "@/lib/language/text-logic";
 import type { CharacterSheet } from "@/lib/schemas/sheet";
@@ -68,7 +69,7 @@ export function sideOf(encounter: SidedEncounter, kind: CombatantKind, id: strin
 // to the party's side does as its new master bids: it was refused every
 // attack ordered of it, and ran from its own allies' enemies.
 export function nerveBroken(encounter: SidedEncounter | null, enemy: EncounterEnemy): boolean {
-  return enemy.broken === true && encounter !== null && sideOf(encounter, "enemy", enemy.id, enemy) === "foe";
+  return enemy.broken === true && !hasSurrendered(enemy) && encounter !== null && sideOf(encounter, "enemy", enemy.id, enemy) === "foe";
 }
 
 export function sheetSide(encounter: SidedEncounter | null, sheetId: string): CombatSide {

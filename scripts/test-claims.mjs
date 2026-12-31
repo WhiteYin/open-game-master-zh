@@ -57,7 +57,7 @@ await test("Only the kinds engine state can rule on are asked, and nothing is as
   assert.deepEqual(claimKindsFor({ ...GATE, guard: false, turnOver: true }), ["turn_over"]);
   // And a fight the prose ends while it runs (issue 1316), guard or no guard.
   assert.deepEqual(claimKindsFor({ ...GATE, guard: false, fightEnd: true }), ["fight_end"]);
-  assert.deepEqual(claimKindsFor({ ...GATE, guard: false, fightEnd: true, foesFlee: true }), ["fight_end", "flees"]);
+  assert.deepEqual(claimKindsFor({ ...GATE, guard: false, fightEnd: true, foesFlee: true }), ["fight_end", "flees", "surrenders"]);
   assert.deepEqual(claimKindsFor({ ...GATE, fightStart: true, fightEnd: true, rollAsk: true, party: true }), ["cast", "fight_start", "fight_end", "roll_ask"]);
 });
 

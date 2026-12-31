@@ -5,6 +5,7 @@
 // pair is what every reader asks. Pure, database-free.
 
 import type { ConditionMetaMap } from "@/lib/dm/condition-logic";
+import { hasSurrendered } from "@/lib/dm/surrender-logic";
 
 export const KNOCKED_OUT = "knocked out";
 
@@ -26,9 +27,9 @@ export function isKnockedOut(enemy: EnemyShape): boolean {
   );
 }
 
-// Out of the fight: dead, fled, or knocked out. What victory counts.
+// Out of the fight, including prisoners who are still alive and conscious.
 export function isDefeated(enemy: EnemyShape): boolean {
-  return enemy.status !== "alive" || isKnockedOut(enemy);
+  return enemy.status !== "alive" || isKnockedOut(enemy) || hasSurrendered(enemy);
 }
 
 // Whether a blow reduced a creature to 0 hit points: killed it, knocked it

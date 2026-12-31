@@ -595,6 +595,13 @@ await test("off the battle map, an opportunity attack through use_reaction is on
   getDatabase().prepare("DELETE FROM battle_maps WHERE id = ?").run(kit.map().id);
   world.patch(guard.id, { conditions: [], conditionMeta: {} });
   const hpBefore = kit.enemy(enemy.id).currentHp;
+  kit.setEnemy(enemy.id, { conditions: ["surrendered"] });
+  const refused = await react(guard, "Opportunity attack", { targetEnemyId: enemy.id });
+  assert.equal(refused.ok, false);
+  assert.match(refused.error, /surrendered/);
+  assert.equal(reacted(guard), false);
+  assert.equal(kit.enemy(enemy.id).currentHp, hpBefore);
+  kit.setEnemy(enemy.id, { conditions: [] });
   world.dice(15, 5);
   const out = await react(guard, "Opportunity attack", { targetEnemyId: enemy.id });
   world.clearDice();

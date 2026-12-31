@@ -2,7 +2,8 @@ import { z } from "zod";
 import { conditionGrantedImmunity } from "@/lib/srd/condition-effect-queries";
 import type { Campaign } from "@/lib/db/campaigns";
 import { releaseLostPins } from "@/lib/dm/grappler-pin";
-import { getActiveEncounter, getEnemy, listEnemies, patchEnemyConditions, patchEnemyHp, setEnemyMount, turnCounterFor } from "@/lib/db/encounters";
+import { getActiveEncounter, getEnemy, listEnemies, patchEnemyConditions, patchEnemyHp, setEnemyMount, turnCounterFor, type Encounter, type EncounterEnemy } from "@/lib/db/encounters";
+import { hasSurrendered, namesSurrender, SURRENDERED } from "@/lib/dm/surrender-logic";
 import { riderOf } from "@/lib/dm/enemy-riders";
 import { getBattleMapForEncounter, getTokenByRef, removeTokenByRef } from "@/lib/db/battle-maps";
 import type { DmTurn } from "@/lib/db/dm-turns";
@@ -270,6 +271,27 @@ export function handleEnemyFlees(
   return base;
 }
 
+// Yielding in a corner and accepting terms through set_condition must
+// leave the same prisoner on the board, even if its path later opens.
+export function surrenderEnemy(
+  campaign: Campaign,
+  encounter: Encounter,
+  enemy: EncounterEnemy,
+  ctx: { turn: DmTurn; sheets: CharacterSheet[]; sheetsById: Map<string, CharacterSheet> },
+): ToolResult {
+  if (!hasSurrendered(enemy)) {
+    layEnemyConditionInstance(campaign, enemy, SURRENDERED, undefined);
+    // The last surrender can close the fight without going through
+    // end_encounter, which would otherwise free a grappled character.
+    releaseGrapplesHeldByAny(campaign, [enemy.id]);
+  }
+  const result = { ok: true, name: enemy.displayName, condition: SURRENDERED };
+  if (encounter.kind === "fight" && !standingOn(campaign.id, encounter, "foe").length) {
+    return { ...result, ...finishEncounter(campaign, ctx.turn, encounter, "truce", ctx.sheets, ctx.sheetsById) };
+  }
+  return result;
+}
+
 function handleEnemyCondition(
   campaign: Campaign,
   action: "set" | "clear",
@@ -300,12 +322,15 @@ function handleEnemyCondition(
   if (enemy.status !== "alive") {
     return { error: `${enemy.displayName} is ${enemy.status}.`, retry: true };
   }
-  const wanted = canonicalCondition(args.condition ?? "");
+  const wanted = namesSurrender(args.condition ?? "") ? SURRENDERED : canonicalCondition(args.condition ?? "");
   if (!wanted) {
     return { error: "A condition name is required.", retry: true };
   }
 
   if (action === "set") {
+    if (wanted === SURRENDERED) {
+      return surrenderEnemy(campaign, encounter, enemy, ctx);
+    }
     // "exhaustion 2", the form the engine itself writes, names exhaustion
     // and its level.
     const exhaustion = namesExhaustion(args.condition ?? "");
@@ -411,7 +436,9 @@ function handleEnemyCondition(
 
   // The condition by its whole name, as the character-side clear_condition
   // finds it; a miss lists what the enemy holds.
-  const matches = (entry: string) => entry === wanted || canonicalCondition(entry) === wanted || isConditionNamed(entry, wanted);
+  const matches = (entry: string) => wanted === SURRENDERED
+    ? namesSurrender(entry)
+    : entry === wanted || canonicalCondition(entry) === wanted || isConditionNamed(entry, wanted);
   const removed = enemy.conditions.filter(matches);
   if (!removed.length) {
     return {

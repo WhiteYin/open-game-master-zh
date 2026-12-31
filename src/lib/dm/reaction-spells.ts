@@ -9,6 +9,7 @@
 import { warCasterOpportunity } from "@/lib/dm/ar-wbf-feat-warcaster";
 import { warCasterPointer } from "@/lib/dm/ar-wbf-feat-warcaster-logic";
 import { resolveTargetFoe } from "@/lib/dm/sheet-foe";
+import { hasSurrendered } from "@/lib/dm/surrender-logic";
 import { getBattleMapForEncounter } from "@/lib/db/battle-maps";
 import type { Campaign } from "@/lib/db/campaigns";
 import type { CharacterSheet } from "@/lib/schemas/sheet";
@@ -441,6 +442,9 @@ export function opportunity(ctx: Ctx): ToolResult {
   // War Caster: the spell they named, cast in the attack's place
   // (src/lib/dm/ar-wbf-feat-warcaster.ts).
   const foe = resolveTargetFoe(campaign.id, encounter, args.targetEnemyId);
+  if (foe && hasSurrendered(foe)) {
+    return { error: `${foe.displayName} has surrendered and provokes no opportunity attack.`, refused: "rules" };
+  }
   const cast = foe ? warCasterOpportunity({ campaign, encounter, sheet, enemy: foe, at: null, reactionKey: sheet.id, turn: ctx.turn }) : null;
   if (cast) {
     return { ...cast.result, reaction: "Opportunity attack", warCaster: cast.note };

@@ -405,6 +405,45 @@ await test("a broken creature the GM keeps off the board runs without its name o
   assert.ok(!said.includes(lurker.displayName), said);
 });
 
+await test("a prisoner takes no attack or flight on a skipped turn, while a guard still fights", async () => {
+  const [prisoner, guard] = await stage(2);
+  kit.place(hero.id, 8, 6);
+  world.patch(hero.id, { conditions: ["grappled"], conditionMeta: { grappled: { source: prisoner.id } } });
+  const set = await ai(aiTurn(prisoner), "set_enemy_condition", { enemyId: prisoner.id, condition: "投降", reason: "lays down arms" });
+  assert.equal(set.condition, "surrendered", JSON.stringify(set));
+  assert.ok(fresh(prisoner).conditions.includes("surrendered"));
+  assert.ok(!world.sheet(hero.id).conditions.includes("grappled"));
+  const { monstersReady } = await import("../src/lib/dm/delegate.ts");
+  assert.deepEqual(monstersReady(world.campaignId).map((enemy) => enemy.id), [guard.id]);
+  const refused = await ai(aiTurn(prisoner), "enemy_attack", { enemyId: prisoner.id, targetCharacterId: hero.id });
+  assert.match(refused.error, /surrendered/);
+  assert.equal(refused.refused, "rules");
+  const hp = world.sheet(hero.id).currentHp;
+  backstop(prisoner);
+  assert.equal(world.sheet(hero.id).currentHp, hp);
+  assert.equal(d20s(), 0);
+  encounters.setEnemyBroken(prisoner.id, true);
+  backstop(prisoner);
+  assert.deepEqual([kit.token(prisoner.id).x, kit.token(prisoner.id).y], [8, 7]);
+  assert.equal(d20s(), 0);
+  backstop(guard);
+  assert.ok(d20s() > 0);
+  const cleared = await world.invoke("clear_condition", { enemyId: prisoner.id, condition: "surrendered" });
+  assert.equal(cleared.ok, true, cleared.error);
+  assert.ok(!fresh(prisoner).conditions.includes("surrendered"));
+});
+
+await test("the last surrender ends the fight as a truce without killing anyone", async () => {
+  const enemies = await stage(2);
+  for (const enemy of enemies) {
+    const result = await world.invoke("set_condition", { enemyId: enemy.id, condition: "surrendered" });
+    assert.equal(result.ok, true, result.error);
+    assert.equal(fresh(enemy).status, "alive");
+  }
+  assert.equal(world.encounter(), null);
+  assert.equal(encounters.getLatestEndedEncounter(world.campaignId).outcome, "truce");
+});
+
 await test("a broken creature with nowhere to run yields where it stands", async () => {
   const [cornered] = await stage(2);
   encounters.setEnemyBroken(cornered.id, true);
@@ -414,6 +453,7 @@ await test("a broken creature with nowhere to run yields where it stands", async
   const said = backstop(cornered);
   assert.match(said, new RegExp(`${cornered.displayName} is broken and has nowhere to run: it yields\\.`), said);
   assert.equal(fresh(cornered).status, "alive");
+  assert.ok(fresh(cornered).conditions.includes("surrendered"));
   assert.deepEqual([kit.token(cornered.id).x, kit.token(cornered.id).y], [10, 7]);
 });
 

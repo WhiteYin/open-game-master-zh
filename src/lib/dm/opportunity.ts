@@ -11,6 +11,7 @@ import { isSheetFoe } from "@/lib/dm/combat-sides-logic";
 import { nerveBroken, sideOf } from "@/lib/dm/combatant";
 import { getFoe } from "@/lib/dm/sheet-foe";
 import { enemiesStrikeWalker } from "@/lib/dm/opportunity-sides";
+import { hasSurrendered } from "@/lib/dm/surrender-logic";
 import { echoTokens } from "@/lib/dm/mt-fb-echo";
 import { entersReachAt, leavesReachAt, movesWithinReachAt, type MoverSpace } from "@/lib/dm/opportunity-reach-logic";
 
@@ -598,13 +599,19 @@ export function resolvePcOpportunityWalk(
   if (hiddenNow(encounter.id).has(enemyId) || fliesBy(map.id, enemyId)) {
     return { notes: [] };
   }
+  // Leaving peacefully is no provocation, even for Sentinel or a
+  // party-aligned creature. Check before offering a player a reaction.
+  const movingEnemy = getEnemy(enemyId);
+  if (movingEnemy && hasSurrendered(movingEnemy)) {
+    return { notes: [] };
+  }
   const steps = [from, ...(path?.length ? path : [to])];
   const notes: string[] = [];
   // The cards of each swing's line, by the line's place in `notes`.
   const cards = new Map<number, string[]>();
   // The walker's size: an ogre leaves a reach when its last square does.
   const moverFootprint: MoverSpace = spaces ?? enemyFootprint(getFoe(enemyId));
-  const moverKind = getEnemy(enemyId) ? "enemy" : "sheet";
+  const moverKind = movingEnemy ? "enemy" : "sheet";
   const moverSide = sideOf(encounter, moverKind, enemyId);
   // Whether the walk can go no further: dropped, or its speed at 0.
   const walkEnds = () => {
@@ -727,7 +734,7 @@ export function resolvePcOpportunityWalk(
     // 1055, ruling 5), and a swing nobody is asked about is at the mount, the
     // creature whose move provoked it.
     const carried = moverKind === "enemy" ? riderOf(listEnemies(encounter.id), enemyId) : null;
-    const rider = carried && carried.status === "alive" && !hiddenNow(encounter.id).has(carried.id) ? carried : null;
+    const rider = carried && carried.status === "alive" && !hasSurrendered(carried) && !hiddenNow(encounter.id).has(carried.id) ? carried : null;
     const pair = rider ? { rider: { id: rider.id, name: shownName(encounter.id, rider.id, rider.displayName) } } : {};
     // War Caster's spell at a pair is aimed at one of the two as well, so the
     // card asks before the cast; at one creature it is cast with nobody

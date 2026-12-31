@@ -37,7 +37,7 @@ import { damageAdjust, removeConditions, resistsAllDamage } from "@/lib/dm/condi
 import { BURNING_OIL_DAMAGE, COVERED_IN_OIL, oilCatches } from "@/lib/srd/gear-weapons";
 import { enemyDefenseLines, meetEnemyPart } from "@/lib/dm/enemy-defenses";
 import { authoredIgnoresResistance } from "@/lib/dm/authored-saves";
-import { isKnockedOut, knockedOutConditions } from "@/lib/dm/knockout";
+import { isDefeated, isKnockedOut, knockedOutConditions } from "@/lib/dm/knockout";
 import { pairWhenDown } from "@/lib/dm/enemy-rider-falls";
 import { endConditionsHeldBy, endVowsOn } from "@/lib/dm/enemy-conditions";
 import { abilityRefusal, enemyHpCap, findMonsterAbility, hasTrait, REGENERATION_STOPPED, regenerationOf, spendAbility } from "@/lib/dm/monster-abilities";
@@ -169,12 +169,11 @@ export function finishEncounter(
   // the answer was dropped and the creature left the fight alive.
   landWaits(campaign, turn, { holdVictory: true, tell: true });
   const enemies = listEnemies(encounter.id);
-  // Survivors scatter when the fight ends without their deaths. One lying
-  // knocked out goes nowhere (issue #667): it stays where it fell, and a
-  // later fight finds it as the blow left it.
+  // Only combatants still fighting scatter. Prisoners and the knocked
+  // out (issue #667) stay where the party left them.
   if (outcome === "enemies_fled" || outcome === "truce" || outcome === "party_fled") {
     for (const enemy of enemies) {
-      if (enemy.status === "alive" && !isKnockedOut(enemy)) {
+      if (!isDefeated(enemy)) {
         patchEnemyHp(enemy.id, enemy.currentHp, "fled");
       }
     }

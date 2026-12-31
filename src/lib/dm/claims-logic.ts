@@ -19,7 +19,7 @@ import { BOND_MOVES, bondClaim, bondKindLine, type BondClaim } from "./story-mov
 import { ARC_MARKER } from "./tool-text.ts";
 import { speechMarkLeft, withoutCutSentences, type SentenceCut } from "./quote-logic.ts";
 
-export const CLAIM_KINDS = ["hit", "miss", "dies", "downed", "amount", "cast", "fight_start", "fight_end", "flees", "roll_ask", "aside", "speaker", "turn_over", "deed", "bond", "settled", "arrived", "rested", "elapsed"] as const;
+export const CLAIM_KINDS = ["hit", "miss", "dies", "downed", "amount", "cast", "fight_start", "fight_end", "flees", "surrenders", "roll_ask", "aside", "speaker", "turn_over", "deed", "bond", "settled", "arrived", "rested", "elapsed"] as const;
 
 // The skills a deed the narration settles is read for (the settled kind):
 // the body's own checks, which someone or something could stop. A word with
@@ -46,6 +46,7 @@ export type NarrationClaim =
   | { kind: "fight_end"; quote: string }
   // A foe the narration takes out of the fight alive, by its creature key.
   | { kind: "flees"; target: string; quote: string }
+  | { kind: "surrenders"; target: string; count?: number; quote: string }
   | {
       kind: "roll_ask";
       character: string;
@@ -168,7 +169,7 @@ export function claimKindsFor(gate: ReaderGate): ClaimKind[] {
     kinds.push("fight_end");
   }
   if (gate.foesFlee) {
-    kinds.push("flees");
+    kinds.push("flees", "surrenders");
   }
   if (gate.rollAsk && gate.party) {
     kinds.push("roll_ask");
@@ -246,6 +247,8 @@ const KIND_LINES: Record<Exclude<ClaimKind, "bond">, string> = {
   // The same for one foe: the board kept a goblin the story had run into the
   // trees, its turn still in the order and its token where it stood. Backing
   // off and falling are named as no such going.
+  surrenders:
+    '{"kind":"surrenders","target":REF,"count":N,"quote":Q}: a foe yields now, including voluntarily laying down arms and standing down. Use one claim per creature key. Give count only for a stated number of them yielding together. Never for a demand, threat, offer, question, disarm, fear, flight, or a check alone. If the whole fight ends also report fight_end.',
   flees:
     '{"kind":"flees","target":REF,"quote":Q}: that creature leaves the fight now, alive: it runs off, escapes, slips away out of reach or sight, or teleports away. target is the one leaving; one claim for each that leaves. Never for: one that only backs off, falls back a few steps or takes cover and is still in the fight; one that falls, dies or is knocked out; one that only threatens, means or tries to run, or is stopped; a party character.',
   roll_ask:
@@ -521,6 +524,7 @@ const claimSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("fight_start"), quote: quoteField }),
   z.object({ kind: z.literal("fight_end"), quote: quoteField }),
   z.object({ kind: z.literal("flees"), target: z.string().min(1).max(120), quote: quoteField }),
+  z.object({ kind: z.literal("surrenders"), target: z.string().min(1).max(120), count: z.number().int().positive().optional(), quote: quoteField }),
   z.object({
     kind: z.literal("roll_ask"),
     character: z.string().min(1).max(120),
@@ -686,6 +690,7 @@ export function checkClaims(raw: readonly unknown[], context: ClaimContext): Nar
         }
         break;
       // Only a creature of the fight: the party leaves no fight this way.
+      case "surrenders":
       case "flees":
         if (context.creatureRefs.has(claim.target) && !context.partyKeys?.has(claim.target) && !quoteAsks(context.text, claim.quote)) {
           kept.push(claim);
