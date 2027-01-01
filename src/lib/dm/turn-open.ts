@@ -35,6 +35,7 @@ import { peakImportanceByChapter } from "@/lib/db/scene-chunks";
 import { insertCampaignMessage, listMessagesPage, listRecentMessages, type CampaignMessage } from "@/lib/db/messages";
 import { narrationShown, takeNarrationSeq } from "@/lib/dm/narration-slot";
 import { getSheetById } from "@/lib/db/sheets";
+import { getClock } from "@/lib/db/clock";
 import { adoptTurnAudit } from "@/lib/db/sheet-audit";
 import { heldRollUserIds } from "@/lib/dice/held-rolls";
 import { publishPersisted, publishWithSeq } from "@/lib/events";
@@ -369,7 +370,8 @@ export async function openTurn(
   }
   const chapterImportance = peakImportanceByChapter(campaignId);
   const promptState: DmGameState = {
-      campaign,
+      // Retrieval may have waited while the table advanced the clock.
+      campaign: { ...campaign, clock: getClock(campaignId) },
       factCue,
       ruleContext,
       steadyRules: tuning.steadyTools,

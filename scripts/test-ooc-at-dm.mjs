@@ -144,6 +144,29 @@ await test("@GM gets an out-of-character answer at once: one call that may call 
   assert.equal(getLatestDmMessage(world.campaignId)?.content, "A rope bridge sways over the gorge, its middle planks gone.");
 });
 
+await test("@GM reads the effective long rest even after a failed repeat and a short rest, without moving time", async () => {
+  const { formatDate } = await import("../src/lib/dm/calendar.ts");
+  const first = await world.invoke("take_rest", { kind: "long" });
+  assert.equal(first.ok, true, first.error);
+  const ended = world.campaign().clock.instant;
+  const early = await world.invoke("take_rest", { kind: "long" });
+  assert.deepEqual(early.result.rested, []);
+  assert.equal((await world.invoke("take_rest", { kind: "short" })).ok, true);
+  const before = world.campaign().clock;
+  assert.equal(before.longRests[kara.id], ended);
+  assert.equal(before.instant, ended + 9 * 60);
+  world.say("dm", "The party is awake again.");
+  model.script([reply({ text: "Nine hours ago." })]);
+  assert.equal(await act(world, userId, "@GM 距离我们上一次长休过了几个小时？", "ooc"), 202);
+  const request = model.requests[0];
+  assert.equal(request.tool_choice, "none");
+  const prompt = request.messages.map(message => message.content).join("\n");
+  assert.ok(prompt.includes("Date and time: " + formatDate(before.calendar, before.instant)));
+  assert.ok(prompt.includes('"Kara": last effective long rest ended ' + formatDate(before.calendar, ended)));
+  assert.match(prompt, /9 hours ago.*wait 7 hours/);
+  assert.deepEqual(world.campaign().clock, before);
+});
+
 await test("The next move is a real turn, and the DM has its own answer in front of it.", async () => {
   model.script([reply({ text: "You take a running start and leap. What do you do?" })]);
   assert.equal(await act(world, userId, "I take a run at the gap and jump.", "do"), 202);

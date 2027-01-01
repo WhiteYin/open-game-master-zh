@@ -62,6 +62,7 @@ import { conscienceRules } from "@/lib/dm/conscience-logic";
 import { DEED_KINDS } from "@/lib/dm/companion-values-logic";
 import { commanderOf } from "@/lib/dm/companion-command";
 import { describeInstant, normalizeClock } from "@/lib/dm/calendar";
+import { restClockRecord } from "@/lib/dm/rest-clock-logic";
 import { skyMomentOf, sunLight } from "@/lib/dm/sun-logic";
 import { describeWeather } from "@/lib/srd/weather";
 import { describeParty, normalizeParty } from "@/lib/dm/party-logic";
@@ -1156,6 +1157,9 @@ export function buildGameStateBlock(state: DmGameState, playerText = ""): string
         ? "It is twilight: dim light under the open sky."
         : "It is daylight."
   }${clock.weather ? ` ${describeWeather(clock.weather)} The server enforces it: Perception, sight, ranged attacks and travel already account for the sky; narrate it, never restate the numbers.` : ""}`;
+  if (sheets.length) {
+    state.skyLine += `\n${restClockRecord(clock, sheets, campaign.gameSettings?.variantRules?.restVariant ?? "standard")}`;
+  }
   sections.push(state.skyLine);
   // The selected world's own nouns, and the alias table that lets the DM
   // narrate "Curaga" while still calling use_spell_slot with "Cure Wounds".

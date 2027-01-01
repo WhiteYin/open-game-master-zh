@@ -26,6 +26,7 @@ const {
   GENERIC_CALENDAR,
   HOURS_PER_DAY,
   MAX_ADVANCE_DAYS,
+  longRestAllowed,
   MINUTES_PER_DAY,
   normalizeClock,
   restMinutes,
@@ -33,12 +34,43 @@ const {
   seasonOf,
   toInstant,
 } = await import("../src/lib/dm/calendar.ts");
+const { restClockRecord } = await import("../src/lib/dm/rest-clock-logic.ts");
 
 let passed = 0;
 function test(name, fn) {
   fn();
   passed += 1;
 }
+
+test("the GM gets per-character end times, total hours and the latest party start across midnight", () => {
+  const clock = {
+    calendar: DAYCOUNT_CALENDAR, instant: 25 * 60 + 10,
+    longRests: { a: 0, b: 20 * 60 + 45, c: 20 * 60 + 45, gone: 25 * 60 },
+    restEnds: { b: 25 * 60 + 10 },
+  };
+  const sheets = ["a", "b", "c", "d"].map(id => ({ id, name: id.toUpperCase() }));
+  const record = restClockRecord(clock, sheets, "standard");
+  assert.match(record, /"A": .*Day 1, year 1 \(00:00\) \(25 hours 10 minutes ago\).*start now/);
+  assert.match(record, /"B", "C": .*20:45.*4 hours 25 minutes ago.*12:45.*wait 11 hours 35 minutes/);
+  assert.match(record, /"D": no effective long rest recorded, elapsed time unknown/);
+  assert.match(record, /Whole party: earliest start Day 2, year 1 \(12:45\).*finish Day 2, year 1 \(20:45\)/);
+  assert.doesNotMatch(record, /gone|17 hours 50 minutes/);
+});
+
+test("the GM's next start agrees with the engine down to the minute under each variant", () => {
+  const sheets = [{ id: "a", name: "A" }];
+  for (const variant of ["standard", "heroic", "gritty"]) {
+    const duration = restMinutes("long", variant);
+    for (const instant of [0, 16 * 60 - 1, 16 * 60, 23 * 60, 24 * 60]) {
+      const clock = { calendar: DAYCOUNT_CALENDAR, instant, longRests: { a: 0 } };
+      const record = restClockRecord(clock, sheets, variant);
+      let start = instant;
+      while (!longRestAllowed(0, start + duration)) start++;
+      assert.ok(record.includes("earliest start " + (start === instant ? "now" : formatDate(clock.calendar, start))), record);
+      assert.ok(record.includes("finish " + formatDate(clock.calendar, start + duration)), record);
+    }
+  }
+});
 
 test("a generic year is twelve thirty-day months", () => {
   assert.equal(daysPerYear(GENERIC_CALENDAR), 360);

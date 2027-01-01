@@ -133,5 +133,27 @@ await test("A player's Ask is not given people nobody met or places the GM hides
   assert.doesNotMatch(await evidenceFor(world.owner.id, { forTable: true }), /Zorqmask|Vexmoor/, "an answer the whole table reads");
 });
 
+await test("Ask reads the live rest clock even for a rules-only question, without relying on the transcript", async () => {
+  const { getClock, setClock } = await import("../src/lib/db/clock.ts");
+  const { formatDate } = await import("../src/lib/dm/calendar.ts");
+  const model = await fakeModel();
+  model.pointAt(world);
+  for (const [index, scope] of ["auto", "rules", "sheet", "story"].entries()) {
+    const clock = getClock(world.campaignId);
+    clock.instant += 60;
+    clock.longRests ??= { [tavi.id]: clock.instant - 90 };
+    setClock(world.campaignId, clock);
+    model.script([reply({ text: '{"answer":"Recorded.","scope":"rules","citations":[]}' })]);
+    await runAsk({ campaignId: world.campaignId, userId: world.owner.id, question: "下次几点能长休？", scope });
+    const evidence = model.requests[0].messages.at(-1).content;
+    assert.ok(evidence.includes("[vitals] Game time: " + formatDate(clock.calendar, clock.instant)), scope);
+    assert.ok(evidence.includes('"Tavi": last effective long rest ended ' + formatDate(clock.calendar, clock.longRests[tavi.id])), scope);
+    assert.ok(evidence.includes((index + 1) + (index ? " hours" : " hour") + " 30 minutes ago"), scope);
+    assert.match(evidence, /"Bo": no effective long rest recorded/);
+    assert.deepEqual(getClock(world.campaignId), clock);
+  }
+  model.close();
+});
+
 world.close();
 finish();

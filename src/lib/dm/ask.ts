@@ -4,6 +4,9 @@ import { placesShownToPlayers } from "@/lib/overworld/place-visibility";
 import { campaignLanguage, capsFor, getCampaignById, getCampaignSummaryState } from "@/lib/db/campaigns";
 import { listRecentAsksForThread } from "@/lib/db/asks";
 import { listChapters } from "@/lib/db/chapters";
+import { getClock } from "@/lib/db/clock";
+import { formatDate } from "@/lib/dm/calendar";
+import { restClockRecord } from "@/lib/dm/rest-clock-logic";
 import { listFactsVisibleTo } from "@/lib/db/facts";
 import { listLocations } from "@/lib/db/locations";
 import { listRecentMessages } from "@/lib/db/messages";
@@ -89,6 +92,8 @@ Answer only from the supplied record and general 5e knowledge where the record i
 The [recent] lines are the latest exchanges at the table, oldest first; the last one is what the player has just read. Where a line says "[... N ${OMITTED_MARK} ...]", Ask itself shortened that message for length: the text was there at the table. Never say something did not happen because it is missing from such a gap; say the part of the record you were given does not show it, and search the records if the tool is offered.
 
 Hit points, damage and dice are settled by the [vitals] and [roll] lines: the server wrote those, and narration is only prose about them. A blow the narration describes that no [roll] line shows was never rolled and changed nothing, so when the two disagree say so and answer from the lines, however the question quotes the story.
+
+For time and rest questions, the current [vitals] clock and effective long rests override earlier answers and narration. Give the recorded times and elapsed hours directly. Distinguish the start from the end and never guess a missing time.
 
 Keep it to a short paragraph or two. Speak plainly and out of character.
 
@@ -220,9 +225,8 @@ const SCENE_CLIP = 700;
 // roll behind it read as fact, and the answer changed with whichever line
 // the asker quoted (issue 91). Only what the asker already sees at the
 // table: the party's vitals, public rolls and their own.
-function mechanicalRecord(campaignId: string, ownedCharacterIds: string[]): string[] {
+function mechanicalRecord(campaignId: string, ownedCharacterIds: string[], sheets: ReturnType<typeof listSheets>): string[] {
   const evidence: string[] = [];
-  const sheets = listSheets(campaignId);
   if (sheets.length) {
     evidence.push(
       `Hit points right now, as the server holds them:\n${sheets
@@ -306,17 +310,22 @@ async function retrieveArchive(campaignId: string, query: string, chapterBudget:
 // ask-plan.ts read for a seat runAsk allowed the plan scope (what that seat
 // reads in the Story panel), and is empty for every other ask. `everyone`: the
 // asker reads the whole cast and every place in their own panels.
-async function assembleEvidence(
+function assembleEvidence(
   request: AskRequest,
   ownedCharacterIds: string[],
   recentBudget: number,
   planEvidence: string[],
   everyone: boolean,
-): Promise<string[]> {
+  variant: Parameters<typeof restClockRecord>[2],
+): string[] {
   const { campaignId, question } = request;
   // A planning ask gathers what a story question does, and the plan first.
   const scope = request.scope === PLAN_SCOPE ? "story" : request.scope;
   const evidence: string[] = [...planEvidence];
+  const clock = getClock(campaignId);
+  const sheets = listSheets(campaignId);
+  // Even a rules question can ask when the party may benefit again.
+  evidence.push(`[vitals] Game time: ${formatDate(clock.calendar, clock.instant)}.\n${restClockRecord(clock, sheets, variant)}`);
 
   if (scope === "sheet" || scope === "auto") {
     const sheet = getSheetForUser(campaignId, request.userId);
@@ -357,7 +366,7 @@ async function assembleEvidence(
   }
 
   if (scope === "story" || scope === "sheet" || scope === "auto") {
-    evidence.push(...mechanicalRecord(campaignId, ownedCharacterIds));
+    evidence.push(...mechanicalRecord(campaignId, ownedCharacterIds, sheets));
   }
 
   if (scope === "story" || scope === "auto") {
@@ -502,21 +511,9 @@ export async function runAsk(
   const recentBudget = Math.round(recentBudgetChars(contextTokens) * (plan ? PLAN_RECENT_SHARE : 1));
   const owned = sheet ? [sheet.id] : [];
   const planning = plan ? planReading(request.campaignId, caps, owned) : null;
-  const evidence = await assembleEvidence({ ...request, question }, owned, recentBudget, planning?.evidence ?? [], plan || (caps.steersStory && !request.forTable));
-
   const messages: ChatMessage[] = [
     { role: "system", content: withLanguage(plan ? PLAN_SYSTEM : ASK_SYSTEM, campaign.gameSettings.tableLanguage) },
     ...threadMessages(request.campaignId, request.userId, plan),
-    {
-      role: "user",
-      content: [
-        "READ-ONLY DATA START",
-        evidence.length ? evidence.join("\n\n") : "(nothing on record yet)",
-        "READ-ONLY DATA END",
-        "",
-        `QUESTION: ${question}`,
-      ].join("\n"),
-    },
   ];
 
   let result: AskResult | PlanResult | { error: string } = {
@@ -525,6 +522,15 @@ export async function runAsk(
   // A planning reply is read against the arc the model was shown.
   const read = (content: string) => (planning ? planning.read(content) : parseAskJson(content, request.scope === PLAN_SCOPE ? "story" : request.scope));
   const answer = async () => {
+    // A queued turn can finish a rest while Ask waits for the model.
+    const evidence = assembleEvidence(
+      { ...request, question }, owned, recentBudget, planning?.evidence ?? [],
+      plan || (caps.steersStory && !request.forTable), campaign.gameSettings.variantRules.restVariant,
+    );
+    messages.push({
+      role: "user",
+      content: ["READ-ONLY DATA START", evidence.join("\n\n"), "READ-ONLY DATA END", "", `QUESTION: ${question}`].join("\n"),
+    });
     // The archive is searched only when the model asks for it, never guessed
     // from the question's words. A rules or sheet question has no archive.
     const offerSearch = request.scope === "story" || request.scope === "auto" || plan;
