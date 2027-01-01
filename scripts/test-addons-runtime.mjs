@@ -218,8 +218,13 @@ try {
       return;
     }
     const clone = path.join(dir, "author-repo");
-    fs.mkdirSync(path.join(clone, "addons"), { recursive: true });
-    fs.cpSync(example, path.join(clone, "addons", "hello"), { recursive: true });
+    // Only file bytes belong in the fixture. Copying the checkout's
+    // directory permissions onto a Windows temp folder can deny access.
+    for (const [relative, bytes] of Object.entries(folderFiles(example, "addons/hello/"))) {
+      const file = path.join(clone, relative);
+      fs.mkdirSync(path.dirname(file), { recursive: true });
+      fs.writeFileSync(file, bytes);
+    }
     const git = (...args) => spawnSync("git", ["-C", clone, "-c", "user.name=t", "-c", "user.email=t@example.com", ...args], { encoding: "utf8" });
     git("init", "-q", "-b", "main");
     git("add", "-A");

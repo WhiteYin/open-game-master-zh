@@ -293,6 +293,8 @@ export const SERVER_FEATURES = {
   // An older host strips it unread and answers that the spell needs another
   // tool, so it stays hidden there.
   castOnNpc: true,
+  // An older host would spend the slot without rolling the target's save.
+  spellSaveTarget: true,
   // take_action's `petName` (the console's "Their familiar helps"): the
   // familiar takes the Help action. An older host strips it unread and the
   // character helps with their own action, so it stays hidden there.

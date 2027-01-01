@@ -490,8 +490,12 @@ export function compactToolsThatFit(
   const variants: unknown[][] = [compactTurnTools(campaign, inEncounter, imageEnabled, signals, [...intent, ...opened]).tools];
   // Out of a fight the groups the moment opened outrank the lookups.
   if (!inEncounter && (intent.length || opened.length)) {
-    const spare = new Set(EXPLORE_SPARE_TOOLS);
-    variants.push((variants[0] as ToolDefLike[]).filter((tool) => !spare.has(tool.function.name)));
+    // Keep the requested action (e.g. haggling) before falling back to
+    // the core. Notice, group checks and creating an NPC can wait too.
+    for (const names of [EXPLORE_SPARE_TOOLS, COMBAT_SPARE_TOOLS]) {
+      const spare = new Set(names);
+      variants.push((variants[0] as ToolDefLike[]).filter((tool) => !spare.has(tool.function.name)));
+    }
   }
   if (intent.length || opened.length > 1) {
     variants.push(compactTurnTools(campaign, inEncounter, imageEnabled, signals, last ? [last] : []).tools);
@@ -650,7 +654,7 @@ export function oneCastingCall(
   each: readonly Record<string, unknown>[],
   sheets: readonly CharacterSheet[],
 ): { rawArguments: string } | { refusal: ToolResult } | null {
-  if (!oneCasting(name, each) || !healListRolledByServer(each)) {
+  if (!oneCasting(name, each) || !healListRolledByServer(each, campaign)) {
     return null;
   }
   const { key } = PART_LISTS[name];

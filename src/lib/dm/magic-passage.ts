@@ -85,6 +85,7 @@ export function passageCastProblem(campaign: Campaign, sheet: CharacterSheet, sp
     }
     if (!rods.length) {
       return {
+        castProblem: { code: "material" },
         error: `Plane Shift needs a forked metal rod attuned to the plane it goes to (SRD 5.1: worth at least 250 gp, attuned to a particular plane of existence), and ${sheet.name} carries none that names its plane. A rod on the sheet named for its plane is the component; a bare rod is attuned to nothing. Its banishing mode at a creature is pc_attack. Nothing was spent.`,
         refused: "rules",
       };

@@ -194,11 +194,15 @@ test("every magic item no word of its name places is read from its text, each on
     }
   }
   console.log(`read from their text: ${group.length}, kept ${kept}, used up ${usedUp.length}:\n  ${usedUp.join("\n  ")}`);
-  // 282: the two Iron Bands of Binding rows joined the magic item table with
-  // their once-a-dawn use (test-audit1115-rests R12).
-  assert.equal(group.length, 282);
+  // The check-advantage rules moved three durable items into the magic
+  // item table (issue 1416). All three must still be covered there.
+  for (const slug of ["glazed-blade", "scrimshaw-parrot", "vestments-of-the-bleak-shinobi"]) {
+    const row = rows.find((item) => item.slug === slug);
+    assert.ok(row && inTable(row.name, slug), slug);
+  }
+  assert.equal(group.length, 279);
   assert.equal(usedUp.length, 44);
-  assert.equal(kept, 238);
+  assert.equal(kept, 235);
 });
 
 console.log(`test-item-tags: ${passed} tests passed`);

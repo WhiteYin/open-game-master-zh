@@ -81,13 +81,14 @@ put(packs("hollow_marsh.json"), JSON.stringify({ ...saltmarch, id: "hollow_marsh
 put(packs("index.json"), "[]");
 
 const asAdmin = () => (globalThis.__odmTestToken = mintSession(owner.id).token);
+const get = () => route.GET(new Request("http://x/api/admin/world"));
 const post = async (body) => {
   const response = await route.POST(new Request("http://x/api/admin/world", { method: "POST", body: JSON.stringify(body) }));
   return { status: response.status, body: await response.json() };
 };
 async function settled() {
   for (;;) {
-    const job = (await (await route.GET()).json()).job;
+    const job = (await (await get()).json()).job;
     if (job?.done) return job;
     await new Promise((resolve) => setTimeout(resolve, 20));
   }
@@ -111,12 +112,12 @@ let exported;
 
 await test("only the world's admin, and only in an app's own world, may move it", async () => {
   globalThis.__odmTestToken = mintSession(friend.id).token;
-  assert.equal((await route.GET()).status, 403);
+  assert.equal((await get()).status, 403);
   asAdmin();
   process.env.ODM_DEVICE_WORLD = "0";
-  assert.equal((await route.GET()).status, 404, "a server keeps its backups instead");
+  assert.equal((await get()).status, 404, "a server keeps its backups instead");
   process.env.ODM_DEVICE_WORLD = "1";
-  assert.equal((await route.GET()).status, 200);
+  assert.equal((await get()).status, 200);
 });
 
 await test("an export holds the story, the media and the installed world packs, and leaves every secret out", async () => {

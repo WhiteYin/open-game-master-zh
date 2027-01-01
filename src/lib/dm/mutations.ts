@@ -19,7 +19,11 @@ import { getSheetById, patchSheet } from "@/lib/db/sheets";
 import { insertSheetAudit } from "@/lib/db/sheet-audit";
 import { insertCharacterEvent } from "@/lib/db/character-events";
 import { allocateSeq, type Campaign } from "@/lib/db/campaigns";
-import { levelForXp } from "@/lib/srd";
+import { levelForXp, spellSaveDcFor } from "@/lib/srd";
+import { rollCharacterSave } from "@/lib/dm/forced-save";
+import { saveAgainst } from "@/lib/dm/roll-about";
+import { saveSaid } from "@/lib/roll-parts";
+import { sheetCreatureType } from "@/lib/dm/summon-rules";
 import { publishPersisted } from "@/lib/events";
 import {
   fullPatchSheetSchema,
@@ -117,7 +121,7 @@ import {
 import { dicedParts, featureUsed } from "@/lib/roll-parts";
 import { resourceTools } from "@/lib/dm/resource-tool-defs";
 import { applyDamageTool, clearConditionTool, setConditionTool } from "@/lib/dm/merged-tool-defs";
-import { searchSpells, spellFactsFor, spellNameMatches, spellSchoolFor } from "@/lib/content";
+import { searchSpells, spellFactsFor, spellMechanicsFor, spellNameMatches, spellSchoolFor } from "@/lib/content";
 import { spellAuthorsFor } from "@/lib/dm/spell-authors";
 import { featFactsFor } from "@/lib/characters/catalog";
 import { withGifts } from "@/lib/characters/extra-feats";
@@ -363,9 +367,10 @@ export const mutationTools: ToolDef[] = [
   ...resourceTools,
   setConditionTool,
   clearConditionTool,
-  tool("use_spell_slot", "Cast a spell that no other tool resolves (a utility spell, a summoning, a ritual, healing or a buff on someone with no sheet: onNpc): the server spends the slot and tracks concentration. It checks the caster can cast it now and spends the slot, the casting time and any costly material; a new concentration spell ends the previous one. A spell that leaves an area on the battle map with nobody caught in it yet (Fog Cloud, Darkness, Silence, Spike Growth, Web, a Wall of Stone or Fire) is laid there (atX), and the server applies the area from then on until it ends.", {
+  tool("use_spell_slot", "Cast utility spells, summons, rituals and spells no other tool resolves. For healing or buffs without a sheet use onNpc. Checks casting, pays slots, time and materials, replaces concentration. Place empty areas (Fog Cloud, Silence, Web, walls) with atX for the server to track.", {
     level: { type: "integer", minimum: 1, maximum: 9, description: "The slot level it is cast from, for a higher one; omit for the spell's own (a warlock's pact slot)." },
     spell: { type: "string", description: "Exact name of the spell being cast, from the character's spell list." },
+    targetCharacterId: { type: "string", description: "Outside combat, name one character saving against a non-damaging spell (Command). Server rolls it once." },
     ritual: {
       type: "boolean",
       description: "True when cast as a ritual (10 extra minutes, no slot spent; only ritual-tagged spells).",
@@ -1094,7 +1099,8 @@ function dmMutation(
           return { result: toolError(outcome) };
         }
         if (outcome && "done" in outcome) {
-          return { result: outcome.done };
+          return { result: outcome.done.ok && !getActiveEncounter(campaign.id)
+            ? { ...outcome.done, casterId: healerId, healedId: sheet.id } : outcome.done };
         }
         if (outcome) {
           amount = outcome.amount;
@@ -1123,6 +1129,7 @@ function dmMutation(
             ok: true,
             healed: 0,
             spell: healNote,
+            casterId: healerId, healedId: target.id, noEffect: true,
             note: `${target.name} died while ${healSpell} was being cast: the death saves its casting time rolled are in the chronicle. The spell is spent and heals nothing; narrate it.`,
           },
         };
@@ -1228,7 +1235,7 @@ function dmMutation(
           ok: true,
           hp: `${math.currentHp}/${ceiling}`,
           healed: restored,
-          ...(healNote ? { spell: healNote } : {}),
+          ...(healNote ? { spell: healNote, healedId: target.id, casterId: healerId } : {}),
           ...(alsoHealed.length ? { alsoHealed } : {}),
           ...deathInfo,
         },
@@ -2057,6 +2064,21 @@ function dmMutation(
       // (src/lib/dm/cast-guard.ts): who may cast, what they hold, what it
       // costs of the slots, the purse and the turn.
       const onNpc = (args.onNpc ?? "").trim();
+      // A separate request_roll has no reliable link to this casting. Keep
+      // the save inside the same held call, so a parked die rolls back the
+      // payment too. Never infer a target from narration or an NPC label.
+      const ref = !args.via && !args.ritual && !onNpc && !getActiveEncounter(campaign.id) ? args.targetCharacterId : undefined;
+      const resolved = ref ? spellMechanicsFor({ spell, userIds: spellAuthorsFor(campaign) }) : null;
+      const mech = resolved?.mech;
+      const saving = mech?.resolution === "save" && mech.save && mech.noDamage && !mech.halfOnSave ? mech.save : null;
+      const target = saving ? resolve(ref) : null;
+      const dc = saving ? spellSaveDcFor(sheet, spell) : null;
+      if (saving && !target) {
+        return { result: { ...unknownSheetRef("targetCharacterId", ref, sheets), needsTarget: true } };
+      }
+      if (saving && dc === null) {
+        return { result: { error: "The caster has no spell save DC. Check the caster and spell before retrying. Nothing was spent.", retry: true } };
+      }
       const cast = castSpell(
           campaign,
           turnId,
@@ -2081,6 +2103,20 @@ function dmMutation(
             publish: () => publishSheet(campaign, sheet.id),
           },
         );
+      if (saving && target && dc !== null && mech && resolved && cast.ok && !cast.dryRun && cast.casterId === sheet.id) {
+        const type = sheetCreatureType(target);
+        const aimed = { ...cast, saveTargetId: target.id };
+        if (mech.immuneTypes?.includes(type) || (mech.targetTypes && !mech.targetTypes.includes(type)) ||
+          (mech.sparesIntAtMost !== undefined && target.abilities.int <= mech.sparesIntAtMost)) {
+          return { result: { ...aimed, noEffect: true } };
+        }
+        const save = rollCharacterSave(campaign, getDmTurn(turnId), target, saving, dc,
+          saveSaid("against", resolved.name, { named: true }),
+          saveAgainst({ magical: true, condition: mech.condition?.name, school: spellSchoolFor(spell, spellAuthorsFor(campaign)), spellBy: sheetCreatureType(sheet) }),
+          null, null, true);
+        // A failed save alone is no evidence a condition was applied.
+        return { result: { ...aimed, saved: save.success, saveAbility: saving, dc, total: save.total } };
+      }
       return {
         result:
           onNpc && typeof cast.error !== "string"

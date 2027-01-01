@@ -105,7 +105,7 @@ export function castCure(
   // A ward around the target: the spell is cast, and spent, and ends
   // nothing on them.
   if (ward) {
-    return { ok: true, spell: resolved.name, target: target.name, ended: [], ...(paid.slot ? { slot: paid.slot } : {}), ...castToNoEffect(ward) };
+    return { ok: true, spell: resolved.name, target: target.name, ended: [], ...(!encounter ? { casterId: caster.id, clearedTargetId: target.id, removedEffect: false } : {}), ...(paid.slot ? { slot: paid.slot } : {}), ...castToNoEffect(ward) };
   }
   const fresh = getSheetById(target.id) ?? target;
   // SRD 5.1, Remove Curse: "If the object is a cursed magic item, its curse
@@ -148,6 +148,7 @@ export function castCure(
     ok: true,
     spell: resolved.name,
     target: fresh.name,
+    ...(!encounter ? { casterId: caster.id, clearedTargetId: fresh.id, removedEffect: ended.length > 0 } : {}),
     ended,
     ...(paid.slot ? { slot: paid.slot } : {}),
     ...(paid.cost ? { cost: paid.cost } : {}),

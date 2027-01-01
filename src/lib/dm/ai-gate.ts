@@ -88,13 +88,13 @@ export function awayCall(name: string, args: Record<string, unknown>, ctx: Pick<
 }
 
 // Whether a heal list's dice are all the server's to roll from the spell
-// itself: a spell the content pack knows, and no entry sending dice of its
+// itself: a published spell or one this table runs, and no entry sending dice of its
 // own. Such a list passes the gate below whole, as each of its entries
 // passed it; any other is split, so each entry's number is still held to the
 // gate (turn.ts oneCastingCall).
-export function healListRolledByServer(each: readonly Record<string, unknown>[]): boolean {
+export function healListRolledByServer(each: readonly Record<string, unknown>[], campaign: GateContext["campaign"]): boolean {
   const spell = typeof each[0]?.spell === "string" ? each[0].spell.trim() : "";
-  return Boolean(spell) && Boolean(spellFactsFor(spell)) && each.every((entry) => entry.dice === undefined);
+  return Boolean(spell) && Boolean(spellFactsFor(spell, spellAuthorsFor(campaign))) && each.every((entry) => entry.dice === undefined);
 }
 
 export function gateAiCall(name: string, rawArguments: string, ctx: GateContext): GateOutcome {
@@ -129,7 +129,7 @@ export function gateAiCall(name: string, rawArguments: string, ctx: GateContext)
     case "heal": {
       // A healing spell the server knows is rolled from its own dice.
       const spell = typeof args.spell === "string" ? args.spell.trim() : "";
-      if (spell && spellFactsFor(spell)) {
+      if (spell && spellFactsFor(spell, spellAuthorsFor(ctx.campaign))) {
         return { args: rawArguments };
       }
       // Healing that is a potion's, a feature's or a held spell's is spent

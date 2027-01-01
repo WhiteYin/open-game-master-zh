@@ -128,9 +128,13 @@ export function DmActionForm({
   // for a spell that has them (issue 685, hand-summon.ts).
   const summons = fields.some((field) => field.kind === "summonKind" || field.kind === "summonMix");
   const catalogue = useSummonCatalogue(campaignId, String(values.spell ?? ""), String(values.characterId ?? ""), summons);
+  // A slot alone, a ritual, a stored spell and an NPC have no sheet save.
+  const canTargetSave = !encounter && Boolean(String(values.spell ?? "").trim()) &&
+    !values.ritual && !values.storeIn && !values.storedBy && !values.onNpc;
   const shown = useMemo(
-    () => fields.filter((field) => fieldShown(field, values) && consoleSummonShown(field.kind, catalogue)),
-    [fields, values, catalogue],
+    () => fields.filter((field) => (field.host?.feature !== "spellSaveTarget" || canTargetSave) &&
+      fieldShown(field, values) && consoleSummonShown(field.kind, catalogue)),
+    [fields, values, catalogue, canTargetSave],
   );
   // Summon a pet's Creature: what the engine takes for each kind (issue 685).
   const petPick = fields.some((field) => field.kind === "petForm");
@@ -149,6 +153,8 @@ export function DmActionForm({
     setValues((current) => ({
       ...current,
       [name]: value,
+      // A different spell should never roll a previous target's save.
+      ...(entry.name === "use_spell_slot" && name === "spell" ? { targetCharacterId: "" } : {}),
       // A pet's new kind lets go of a creature its list does not hold (a
       // familiar's owl is no drake), so nothing stale is sent.
       ...(petPick && name === "kind" ? { form: petFormAfterKind(String(value), String(current.form ?? ""), petForms) } : {}),
@@ -187,7 +193,7 @@ export function DmActionForm({
         Object.fromEntries(
           entry.fields.map((field) => [
             field.name,
-            field.kind === "character" || field.kind === "enemy" || field.kind === "combatant"
+            field.host?.feature !== "spellSaveTarget" && (field.kind === "character" || field.kind === "enemy" || field.kind === "combatant")
               ? current[field.name]
               : initialValue(field),
           ]),
@@ -225,7 +231,9 @@ export function DmActionForm({
         {shown.map((rawField) => {
           const field = rawField.name === "meal" && rawField.variant === "supplies"
             ? { ...rawField, label: t("Meal from the story"), placeholder: t("The host's dinner and the well"), help: t("Only when the party eats and drinks from something other than their packs. Covers the next dawn: no ration, no thirst. Scarce water still applies.") }
-            : rawField;
+            : rawField.host?.feature === "spellSaveTarget"
+              ? { ...rawField, label: t("Character making the save"), help: t("For a non-damaging spell such as Command, choose who rolls the saving throw.") }
+              : rawField;
           return (
           <div key={field.name} className={cn(field.kind === "boolean" && "flex flex-wrap items-center justify-between gap-x-3")}>
             <div className={cn(field.square && "flex flex-wrap items-center gap-x-2")}>

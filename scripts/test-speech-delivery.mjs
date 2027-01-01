@@ -36,12 +36,13 @@ async function test(name, fn) {
 
 // The delivery of a passage's one quoted line.
 function tagged(text, language = "english") {
-  const [quote] = text.matchAll(/["«„”][^"«»„“”]+["»“”]/g);
+  const [quote] = text.matchAll(/["«„“”][^"«»„“”]+["»“”]/g);
   return deliveryInTag(text, quote.index, quote.index + quote[0].length, language);
 }
 
 await test("a tag that whispers or shouts says so in every table language", () => {
   const lines = {
+    chinese: ["“当心身后。”她低声说。", "玛拉大喊：“快跑！”"],
     english: ['"Behind you," she whispers.', '"Run!" Marla yells.'],
     danish: ['"Bag dig," hvisker hun.', '"Løb!" råber Marla.'],
     dutch: ['"Achter je," fluistert ze.', '"Rennen!" schreeuwt Marla.'],

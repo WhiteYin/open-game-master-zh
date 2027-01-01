@@ -164,6 +164,15 @@ const READERS = {
   useItem: (it) => itemUseProblem(it)?.error ?? null,
 };
 
+test("a translated bolt and a bundle of twenty keep their own row and price", () => {
+  for (const [listed, cp] of [["Crossbow Bolt", 5], ["Crossbow Bolts (20)", 100]]) {
+    const sent = srdNameFor(listed.toLowerCase(), "grant_item");
+    assert.equal(sent.srdName, listed);
+    assert.equal(listPriceCp(item("Munizioni", sent.srdName)), cp);
+    assert.equal(listPriceCp(item(listed)), cp);
+  }
+});
+
 // Parity: an item named in the table's language with its srdName does
 // everything an item named as the row does, in every engine that reads an
 // item, for every row the lists hold, plain and with a bonus in its name;

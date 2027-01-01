@@ -59,6 +59,7 @@ export const TARGET_PARAMS: Readonly<Record<string, TargetRule>> = {
   "take_action.targetCharacterId": { kind: "ally", why: "Help's ally" },
   "use_reaction.targetCharacterId": { kind: "ally", why: "the ally a reaction protects (Protection, Interception)" },
   "use_resource.targetCharacterId": { kind: "ally", why: "the ally a feature touches (Lay on Hands, Bardic Inspiration)" },
+  "use_spell_slot.targetCharacterId": { kind: "ally", why: "one party sheet for an out-of-combat save only, ignored during an encounter" },
   "use_item.targetCharacterId": { kind: "ally", why: "the one a potion is fed to" },
   "cast_buff.targetCharacterIds": { kind: "ally", why: "the ones a buff lands on" },
 };

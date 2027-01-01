@@ -1,4 +1,5 @@
 import { readRitualOutcomes, type RitualOutcome } from "@/lib/dm/ritual-outcome";
+import { readSpellOutcomes, type SpellOutcome } from "@/lib/dm/spell-outcome-logic";
 import { withoutDsml } from "@/lib/dm/dsml-logic";
 import { normalizeSpeaker, normalizeSpokenLines, type Speaker, type SpokenLine } from "@/lib/dm/speech";
 import { getDatabase, nowIso, parseJson } from "@/lib/db/core";
@@ -64,6 +65,7 @@ export type CampaignMessage = {
   // (src/lib/dm/speech.ts). Empty where nobody speaks or before it existed.
   speech: SpokenLine[];
   ritualOutcomes?: RitualOutcome[];
+  spellOutcomes?: SpellOutcome[];
   // The shop a "<shop> is open" system line announces; the chat draws it
   // with a Browse wares button that opens the Market on that shop.
   shopId?: string;
@@ -111,7 +113,11 @@ function rollIdsOf(json: string | null | undefined): { rollIds?: string[] } {
 }
 
 function mapMessage(row: MessageRow): CampaignMessage {
-  const outcomes = row.author_type === "dm" ? readRitualOutcomes(parseJson<unknown>(row.ritual_outcomes_json ?? "null", null)) : [];
+  // The existing receipt column is a tagged list. Older clients keep
+  // reading only rituals and a turn revert removes both kinds atomically.
+  const receipts = row.author_type === "dm" ? parseJson<unknown>(row.ritual_outcomes_json ?? "null", null) : null;
+  const outcomes = readRitualOutcomes(receipts);
+  const spells = readSpellOutcomes(receipts);
   // Old turns may have saved raw tool arguments. Keep them out of both
   // transcript APIs and the next prompt without replaying or rewriting a turn.
   const variants = parseJson<string[] | undefined>(row.variants_json, undefined);
@@ -141,6 +147,7 @@ function mapMessage(row: MessageRow): CampaignMessage {
     shopId: row.shop_id ?? undefined,
     ...rollIdsOf(row.roll_ids_json),
     ...(outcomes.length ? { ritualOutcomes: outcomes } : {}),
+    ...(spells.length ? { spellOutcomes: spells } : {}),
     createdAt: row.created_at,
   };
 }
@@ -161,7 +168,7 @@ export function insertCampaignMessage(
     // DM message who speaks its quoted lines (src/lib/dm/speech.ts).
   } & (
     | { authorType: "player"; glyph?: never; speech?: never; original?: { content: string; locale: Locale } | null }
-    | { authorType: "dm"; glyph?: never; speech: readonly SpokenLine[]; ritualOutcomes?: readonly RitualOutcome[] }
+    | { authorType: "dm"; glyph?: never; speech: readonly SpokenLine[]; ritualOutcomes?: readonly RitualOutcome[]; spellOutcomes?: readonly SpellOutcome[] }
     | { authorType: "system"; glyph: SystemGlyph; speech?: never; shopId?: string; rollIds?: readonly string[] }
   ),
 ): CampaignMessage {
@@ -193,7 +200,8 @@ export function insertCampaignMessage(
       input.speech?.length ? JSON.stringify(input.speech) : null,
       (input.authorType === "system" && input.shopId) || null,
       input.authorType === "system" && input.rollIds?.length ? JSON.stringify(input.rollIds) : null,
-      input.authorType === "dm" && input.ritualOutcomes?.length ? JSON.stringify(input.ritualOutcomes) : null,
+      input.authorType === "dm" && (input.ritualOutcomes?.length || input.spellOutcomes?.length)
+        ? JSON.stringify([...(input.ritualOutcomes ?? []), ...(input.spellOutcomes ?? [])]) : null,
       (input.authorType === "player" && input.original?.content) || null,
       (input.authorType === "player" && input.original?.locale) || null,
       nowIso(),

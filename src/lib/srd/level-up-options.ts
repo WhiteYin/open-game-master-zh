@@ -275,7 +275,9 @@ export function levelUpOptions(sheet: CharacterSheet, context: LevelUpOptionsCon
       options: styleSlots.choices.map((style) => fightingStyleFeatureName(style.id)),
     });
   }
-  const featuresAfter = populateFeaturesForClasses(sheet.features, classesAfter, sheet.race);
+  // Pack and workshop subclasses can open a pick by granting a feature
+  // on this very level. Use the same grants the new sheet will owe.
+  const featuresAfter = populateFeaturesForClasses(sheet.features, classesAfter, sheet.race, sheet.feats, context.subclassExtras);
   // The facts an option's prerequisite reads, as the level-up reads them
   // (level-up.ts, optionReqProblem): the class levels after this one.
   const reqFacts = {
@@ -287,7 +289,7 @@ export function levelUpOptions(sheet: CharacterSheet, context: LevelUpOptionsCon
     classId: klass.id,
     subclass: subclassNow,
     level: classLevelAfter,
-    features: sheet.features,
+    features: featuresAfter,
     feats: sheet.feats,
     // Spell Mastery and Signature Spells name spells in the spellbook.
     spellbook: sheetSpellbook(sheet),

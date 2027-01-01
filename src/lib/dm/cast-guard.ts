@@ -806,6 +806,7 @@ export function castSpell(
 
   // ---- the spend: nothing below refuses ----
   const result: CastResult = { ok: true, spell: name, slotLevel, slot: slotLine(slot) };
+  if (!inFight && via === "slot" && !input.storing && !input.ritual && facts) result.casterId = sheet.id;
   if (swapped) {
     result.damageType = swapped.type;
     result.awakenedSpellbook = `${name} deals ${swapped.type} damage in place of ${mech?.damageType}: the type of ${swapped.from}, a spell of the slot's level in the book.`;
@@ -902,6 +903,7 @@ export function castSpell(
     patch.resources = debt.resources;
     result.debtComesDue = debt.line;
   }
+  if (result.casterId && slot.kind !== "none" && !debt) result.spentSlot = slot.level;
   // Wild Magic Surge: after a sorcerer spell of 1st level or higher the GM may
   // have the sorcerer roll on the surge table, and a spent Tides of Chaos then
   // comes back. The mark lasts the round; the GM's use_resource spends it.
@@ -1051,9 +1053,11 @@ export function castSpell(
   if (concentrates) {
     // The first spell ends, and with it every effect it held in place: an
     // earlier casting of this same spell too.
-    const { displaced, failedCasting } = setConcentration(campaign, turnId, sheet.id, name, slotLevel);
+    const transfer = !inFight && turnId ? { turnId, cleared: [] as string[] } : undefined;
+    const { displaced, failedCasting } = setConcentration(campaign, turnId, sheet.id, name, slotLevel, transfer);
     result.concentration = true;
     if (displaced) {
+      if (transfer?.cleared.length) result.ended = { spell: displaced, ids: transfer.cleared };
       result.droppedConcentration = failedCasting ? failLine(sheet.name, failedCasting, `${name} took the concentration`) : droppedLine(displaced, name);
     }
   }

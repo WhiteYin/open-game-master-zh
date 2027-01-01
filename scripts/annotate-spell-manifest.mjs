@@ -234,7 +234,9 @@ const written = `${JSON.stringify(manifest, null, 1)}\n`;
 const current = fs.readFileSync(manifestPath, "utf8");
 const mechCurrent = fs.existsSync(mechPath) ? fs.readFileSync(mechPath, "utf8") : "";
 if (process.argv.includes("--check")) {
-  if (written !== current || mechWritten !== mechCurrent) {
+  // Git can check out the same manifests with CRLF on Windows. Compare
+  // the generated content without rewriting either file in check mode.
+  if (written !== current.replaceAll("\r\n", "\n") || mechWritten !== mechCurrent.replaceAll("\r\n", "\n")) {
     console.error("manifest/spells.json or manifest/spell-mech.json is stale: run node scripts/annotate-spell-manifest.mjs");
     process.exit(1);
   }

@@ -5,9 +5,11 @@ import { saidAloud } from "@/lib/dm/ooc-question";
 import { withoutUnconfirmedArrival } from "@/lib/dm/confirmed-travel-arrival";
 import { tableT } from "@/lib/dm/lend-character";
 import { sharedRitualOutcomes } from "@/lib/dm/ritual-outcome";
+import { sharedSpellOutcomes } from "@/lib/dm/spell-outcomes";
+import { withoutUnsupportedGuidance } from "@/lib/dm/spell-outcome-logic";
 import { emptyTurnLine, type EmptyTurnPlayer } from "@/lib/dm/empty-turn";
 import { translateEmptyTurn } from "@/lib/dm/empty-turn-lines";
-import { findSpellByName } from "@/lib/content";
+import { findSpellByName, spellEngineName } from "@/lib/content";
 import { allSpellNames, spellLevelOf } from "@/lib/srd/spell-lists";
 import { notReadyReason } from "@/lib/srd/spell-prep";
 import {
@@ -152,11 +154,12 @@ export function finalize(context: TurnContext, turn: DmTurn, failed: string, spo
   // A paragraph pasted from one of the GM's newest passages is not told
   // again (issues 1104 and 1109).
   // Nor is a player's own line of this beat, copied out as a paragraph.
+  const combatants = fightNames(campaignId, turn.createdAt);
   const narrationParts = withoutEarlierPassages(
     withoutPlayerEchoes(
       tableNarrationParts(
         turn.narrationParts,
-        fightNames(campaignId, turn.createdAt),
+        combatants,
         campaignLanguage(campaignId),
         listSheets(campaignId).map((sheet) => sheet.name),
       ),
@@ -188,7 +191,8 @@ export function finalize(context: TurnContext, turn: DmTurn, failed: string, spo
   }
   clearParting(campaignId);
 
-  const lastPlayerInput = playerLinesSinceDm(campaignId).findLast((line) => claimed === null || line.seq < claimed);
+  const inputs = playerLinesSinceDm(campaignId).filter((line) => claimed === null || line.seq < claimed);
+  const lastPlayerInput = inputs.at(-1);
   const questRead = lastPlayerInput && !lastPlayerInput.intent && !saidAloud(lastPlayerInput.content) && !lastPlayerInput.content.startsWith("(ooc)")
     ? separateQuestLogTail(lastPlayerInput.content)
     : null;
@@ -216,15 +220,21 @@ export function finalize(context: TurnContext, turn: DmTurn, failed: string, spo
     }
   }
 
-  const ritualOutcomes = sharedRitualOutcomes(
-    turnCalls(turn.conversation, []),
-    new Set(context.sheets.map((sheet) => sheet.id)),
-    {
-      publicInput: playerLinesSinceDm(campaignId).length > 0,
-      playerWhispers: turn.playerWhisperIds.length > 0,
-      splitParty: elsewhereBySheet(campaignId, context.sheets).size > 0,
-    },
-  );
+  const calls = turnCalls(turn.conversation, []);
+  const scope = {
+    publicInput: inputs.length > 0,
+    playerWhispers: turn.playerWhisperIds.length > 0,
+    splitParty: elsewhereBySheet(campaignId, context.sheets).size > 0,
+  };
+  const ritualOutcomes = sharedRitualOutcomes(calls, new Set(context.sheets.map((sheet) => sheet.id)), scope);
+  const spellOutcomes = !combatants.length && !getActiveEncounter(campaignId) && scope.publicInput &&
+    !scope.playerWhispers && !scope.splitParty && !calls.some((call) => call.name === "send_whisper")
+    ? sharedSpellOutcomes(context, turn, calls, inputs) : [];
+  const checked = withoutUnsupportedGuidance(content, spellOutcomes, (name) => spellEngineName(name, spellAuthorsFor(context.campaign)));
+  if (checked !== content) {
+    content = checked || tableT(context.campaign)("This cast has not been confirmed.");
+    spoken = spoken.filter(({ line }) => content.includes(line));
+  }
   const imageEnabled =
     context.campaign.settings.imageGenerationEnabled && context.campaign.settings.autoImages;
   // Made a pop scare by a startling sting in this turn, and this table
@@ -265,6 +275,7 @@ export function finalize(context: TurnContext, turn: DmTurn, failed: string, spo
     dmTurnId: turn.id,
     speech: modelTextLines(context.campaign, content, spoken),
     ritualOutcomes,
+    spellOutcomes,
   });
   publishWithSeq(campaignId, claimed === null ? seq : allocateSeq(campaignId), "message_added", { message });
   if (questRead) {

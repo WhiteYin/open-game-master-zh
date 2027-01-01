@@ -220,12 +220,14 @@ export function materialPlan(sheet: Holder, facts: SpellFacts | null, ctx: Mater
     }
     if (ctx.noMarket) {
       return {
+        castProblem: { code: "material" },
         error: `${facts.name} needs ${printed}, and ${sheet.name} does not carry it (a line on the sheet with its worth, like "${name}" with worth ${missing.gp}). Nobody sells one at ${ctx.noMarket}: it has no shop and is no settlement. Carry it here, or buy it where it is sold.${given} Nothing was spent.`,
         refused: "rules",
       };
     }
     if (purse < copper) {
       return {
+        castProblem: { code: "material" },
         error: `${facts.name} needs ${printed}. ${sheet.name} carries none (a line on the sheet with its worth, like "${name}" with worth ${missing.gp}) and has not the gold to buy it.${given} Nothing was spent.`,
         refused: "rules",
       };

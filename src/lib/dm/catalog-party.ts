@@ -509,6 +509,7 @@ export const PARTY_ADJUDICATIONS: CatalogEntry[] = [
       // slot level, the casting time and concentration against. It may be
       // left out: a slot burned with no spell (Divine Smite) still spends.
       { name: "spell", label: "Spell", kind: "text" },
+      { name: "targetCharacterId", label: "Character making the save", kind: "character", help: "For a non-damaging spell such as Command, choose who rolls the saving throw.", host: { feature: "spellSaveTarget" } },
       { name: "concentration", label: "Concentration", kind: "boolean" },
       { name: "ritual", label: "Cast as a ritual", kind: "boolean" },
       { name: "units", label: "Creatures, corpses or Hit Dice", kind: "number", min: 1, max: 100, help: "For a material priced per one (Astral Projection, Create Undead, Imprisonment)." },

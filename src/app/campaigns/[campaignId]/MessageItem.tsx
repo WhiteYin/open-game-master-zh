@@ -29,6 +29,7 @@ import type { StoredRoll } from "@/lib/db/rolls";
 import type { CharacterSheet } from "@/lib/schemas/sheet";
 import type { TranscriptSheet } from "@/app/campaigns/[campaignId]/departing";
 import { RitualOutcomeCard } from "@/app/campaigns/[campaignId]/RitualOutcomeCard";
+import { SpellOutcomeCard } from "@/app/campaigns/[campaignId]/SpellOutcomeCard";
 import { HaltedTurnBanner } from "@/app/campaigns/[campaignId]/HaltedTurnBanner";
 import { InlineMessageEditor } from "@/app/campaigns/[campaignId]/InlineMessageEditor";
 import { DmContent, MediaPlaceholder, RolledNote } from "@/app/campaigns/[campaignId]/MessageContent";
@@ -524,6 +525,9 @@ export const MessageItem = memo(function MessageItem({
           )}
           {message.ritualOutcomes?.map((outcome, index) => (
             <RitualOutcomeCard key={index} outcome={outcome} />
+          ))}
+          {message.spellOutcomes?.map((outcome, index) => (
+            <SpellOutcomeCard key={index} outcome={outcome} />
           ))}
           {message.generatedImage ? (
             <ImageLightbox

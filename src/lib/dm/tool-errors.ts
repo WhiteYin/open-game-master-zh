@@ -22,9 +22,10 @@
 // scripts/test-check-order.mjs holds every family to it.
 
 import type { ZodError, ZodType } from "zod";
+import type { CastProblem, SpellChoice } from "./spell-outcome-logic.ts";
 import { textKey } from "../language/text-logic.ts";
 
-export type ToolError = { error: string; retry: true } | { error: string; refused: "rules" | "limit" };
+export type ToolError = { castProblem?: CastProblem; needsChoice?: SpellChoice } & ({ error: string; retry: true } | { error: string; refused: "rules" | "limit" });
 
 // What a tool handler hands back: an error with its kind, or a result that
 // is not an error.
@@ -34,7 +35,8 @@ export type ToolResult = (ToolError & { [key: string]: unknown }) | { [key: stri
 // among fields of its own (canAct's reason, a budget's ok: false), which are
 // not the model's to read.
 export function toolError(refusal: ToolError): ToolError {
-  return "retry" in refusal ? { error: refusal.error, retry: true } : { error: refusal.error, refused: refusal.refused };
+  const problem = refusal.needsChoice ? { needsChoice: refusal.needsChoice } : refusal.castProblem ? { castProblem: refusal.castProblem } : {};
+  return "retry" in refusal ? { error: refusal.error, retry: true, ...problem } : { error: refusal.error, refused: refusal.refused, ...problem };
 }
 
 // A call whose arguments its schema refused: what the call needs, then each

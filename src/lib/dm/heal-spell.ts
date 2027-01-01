@@ -152,6 +152,7 @@ export function castHealingSpell(
   }
   if (target.deathSaves?.dead) {
     return {
+      castProblem: { code: "dead" },
       error: `${target.name} is DEAD. Healing cannot help: only a spell that returns the dead (Revivify within a minute, Raise Dead within ten days) or the party lead can reverse a death.`,
       refused: "rules",
     };
@@ -164,7 +165,7 @@ export function castHealingSpell(
     ? null
     : spellDamageFor({ spell: input.spell, userIds: authors, casterLevel: caster.level, slotLevel: plannedSlot });
   if (mech?.healPool && !(input.amount && input.amount > 0)) {
-    return { error: `${name} divides ${mech.healPool} hit points among its targets: send heal with the amount this creature takes. Nothing was spent.`, retry: true };
+    return { needsChoice: "healing", error: `${name} divides ${mech.healPool} hit points among its targets: send heal with the amount this creature takes. Nothing was spent.`, retry: true };
   }
   const readable = Boolean(mech?.healing || mech?.healPool || dice);
   if (!readable && !(input.amount && input.amount > 0)) {
@@ -373,6 +374,7 @@ function revive(
   const { target } = input;
   if (!target.deathSaves?.dead) {
     return {
+      castProblem: { code: "living" },
       error: `${target.name} is not dead; ${name} returns the dead to life. Heal them with a healing spell instead. Nothing was spent.`,
       refused: "rules",
     };
@@ -380,6 +382,7 @@ function revive(
   const since = minutesSinceDeath(campaign.id, target.id);
   if (since !== null && since > rule.withinMinutes) {
     return {
+      castProblem: { code: "expired" },
       error: `${target.name} died ${describeMinutes(since)} ago, longer than ${name} reaches back (${describeMinutes(rule.withinMinutes)}). The spell would fail, so it was not cast. Nothing was spent.`,
       refused: "rules",
     };

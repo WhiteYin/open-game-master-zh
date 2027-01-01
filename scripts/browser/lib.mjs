@@ -429,6 +429,11 @@ const shellPath = (page) => page.evaluate(() => window.odmShell?.navigation?.loc
 export async function enterApp(page, shellBase, host, ids, touch) {
   const tap = (locator) => (touch ? locator.tap() : locator.click());
   trackRequests(page, host);
+  // The login form follows the host language as soon as it connects.
+  // Keep the harness's English selectors stable on translated hosts.
+  await page.addInitScript(() => {
+    if (!localStorage.getItem("odm.locale")) localStorage.setItem("odm.locale", "en");
+  });
   await page.goto(`${shellBase}/index.html`, { waitUntil: "networkidle", timeout: 120_000 });
   const add = page.getByRole("button", { name: /add a server/i }).first();
   await add.waitFor({ state: "visible", timeout: 30_000 });

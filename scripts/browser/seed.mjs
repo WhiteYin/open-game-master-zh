@@ -283,7 +283,27 @@ messages.insertCampaignMessage({
     { kind: "ritual-completed", casterId: scribe.id, caster: scribe.name, spell: "Detect Magic", minutes: 10 },
     { kind: "ritual-refused", casterId: scribe.id, caster: scribe.name, spell: "Mage Armor" },
   ],
+  spellOutcomes: [
+    { kind: "applied", caster: "艾林", spell: "Guidance", targets: ["Kara"], ended: { spell: "Guidance", targets: ["Fish"] } },
+    { kind: "refused", caster: "艾林", spell: "Guidance", targets: ["Brakk"], problem: { code: "hands", held: "Shield", weapon: "Mace", material: false } },
+    { kind: "unconfirmed", caster: "艾林", spell: "星引术", targets: ["Brakk"], stillOn: ["Kara"] },
+    { kind: "resisted", caster: "艾林", spell: "Command", targets: ["Fish"], ability: "wis", spentSlot: 1 },
+    { kind: "waiting-target", caster: "艾林", spell: "Dispel Magic", targets: [] },
+    { kind: "no-effect", caster: "艾林", spell: "Lesser Restoration", targets: ["Fish"] },
+    { kind: "cast", caster: "艾林", spell: "Light", targets: [] },
+    { kind: "waiting-choice", caster: "艾林", spell: "Enhance Ability", targets: ["Fish"], choice: "variant" },
+  ],
 });
+{
+  const { createDmTurn, createPendingRoll } = await import("../../src/lib/db/dm-turns.ts");
+  const { forcedSaveParts, saveParts, saveSaid } = await import("../../src/lib/roll-parts.ts");
+  const turn = createDmTurn(receipts.id, [], "human_dm");
+  createPendingRoll({
+    campaignId: receipts.id, turnId: turn.id, toolCallId: null, userId: world.owner.id, characterId: scribe.id,
+    kind: "saving_throw", expression: "1d20+2", advantage: "normal", dc: 14, visibility: "public",
+    parts: forcedSaveParts(saveParts("wis"), saveSaid("against", "Command", { named: true }), null),
+  });
+}
 
 // A table one person plays with an AI storyteller and a party companion who
 // takes their orders in fights (src/lib/dm/companion-command.ts): the "In

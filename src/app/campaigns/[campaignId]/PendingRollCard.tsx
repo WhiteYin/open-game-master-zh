@@ -14,6 +14,7 @@ import { findSkill } from "@/lib/srd";
 import { heldInspiration } from "@/lib/dm/roll-riders";
 import { INSPIRED_KINDS } from "@/lib/dm/pending-inspiration";
 import { pendingReason, pendingWords, rollKindLabel } from "@/lib/roll-labels";
+import { contentName } from "@/lib/content/names";
 import { useT } from "@/lib/locale";
 import { canWaitOnRoll } from "@/lib/dm/after-roll-logic";
 import { foretoldLeft } from "@/lib/dm/foretold-logic";
@@ -58,6 +59,7 @@ export function PendingRollCard({
   members,
   meUserId,
   steersStory,
+  outsideCombat = false,
   beforeRoll = false,
   reactionsUsed = [],
 }: {
@@ -68,6 +70,7 @@ export function PendingRollCard({
   meUserId: string;
   steersStory: boolean;
   // The host answers the before-roll route (capabilities beforeRollWatch).
+  outsideCombat?: boolean;
   beforeRoll?: boolean;
   // Who has spent their reaction this round, in a fight.
   reactionsUsed?: readonly string[];
@@ -251,7 +254,12 @@ export function PendingRollCard({
 
   // What the card is about, for its head: the kind, the DC the table was
   // sent, and the ability behind a skill ("Athletics" is Strength).
-  const title = rollKindLabel(t, pending.kind);
+  // A held call pauses before the GM message exists. Only use the words
+  // already visible on this card, never the call or its raw arguments.
+  const from = pending.parts?.save?.from ?? pending.parts?.die?.from ?? pending.parts?.check?.from;
+  const waiting = outsideCombat && !pending.thrown && from?.kind === "spell"
+    ? contentName("spells", from.name, t.locale) + " · " + t("Waiting for a roll") : "";
+  const title = waiting || rollKindLabel(t, pending.kind);
   const skillId = pending.detail.trim().toLowerCase().replace(/[\s-]+/g, "_");
   const abilityId =
     pending.kind === "skill_check"
@@ -267,6 +275,7 @@ export function PendingRollCard({
         <span className="flex min-w-0 items-center gap-2">
           <CheckDie state="waiting" sides={faces[0] ?? 20} size="size-7" />
           <span className="min-w-0">
+            {waiting && <strong className="block">{waiting}</strong>}
             {t("Waiting for {name} to roll {expr}", { name: character?.name ?? t("Someone"), expr: pending.expression })}
             {heldOnly ? "" : t(" with physical dice")}
           </span>

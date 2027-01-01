@@ -105,6 +105,7 @@ export function setConcentration(
   spell: string,
   // The slot it was cast from: a higher one can hold it longer (Hex).
   slotLevel?: number | null,
+  transfer?: { turnId: string; cleared: string[] },
 ): { displaced: string | null; failedCasting: string | null } {
   const sheet = getSheetById(sheetId);
   if (!sheet) {
@@ -117,7 +118,7 @@ export function setConcentration(
   const casting = castingHeldBy(sheet, displaced);
   writeConcentration(campaign, turnId, sheet, spell, `casting ${spell}`, slotLevel);
   if (displaced) {
-    endHeldSpell(campaign, sheet, displaced, casting, `${spell} was cast, and it takes concentration`);
+    endHeldSpell(campaign, sheet, displaced, casting, `${spell} was cast, and it takes concentration`, transfer);
   }
   return { displaced, failedCasting: casting?.spell ?? null };
 }
@@ -126,8 +127,8 @@ export function setConcentration(
 // dice, Haste's action, Hold Person's paralysis, its areas and the creatures
 // it called stop here instead of waiting for their duration to expire, and a
 // spell of a minute or more still being cast fails (long-casting-logic.ts).
-function endHeldSpell(campaign: Campaign, sheet: CharacterSheet, spell: string, casting: ReturnType<typeof castingHeldBy>, cause: string) {
-  clearSpellConditionsByName(campaign, spell, sheet.userId, sheet.id);
+function endHeldSpell(campaign: Campaign, sheet: CharacterSheet, spell: string, casting: ReturnType<typeof castingHeldBy>, cause: string, transfer?: { turnId: string; cleared: string[] }) {
+  clearSpellConditionsByName(campaign, spell, sheet.userId, sheet.id, transfer);
   if (casting) {
     castingFailedNote(campaign, sheet.id, failLine(sheet.name, casting.spell, cause));
   }
@@ -244,6 +245,7 @@ export function clearSpellConditionsByName(
   spell: string,
   userId?: string,
   casterId?: string,
+  transfer?: { turnId: string; cleared: string[] },
 ) {
   // Its area on the board goes with it (src/lib/dm/zone-store.ts), and the
   // creatures it made vanish or, where the spell says so, turn hostile
@@ -290,12 +292,24 @@ export function clearSpellConditionsByName(
       Object.assign(cleared, withLethargy(cleared.conditions, cleared.meta, lethargyMeta(target.id)));
       lethargic.sheets.push(target.id);
     }
-    const updated = patchSheet(target.id, {
+    const patch = {
       conditions: cleared.conditions,
       conditionMeta: cleared.meta,
       ...(revertsForm ? { wildShape: null } : {}),
-    });
+    };
+    const updated = patchSheet(target.id, patch);
     if (updated) {
+      // Taking back a cast must restore the old recipient as well as the
+      // caster. Another source may still be holding the very same condition.
+      if (transfer) {
+        const entry = insertSheetAudit({
+          campaignId: campaign.id, characterId: target.id, turnId: transfer.turnId,
+          kind: "clear_condition", delta: { condition: held.join(", ") || spell },
+          reason: `Concentration on ${spell} ended`, seq: allocateSeq(campaign.id), before: target, patch,
+        });
+        publishPersisted(campaign.id, "sheet_audit", { entry, characterName: target.name });
+        if (held.length) transfer.cleared.push(target.id);
+      }
       publishPersisted(campaign.id, "sheet_updated", { sheet: updated });
     }
   }

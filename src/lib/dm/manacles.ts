@@ -51,6 +51,7 @@ import { publishBattleMapUpdate } from "@/lib/dm/map-tools";
 import { resolveSheetRef, unknownSheetRef } from "@/lib/dm/rolls";
 import { toolError, type ToolError, type ToolResult } from "@/lib/dm/tool-errors";
 import { abilityMod, sheetSize } from "@/lib/srd";
+import { textKey } from "@/lib/language/text-logic";
 import { itemRow } from "@/lib/srd/item-tags";
 import { isConditionNamed } from "@/lib/srd/feature-names";
 import type { CharacterSheet, EquipmentItem } from "@/lib/schemas/sheet";
@@ -77,7 +78,8 @@ export function manaclesHold(held: Held): boolean {
 // The gear by its catalogue row (a carried line's slug when it has one), so
 // "manacles" or "Manacles (iron)" is the set.
 type Named = Parameters<typeof itemRow>[0];
-const rowIs = (item: Named, row: string) => itemRow(item)?.name === row;
+// Pack revisions can change capitalization without changing the gear.
+const rowIs = (item: Named, row: string) => textKey(itemRow(item)?.name ?? "") === textKey(row);
 export const namesManacles = (item: Named) => rowIs(item, MANACLES_ROW);
 
 export type Bound = { kind: "enemy"; enemy: EncounterEnemy } | { kind: "pc"; sheet: CharacterSheet };

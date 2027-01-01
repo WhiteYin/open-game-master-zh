@@ -9,6 +9,7 @@
 
 import { randomUUID } from "node:crypto";
 import { authoredSummonHitPoints } from "@/lib/srd/authored-effects-more";
+import { getActiveEncounter } from "@/lib/db/encounters";
 import type { Campaign } from "@/lib/db/campaigns";
 import { getSheetById, patchSheet } from "@/lib/db/sheets";
 import { publishPersisted } from "@/lib/events";
@@ -184,6 +185,7 @@ export function castSummon(
   return {
     ok: true,
     spell: castAs,
+    ...(!getActiveEncounter(campaign.id) ? { casterId: caster.id, ended: spent.ended } : {}),
     ...(castAs !== spell.name ? { runsAs: spell.name } : {}),
     summoned: created.map((sheet) => ({ characterId: sheet.id, name: sheet.name, hp: `${sheet.currentHp}/${sheet.maxHp}`, ac: sheet.ac })),
     creature: plans.map(({ form, count }) => `${plans.length > 1 ? `${count} x ` : ""}${describe(form)}`).join(" "),

@@ -29,6 +29,8 @@ const eslintConfig = defineConfig([
     ".next/**",
     "out/**",
     "build/**",
+    // Packaging output and temporary translation builds live under /dist.
+    "dist/**",
     "next-env.d.ts",
     // Agent worktrees carry their own checkout and node_modules copy. Without
     // this, lint walks every one of them and reports thousands of problems

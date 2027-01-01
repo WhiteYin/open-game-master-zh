@@ -242,7 +242,7 @@ export function handleCastBuff(
     const enemy = args.targetEnemyId && encounter ? resolveTargetFoe(campaign.id, encounter, args.targetEnemyId) : null;
     const ally = args.targetCharacterIds?.[0] ? resolveSheetRef(args.targetCharacterIds[0], sheets, sheetsById) : null;
     if (!enemy && !ally) {
-      return { error: `${resolvedMech.name} needs a target: targetEnemyId or one targetCharacterIds entry.`, retry: true };
+      return { error: `${resolvedMech.name} needs a target: targetEnemyId or one targetCharacterIds entry.`, retry: true, needsTarget: true };
     }
     return handleDispelMagic(campaign, turn, sheets, sheetsById, {
       caster: sheet,
@@ -338,7 +338,7 @@ export function handleCastBuff(
     if (!picked) {
       return wanted
         ? noneNamed(`${resolvedMech.name} has no variant called`, (args.variant ?? "").trim(), buff.variants)
-        : { error: `${resolvedMech.name} needs its variant: ${buff.variants.join(", ")}. Ask the player which, unless they named one. Nothing was spent.`, retry: true };
+        : { needsChoice: "variant", error: `${resolvedMech.name} needs its variant: ${buff.variants.join(", ")}. Ask the player which, unless they named one. Nothing was spent.`, retry: true };
     }
     condition = picked;
   }
@@ -385,7 +385,7 @@ export function handleCastBuff(
       // slot and all.
       const dead = sheetRefs.flatMap((ref) => resolveSheetRef(ref, sheets, sheetsById)?.name ?? []);
       if (dead.length) {
-        return { error: `${[...new Set(dead)].join(" and ")} ${new Set(dead).size === 1 ? "is" : "are"} DEAD, and ${resolvedMech.name} does nothing for the dead. Nothing was spent.`, refused: "rules" };
+        return { castProblem: { code: "dead" }, error: `${[...new Set(dead)].join(" and ")} ${new Set(dead).size === 1 ? "is" : "are"} DEAD, and ${resolvedMech.name} does nothing for the dead. Nothing was spent.`, refused: "rules" };
       }
       targetSheets.push(sheet);
     }
@@ -422,6 +422,7 @@ export function handleCastBuff(
   const most = own + (buff.target === "self" ? 0 : twinExtra(sheet, { facts, shares: own, slotLevel: plannedSlot ?? null }));
   if (targetSheets.length + targetRows.length > most) {
     return {
+      castProblem: { code: "targets", max: most, count: targetSheets.length + targetRows.length },
       error: `${resolvedMech.name} from a level ${plannedSlot ?? resolvedMech.spellLevel} slot affects at most ${most} creature${most === 1 ? "" : "s"}; ${targetSheets.length + targetRows.length} were named. Name ${most} or fewer, or cast it from a higher slot. Ask the player which. Nothing was spent.`,
       retry: true,
     };
@@ -435,6 +436,7 @@ export function handleCastBuff(
       : `${resolvedMech.name} needs the ${shapeRule.anyCreature ? "form" : "beast"} in variant`;
     const hint = args.variant?.trim() ? holdingHint(args.variant, beastFormsHolding(args.variant, formsOf(shapeRule)).map((form) => form.name)) : "";
     return {
+      needsChoice: "creature",
       error: `${asked}; ${targetSheets[0].name} can become: ${shapeOffer(shapeRule, targetSheets[0], sheet.level)}.${hint} Ask the player which, unless they named one. Nothing was spent.`,
       retry: true,
     };
@@ -496,7 +498,8 @@ export function handleCastBuff(
   // answers a spell aimed at an ally (Voice of Authority) reads it.
   recordCast(campaign.id, { id: sheet.id, name: sheet.name }, resolvedMech.name, typeof cast.slotLevel === "number" ? cast.slotLevel : resolvedMech.spellLevel, targetSheets.map((target) => target.id));
   // A target fighting against the caster saves as an unwilling creature.
-  for (const [id, line] of unwillingResist(campaign, turn, sheet as CastingSheet<CharacterSheet>, { name: resolvedMech.name, engine }, targetSheets)) warded.set(id, line);
+  const resisted = unwillingResist(campaign, turn, sheet as CastingSheet<CharacterSheet>, { name: resolvedMech.name, engine }, targetSheets);
+  for (const [id, line] of resisted) warded.set(id, line);
   const slotLevel = typeof cast.slotLevel === "number" ? cast.slotLevel : null;
   const above = Math.max(0, (slotLevel ?? resolvedMech.spellLevel) - resolvedMech.spellLevel);
   if (buff.bySlot?.length) {
@@ -539,6 +542,7 @@ export function handleCastBuff(
     ...(quarry ? { quarry: quarry.id } : {}),
   };
   const applied: string[] = [];
+  const appliedIds: string[] = [];
   const neutralized: string[] = [];
   for (const target of targetSheets) {
     if (warded.has(target.id)) {
@@ -561,6 +565,7 @@ export function handleCastBuff(
       continue;
     }
     applied.push(target.name);
+    appliedIds.push(target.id);
     // Protection from Poison ends one poisoning as it lands (poison-neutralize.ts).
     const cured = neutralizesPoison(condition) ? neutralizeOnePoison(campaign.id, target.id, resolvedMech.name) : null;
     if (cured) {
@@ -624,7 +629,10 @@ export function handleCastBuff(
   applied.push(...layBuffOnRows(campaign, targetRows.filter((row) => !warded.has(row.id)), condition, spellMeta, rounds));
   const noEffect = [...warded.values()].join(" ");
   if (!applied.length && noEffect) {
-    return { ok: true, spell: resolvedMech.name, targets: [], ...(cast.slot ? { slot: cast.slot } : {}), ...castToNoEffect(noEffect) };
+    return {
+      ok: true, spell: resolvedMech.name, targets: [], ...(cast.slot ? { slot: cast.slot } : {}), ...castToNoEffect(noEffect),
+      ...(!encounterNow ? { casterId: sheet.id } : {}),
+    };
   }
   if (!applied.length) {
     return { error: `${resolvedMech.name} landed on no valid target.`, retry: true };
@@ -639,6 +647,7 @@ export function handleCastBuff(
     spell: resolvedMech.name,
     applied: condition,
     targets: applied,
+    ...(!encounterNow ? { appliedIds, casterId: sheet.id, ended: cast.ended } : {}),
     ...(shared ? { companion: shared } : {}),
     ...(noEffect ? { noEffect } : {}),
     ...(neutralized.length ? { poisonNeutralized: neutralized } : {}),

@@ -19,7 +19,7 @@ import { baseName, isWorkshopRow, itemRunsAs, rowName } from "@/lib/srd/item-row
 import { findPoison } from "@/lib/srd/afflictions";
 import itemTagsJson from "@/lib/classes/item-tags.json";
 import { textKey } from "@/lib/language/text-logic";
-import { pluralForms } from "@/lib/srd/name-forms";
+import { spellingIndex } from "@/lib/srd/name-forms";
 import type { ItemTag } from "@/lib/schemas/item-tags";
 
 export type TaggedItem = {
@@ -61,7 +61,7 @@ function rowKey(name: string): string {
 }
 
 const BY_SLUG = new Map<string, ItemRow>();
-const BY_KEY = new Map<string, ItemRow>();
+const rows: ItemRow[] = [];
 // By the name before a row's trailing size (src/lib/srd/item-row.ts
 // baseName), when one row is so written; null marks a name two rows share.
 const BY_BASE = new Map<string, ItemRow | null>();
@@ -71,12 +71,7 @@ function index(row: ItemRow) {
   if (base && base !== rowKey(row.name)) {
     BY_BASE.set(base, BY_BASE.has(base) && BY_BASE.get(base) !== row ? null : row);
   }
-  const key = rowKey(row.name);
-  for (const form of key ? pluralForms(key) : []) {
-    if (!BY_KEY.has(form)) {
-      BY_KEY.set(form, row);
-    }
-  }
+  rows.push(row);
 }
 // The SRD's Potions of Healing, by kind: the rows a healing potion names.
 export const HEALING_POTIONS = TABLE.potions.filter(([, , kind]) => kind.heals).map(([name]) => name);
@@ -107,6 +102,10 @@ TABLE.items.forEach(([name, slug, tags], at) => {
   }
   index(row);
 });
+// A generated plural must not claim another row's own name. Otherwise
+// "Crossbow Bolts (20)" can be priced as one bolt after a pack reorder.
+const BY_KEY = spellingIndex(rows, (row) => [rowKey(row.name)].filter(Boolean));
+
 // The pack's magic weapons and armor and other documents' plain ones, by
 // row. A name two documents file is found as its first row, so that row is
 // marked as well, by the first kind in this order that marks it.

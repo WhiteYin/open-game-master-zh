@@ -164,7 +164,7 @@ export function handleDispelMagic(
   // A ward around the target: the spell is cast, and spent, and ends
   // nothing on it.
   if (ward) {
-    return { ok: true, spell: input.spell, target: holder.name, ...(cast.slot ? { slot: cast.slot } : {}), dispelled: [], ...castToNoEffect(ward) };
+    return { ok: true, spell: input.spell, target: holder.name, ...(!encounter ? { casterId: caster.id, clearedTargetId: input.target.id, removedEffect: false } : {}), ...(cast.slot ? { slot: cast.slot } : {}), dispelled: [], ...castToNoEffect(ward) };
   }
   const slotLevel = typeof cast.slotLevel === "number" ? cast.slotLevel : 3;
   // The ability of the class Dispel Magic is cast through (a wizard and
@@ -225,6 +225,7 @@ export function handleDispelMagic(
     ok: true,
     spell: input.spell,
     target: holder.name,
+    ...(!encounter ? { casterId: caster.id, clearedTargetId: input.target.id, removedEffect: ended.length > 0 } : {}),
     ...(cast.slot ? { slot: cast.slot } : {}),
     ...(cast.cost ? { cost: cast.cost } : {}),
     dispelled: lines,

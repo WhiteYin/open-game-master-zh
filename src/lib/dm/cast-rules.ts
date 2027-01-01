@@ -160,6 +160,7 @@ export function spellHeldProblem(
     (facts
       ? {
           error: `${sheet.name} cannot cast "${spell}": it is not among the spells they know or have prepared (${ready.join(", ") || "none"}).`,
+          castProblem: { code: "unprepared" },
           refused: "rules",
         }
       : {
@@ -322,7 +323,7 @@ function ritualHolderProblem(
 
 export function casterStateProblem(sheet: Caster): ToolError | null {
   if (sheet.conditions.some((entry) => entry.trim().toLowerCase() === "raging")) {
-    return { error: `${sheet.name} is raging and cannot cast spells or concentrate on them. They can cast once the rage ends.`, refused: "rules" };
+    return { error: `${sheet.name} is raging and cannot cast spells or concentrate on them. They can cast once the rage ends.`, refused: "rules", castProblem: { code: "rage" } };
   }
   if (sheet.wildShape) {
     const polymorphed = sheet.wildShape.kind === "polymorph";
@@ -330,7 +331,7 @@ export function casterStateProblem(sheet: Caster): ToolError | null {
       !polymorphed &&
       holdsFeature(sheet, "Beast Spells");
     if (!beastSpells) {
-      return { error: polymorphed
+      return { castProblem: { code: "form" }, error: polymorphed
         ? `${sheet.name} is polymorphed into a ${sheet.wildShape.form} and cannot cast spells; the form has no capacity for it. The spell waits until the transformation ends.`
         : `${sheet.name} is wild shaped as a ${sheet.wildShape.form} and cannot cast spells in beast form, cantrips included (that unlocks with Beast Spells at druid level 18). They can revert with use_resource on Wild Shape.`, refused: "rules" };
     }
@@ -339,7 +340,7 @@ export function casterStateProblem(sheet: Caster): ToolError | null {
   if (wearsUntrainedArmor(sheet)) {
     const armor = acBreakdownFor(sheet);
     const worn = [armor.armorName, armor.shieldName].filter(Boolean).join(" and ");
-    return { error: `${sheet.name} is wearing armor they are not trained in (${worn || "their armor"}) and cannot cast spells in it. They cast again once it is off.`, refused: "rules" };
+    return { error: `${sheet.name} is wearing armor they are not trained in (${worn || "their armor"}) and cannot cast spells in it. They cast again once it is off.`, refused: "rules", castProblem: { code: "armor" } };
   }
   return null;
 }
@@ -356,10 +357,14 @@ const MUTE = ["silenced", "gagged", "muted"];
 // the draw reads it (gear-hands.ts handsFor): a warlock's "Dagger x2" that
 // the engine's guess held (held-default.ts, which leaves a caster a hand
 // free) counted as both hands, and every spell with gestures was refused.
-export function handsBusy(sheet: Pick<Caster, "equipment" | "proficiencies" | "class" | "level" | "features" | "classes" | "abilities" | "conditions">): number {
-  const shield = acBreakdownFor(sheet).shieldName ? 1 : 0;
-  const weapons = sheet.equipment.filter((item: EquipmentItem) => item.equipped === true && matchWeapon(item) !== null).length;
-  return Math.min(2, shield + weapons);
+function heldGear(sheet: Pick<Caster, "equipment" | "proficiencies" | "class" | "level" | "features" | "classes" | "abilities" | "conditions">) {
+  const shield = acBreakdownFor(sheet).shieldName;
+  const weapons = sheet.equipment.filter((item: EquipmentItem) => item.equipped === true && matchWeapon(item) !== null);
+  return [...(shield ? [shield] : []), ...weapons.map((item) => item.name)];
+}
+
+export function handsBusy(sheet: Parameters<typeof heldGear>[0]): number {
+  return Math.min(2, heldGear(sheet).length);
 }
 
 // SRD 5.1, Grappling: "Using at least one free hand". take_action's grapple
@@ -381,14 +386,16 @@ export function componentProblem(sheet: Caster, facts: SpellFacts | null): ToolE
   }
   const mute = sheet.conditions.find((entry) => MUTE.includes(entry.trim().toLowerCase()));
   if (facts.verbal && mute) {
-    return { error: `${facts.name} has a verbal component and ${sheet.name} is ${mute}: they cannot speak the words. A spell with no verbal component could still be cast.`, refused: "rules" };
+    return { error: `${facts.name} has a verbal component and ${sheet.name} is ${mute}: they cannot speak the words. A spell with no verbal component could still be cast.`, refused: "rules", castProblem: { code: "voice" } };
   }
   if (!facts.somatic && !facts.material) {
     return null;
   }
-  if (handsBusy(sheet) < 2) {
+  const gear = heldGear(sheet);
+  if (gear.length < 2) {
     return null;
   }
+  const castProblem = { code: "hands" as const, held: gear[0], weapon: gear[1], material: facts.material };
   // War Caster frees the gestures only; a material is still handled by a
   // hand (the same hand may make the gestures too), unless the focus is on
   // the shield (a cleric's or paladin's emblem) or is the staff, rod or wand
@@ -396,7 +403,7 @@ export function componentProblem(sheet: Caster, facts: SpellFacts | null): ToolE
   if (!facts.material) {
     return castsWithHandsFull(sheet)
       ? null
-      : { error: `${facts.name} needs a free hand for its gestures, and both of ${sheet.name}'s hands are full. They must put a weapon away or lower the shield first (unequip it on the sheet).`, refused: "rules" };
+      : { castProblem, error: `${facts.name} needs a free hand for its gestures, and both of ${sheet.name}'s hands are full. They must put a weapon away or lower the shield first (unequip it on the sheet).`, refused: "rules" };
   }
   const classIds = sheet.classes?.length ? sheet.classes.map((entry) => entry.id) : [sheet.class];
   const emblem =
@@ -409,7 +416,7 @@ export function componentProblem(sheet: Caster, facts: SpellFacts | null): ToolE
   if (emblem || focusInHand || wieldedWeaponFocus(sheet)) {
     return null;
   }
-  return { error: `${facts.name} needs a free hand for its material component${facts.somatic ? " (the same hand makes the gestures)" : ""}, and both of ${sheet.name}'s hands are full${castsWithHandsFull(sheet) ? "; War Caster frees the gestures, not the material" : ""}. They must put a weapon away or lower the shield first (unequip it on the sheet).`, refused: "rules" };
+  return { castProblem, error: `${facts.name} needs a free hand for its material component${facts.somatic ? " (the same hand makes the gestures)" : ""}, and both of ${sheet.name}'s hands are full${castsWithHandsFull(sheet) ? "; War Caster frees the gestures, not the material" : ""}. They must put a weapon away or lower the shield first (unequip it on the sheet).`, refused: "rules" };
 }
 
 // The components as this caster makes them, and the first refusal of them
@@ -420,7 +427,9 @@ export function componentProblem(sheet: Caster, facts: SpellFacts | null): ToolE
 export function castComponents(sheet: Caster, facts: SpellFacts | null, grant: GrantedCast | null, extras?: SubclassExtras): { facts: SpellFacts | null; problem: ToolError | null } {
   const cast = componentsAsCast(sheet, facts, grant, extras);
   // A beast's body provides no material (mt-srd-druid.ts, Beast Spells).
-  return { facts: cast, problem: beastShapeMaterialProblem(sheet, cast) ?? componentProblem(sheet, cast) ?? focusRefusal(sheet, cast) };
+  const problem = beastShapeMaterialProblem(sheet, cast) ?? componentProblem(sheet, cast);
+  const focus = problem ? null : focusRefusal(sheet, cast);
+  return { facts: cast, problem: focus ? { ...focus, castProblem: { code: "focus" } } : problem };
 }
 
 // Silence around a caster (SRD 5.1: "Casting a spell that includes a verbal
@@ -498,12 +507,16 @@ export function slotPlan(
   if (pact && pactFree) {
     return { kind: "pact", level, state: { max: pact.max, used: pact.used + 1 } };
   }
-  return spentSlotRefusal(sheet.name, casting, {
+  const refusal = spentSlotRefusal(sheet.name, casting, {
     level,
     lowest: facts && facts.level <= level ? facts.level : level,
     what: facts?.name ?? (spell || "the spell"),
     withPact: true,
   });
+  // Only a known leveled spell can be offered another slot. Keep the
+  // availability at the time of refusal, before any later spend or rest.
+  const alternative = facts && facts.level > 0 ? freeSlotLevels(casting, facts.level, true)[0] : undefined;
+  return { ...refusal, castProblem: { code: "slot", level, ...(alternative ? { alternative } : {}) } };
 }
 
 // ---- a slot level that is spent ----

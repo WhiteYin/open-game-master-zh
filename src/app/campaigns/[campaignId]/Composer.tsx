@@ -425,6 +425,7 @@ function ComposerInner({
           />
         ) : (
           <PendingRollCard
+            outsideCombat={!encounter}
             // Inspiration rewrites the parked roll's dice: the card starts
             // over with the new faces (and files in again).
             key={`${pending.id}:${pending.expression}`}

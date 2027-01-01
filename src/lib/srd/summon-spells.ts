@@ -300,7 +300,7 @@ export function summonPlan(
     const asked = named ? `${spell.name} has no stat block here for "${named}"; it calls` : `${spell.name} needs the creature in variant`;
     const hint = named ? holdingHint(named, summonFormsHolding(named)) : "";
     const kinds = spell.kinds ? ` as a ${spell.kinds.join(", a ")} (named with it: "${spell.kinds[1]} ${(spell.forms?.[0] ?? "").toLowerCase()}"; ${spell.kinds[0]} when none is named)` : "";
-    return { error: `${asked}: ${callable(spell, slotLevel)}${kinds}.${hint} Ask the player which, unless they named one. Nothing was spent.`, retry: true };
+    return { needsChoice: "creature", error: `${asked}: ${callable(spell, slotLevel)}${kinds}.${hint} Ask the player which, unless they named one. Nothing was spent.`, retry: true };
   }
   // Find Steed's steed has the form's statistics, but is the kind chosen.
   const form = kind ? { ...found, type: kind } : found;

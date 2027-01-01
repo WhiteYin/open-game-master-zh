@@ -37,6 +37,12 @@ export default {
   viewports: ["desktop", "phone"],
   async run(t) {
     const { page, root, ids } = t;
+    const setLanguage = (value) => page.evaluate(async (locale) => {
+      // The app stays mounted between routes, so use its language switch.
+      if (window.odmGame?.setAppLocaleChoice) await window.odmGame.setAppLocaleChoice(locale);
+      localStorage.setItem("odm.locale", locale);
+      document.cookie = `odm_locale=${locale}; path=/; max-age=3600; SameSite=Lax`;
+    }, value);
     const setTheme = (mode) => page.evaluate((choice) => {
       window.localStorage.setItem("odm.theme", choice);
       // What applyTheme does: the app's screens do not reload between pages.
@@ -46,6 +52,8 @@ export default {
     try {
       for (const mode of ["dark", "light"]) {
         await t.open(`/campaigns/${ids.receiptsId}`);
+        // The host can default to Chinese even with an English browser.
+        await setLanguage("en");
         await setTheme(mode);
         await t.open(`/campaigns/${ids.receiptsId}`);
         const log = page.locator(`${root}.session-transcript`).locator("visible=true").first();
@@ -79,6 +87,34 @@ export default {
         }
         await cards.nth(0).scrollIntoViewIfNeeded();
         await t.shot(`receipts-${mode}`);
+        const spells = log.locator(".check-card").filter({ hasText: "艾林" });
+        check(await spells.count() === 8, "each cast has its own receipt");
+        check((await spells.nth(2).textContent()).includes("艾林’s 星引术 was still on Kara."), "the previous effect keeps its workshop name");
+        for (const card of await spells.all()) {
+          const box = await card.boundingBox();
+          check(box.x >= pane.x - 1 && box.x + box.width <= pane.x + pane.width + 1, "spell receipt fits the transcript");
+          check(await card.evaluate((node) => node.scrollWidth <= node.clientWidth + 1), "spell receipt wraps inside its frame");
+        }
+        try {
+          await setLanguage("zh");
+          await t.open(`/campaigns/${ids.receiptsId}`);
+          await eventually(async () => (await spells.count()) === 8 && (await spells.first().innerText()).includes("神导术"), { label: "Chinese spell receipts" });
+          const lines = await spells.allTextContents();
+          check(lines[0].includes("转移了专注") && lines[0].includes("Fish"), "previous recipient is visible");
+          check(lines[1].includes("盾牌") && lines[1].includes("取消装备钉头锤"), "the sheet action names the weapon");
+          check(lines[2].includes("未结算") && lines[2].includes("艾林的星引术仍在Kara身上"), "a missing result stays unconfirmed");
+          check(lines[3].includes("目标抵抗") && lines[3].includes("感知") && lines[3].includes("已消耗 1 个 1 环法术位"), "a resisted spell reports the actual save and payment");
+          check(lines[4].includes("等待选择目标"), "a target choice is pending");
+          check(lines[7].includes("等待选择") && lines[7].includes("效果"), "a spell choice is pending");
+          check(!lines.slice(3).join("").includes("未结算"), "a saved or paid spell is distinct from a missing result");
+          await eventually(async () => await page.getByText(/命令术 · 等待掷骰/).first().isVisible(), { label: "live roll card" });
+          await spells.nth(4).scrollIntoViewIfNeeded();
+          await t.shot(`saves-${mode}`);
+          await spells.nth(1).scrollIntoViewIfNeeded();
+          await t.shot(`casts-${mode}`);
+        } finally {
+          await setLanguage("en");
+        }
       }
     } finally {
       await setTheme("dark").catch(() => undefined);
