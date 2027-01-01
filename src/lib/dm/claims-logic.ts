@@ -363,7 +363,7 @@ export function englishOwnTurn(quote: string, name: string): boolean {
 
 // A passage's sentences, each with the marks that close it and any closing
 // quotation mark after them.
-const SENTENCE = /[^.!?;…？\n]+[.!?;…？]*["'”’»)\]]*/g;
+const SENTENCE = /[^.!?;…。！？；\n]+[.!?;…。！？；]*["'”’»)\]]*/g;
 const ASKED = /[?？]["'”’»)\]]*$/;
 
 // Whether a quote stands only in questions: every sentence it spans is one
@@ -841,7 +841,9 @@ const count = (text: string, pattern: RegExp) => text.match(pattern)?.length ?? 
 // the next English line, and the « of a line set »…« the same way, since
 // after a space it opens a French one. A » with a word straight after it
 // opens such a line and is the next sentence's.
-const CUT_SENTENCE = /[^.!?\n]+[.!?]*(?:["“«]|[ \t\u00a0\u202f]?[”»](?![\p{L}\p{N}]))?/gu;
+// Chinese sentences need no space between them: after 。！？ a “ opens
+// the next line and a ” closes this one even when another word follows.
+const CUT_SENTENCE = /[^.!?。！？\n]+[.!?。！？]*(?:(?<=[。！？])”|(?<![。！？])["“«]|[ \t\u00a0\u202f]?[”»](?![\p{L}\p{N}]))?/gu;
 
 export function withoutSentences(text: string, quotes: readonly string[]): string {
   if (!text || !quotes.length) {
@@ -872,8 +874,9 @@ export function withoutSentences(text: string, quotes: readonly string[]): strin
     return true;
   };
   for (const quote of quotes) {
-    if (!cut(squash(quote))) {
-      for (const piece of quote.match(/[^.!?\n]+[.!?]*/g) ?? []) {
+    const key = squash(quote);
+    if (key && !cut(key)) {
+      for (const piece of quote.match(CUT_SENTENCE) ?? []) {
         if (squash(piece)) {
           cut(squash(piece));
         }
@@ -911,7 +914,7 @@ const GRID_SQUARE = /\(\s*\d{1,3}\s*,\s*\d{1,3}\s*\)/;
 
 export function metaQuotes(text: string, language: TableLanguage): string[] {
   const quotes = [...text.matchAll(ECHOED_LINE)].map((match) => match[0].trim());
-  for (const match of text.matchAll(/[^.!?\n]+[.!?]*/g)) {
+  for (const match of text.matchAll(CUT_SENTENCE)) {
     // The story arc's markers go at every table, quoted or not: no one in a
     // story says "[NOW]" (tool-text.ts ARC_MARKER, issue 941).
     if (ARC_MARKER.test(match[0]) || (((language === "english" && ENGLISH_META_SENTENCE.test(match[0])) || GRID_SQUARE.test(match[0])) && !/["\u201c\u201d\u00ab\u00bb]/.test(match[0]))) {
@@ -934,10 +937,18 @@ export function withoutUntoldTime(text: string, claims: readonly NarrationClaim[
   return words(kept).length ? kept : "";
 }
 
-export function withoutAsides(text: string, claims: readonly NarrationClaim[], language: TableLanguage): string {
+export function withoutAsides(text: string, claims: readonly NarrationClaim[], language: TableLanguage, afterPublicCheck = false): string {
   const meta = metaQuotes(text, language);
   const read = claims.flatMap((claim) => (claim.kind === "aside" && !insideSpeech(text, claim.quote) ? [claim.quote] : []));
-  const asides = read.length && takesTheStory(text, [...read, ...meta]) ? [] : read;
+  // Judge a whole-scene misreading before protecting individual findings.
+  // Otherwise the restored ending can make the loss of the opening invisible.
+  const check = afterPublicCheck && language === "chinese";
+  let asides = read;
+  if (read.length && takesTheStory(text, [...read, ...meta], language, check)) {
+    asides = [];
+  } else if (read.length && check) {
+    asides = checkAsides(text, read);
+  }
   const quotes = [...asides, ...meta];
   if (!quotes.length) {
     return words(text).length ? text : "";
@@ -959,8 +970,8 @@ const outsideSpeech = (text: string) => words(text.replace(QUOTE, " "));
 // dialogue as one, and the table read only a stray „Du...“ or a single line
 // of speech (play-test 2026-12-19); the prompt says never the story itself,
 // and this holds it to that.
-function takesTheStory(text: string, quotes: readonly string[]): boolean {
-  if (!hasQuote(text)) {
+function takesTheStory(text: string, quotes: readonly string[], language: TableLanguage, check: boolean): boolean {
+  if (!hasQuote(text) && !(language === "chinese" && addressesParty(text, check))) {
     return false;
   }
   const kept = withoutSentences(text, quotes);
@@ -968,6 +979,40 @@ function takesTheStory(text: string, quotes: readonly string[]): boolean {
   const told = [...text.matchAll(CUT_SENTENCE)].filter((sentence) => !QUOTE_OPEN.test(sentence[0]) && outsideSpeech(sentence[0]).length);
   const cut = told.filter((sentence) => !keptKey.includes(squash(sentence[0])));
   return cut.length >= 2 && outsideSpeech(kept).length * 4 <= outsideSpeech(text).length;
+}
+
+const NARRATOR_WORK = /我|工具|调用|系统|玩家|旁白|检定结果|[a-z]+_[a-z]+|(?:需要|应该|还要|先|接下来要)先?(?:查|记录|更新|确认|处理|结算|检查|判断|描述|叙述|安排|回答)/i;
+const PARTY_CHOICE = /^你们?(?:[^。！？\n]*[？?]$|(?:现在)?可以)/;
+const OBSERVATION = /发现|找到|看见|听见|察觉到|辨认出|搜到|搜出|没(?:有|能)?(?:发现|找出|看出|听到)/;
+
+// The reader can label just the findings of a check, leaving the approach
+// intact. The whole-reply check above then sees plenty of prose left. Match
+// each quoted sentence against its own paragraph, including when the reader
+// quoted a whole paragraph at once. Keep actual planning lines removable.
+function checkAsides(text: string, quotes: readonly string[]): string[] {
+  const story: string[] = [];
+  for (const paragraph of text.split(/\n+/)) {
+    const sentences = paragraph.match(CUT_SENTENCE) ?? [];
+    const choice = PARTY_CHOICE.test(sentences.at(-1)?.trim() ?? "");
+    for (const sentence of sentences) {
+      if ((choice || OBSERVATION.test(sentence)) && /\p{Script=Han}/u.test(sentence) && !NARRATOR_WORK.test(sentence)) {
+        story.push(squash(sentence));
+      }
+    }
+  }
+  if (!story.length) return [...quotes];
+  return quotes.flatMap((quote) => quote.match(CUT_SENTENCE) ?? []).filter((piece) => {
+    const key = squash(piece);
+    return key && !story.some((sentence) => sentence.includes(key));
+  });
+}
+
+// A scene with no dialogue can still address the party directly.
+function addressesParty(text: string, check: boolean): boolean {
+  if (NARRATOR_WORK.test(text)) return false;
+  const lines = text.match(CUT_SENTENCE) ?? [];
+  const last = lines.pop()?.trim() ?? "";
+  return PARTY_CHOICE.test(last) && (check || lines.some((line) => line.includes("你")));
 }
 
 const hasQuote = (text: string) => [...text.matchAll(QUOTE)].length > 0;

@@ -18,7 +18,7 @@ const MIN_REPEAT_CHARS = 30;
 // English one, and so does the « of a line set »…«. A French line closes on
 // a » after a space (« Bien. »), unless a word follows it at once: that » opens
 // the next line set the German way.
-const SENTENCE = /[^.!?\n]+(?:[.!?]+(?:["'”’“«)\]]|[ \u00a0\u202f]»(?![\p{L}\p{N}]))*)?\s*|\s+/gu;
+const SENTENCE = /[^.!?。！？\n]+(?:[.!?。！？]+(?:[”’)\]]|(?<![。！？])["'“«]|[ \u00a0\u202f]»(?![\p{L}\p{N}]))*)?\s*|\s+/gu;
 
 // A sentence cut at a line's start leaves the next one's own space there
 // (" What do you do next?"); an indented list item keeps its indent.

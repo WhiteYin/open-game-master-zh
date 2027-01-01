@@ -366,6 +366,7 @@ check("a player's own line copied out as a paragraph of the reply is cut, and wh
 });
 
 check("the same closing question two replies running is found, word for word only", () => {
+  assert.equal(closingQuestion("远处传来脚步声。灯灭了！你们要躲起来吗？"), "你们要躲起来吗？");
   // Five replies running ended this way at a table on 2026-10-23.
   const replies = [
     "Millbrook comes into view. The cows low in distress. A figure stands near the well. Elder Wren. What does Kara do?",

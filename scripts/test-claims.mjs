@@ -325,6 +325,42 @@ await test("Every narration read is told who \"you\" is, with bonds asked or not
   }
 });
 
+await test("Chinese asides stop at sentence boundaries, including beside speech without spaces.", () => {
+  const clean = (text, ...quotes) => withoutAsides(text, quotes.map((quote) => ({ kind: "aside", quote })), "chinese");
+  const plan = "我先查一下记录。还要确认时间！";
+  assert.equal(clean(plan, plan), "");
+  assert.equal(clean("你听见了什么？" + plan + "窗外吹来一阵风。", plan), "你听见了什么？窗外吹来一阵风。");
+  assert.equal(clean("“别出声！”我先查一下记录。门开了。", "我先查一下记录"), "“别出声！”门开了。");
+  assert.equal(clean("我先查一下记录。“谁在外面？”她问。", "我先查一下记录"), "“谁在外面？”她问。");
+  assert.equal(clean("风停了。[NOW]。火还亮着。"), "风停了。火还亮着。");
+  const scene = "你听见河水声。两岸没有脚印。桥上的灯还亮着。";
+  const choice = "你们要过桥吗？";
+  assert.equal(clean(scene + choice, scene, choice), scene + choice, "a whole scene addressed to the party survives a bad reading");
+  assert.equal(clean(scene + choice, "桥上的灯还亮着"), "你听见河水声。两岸没有脚印。" + choice);
+  const notes = "我要查看你们的位置。还要确认时间。";
+  assert.equal(clean(notes + choice, notes), choice);
+});
+
+await test("Chinese check findings survive an overbroad aside without exposing bookkeeping in the same paragraph.", () => {
+  const intro = "她走到了溪边。\n\n";
+  const result = "石头下只有泥沙。水有异味，不能直接喝。";
+  const note = "我先查看检定结果。还要更新记录。";
+  const question = "你们要继续走吗？";
+  const text = intro + result + note + question;
+  const clean = (quote) => withoutAsides(text, [{ kind: "aside", quote }], "chinese", true);
+  assert.equal(clean(result + note + question), intro + result + question);
+  assert.equal(clean("水有异味"), text);
+  assert.equal(clean(question), text);
+  assert.equal(clean("更新记录"), text.replace("还要更新记录。", ""));
+  const all = [intro, result, question].map((quote) => ({ kind: "aside", quote }));
+  assert.equal(withoutAsides(intro + result + question, all, "chinese", true), intro + result + question);
+  const observation = "她没找到能够食用的果实。";
+  const claims = [{ kind: "aside", quote: observation }];
+  assert.equal(withoutAsides(intro + observation, claims, "chinese", true), intro + observation);
+  assert.equal(withoutAsides(intro + observation, claims, "chinese"), intro.trim());
+  assert.equal(withoutAsides(note, [{ kind: "aside", quote: note }], "chinese", true), "");
+});
+
 await test("An aside is asked only when the gate says so; its sentences leave the prose and the rest stays, and a passage that was all aside leaves nothing.", () => {
   assert.deepEqual(claimKindsFor({ ...GATE, guard: false, aside: true }), ["aside"]);
   assert.match(readerSystem([], false), /"kind":"aside"/);

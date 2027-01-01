@@ -89,7 +89,7 @@ import {
   unendedFightPrompt,
   unfledFoePrompt,
 } from "@/lib/dm/engine-boundary";
-import { withoutAsides, withoutSentences, type PartRead } from "@/lib/dm/claims-logic";
+import { withoutAsides, withoutSentences, type NarrationClaim, type PartRead } from "@/lib/dm/claims-logic";
 import {
   createOrphanCloserFilter,
   arcBookkeepingPrompt,
@@ -788,6 +788,15 @@ async function runDialogueQuestion(context: TurnContext, turn: DmTurn, question:
 
 const squashed = (text: string) => text.replace(/\s+/g, " ").trim();
 
+// Both the normal reply and the tools-closed rescue can tell a check's
+// result. Only an already recorded, public check can support that reading.
+function storyAfterAsides(campaign: Campaign, turn: DmTurn, prose: string, claims: readonly NarrationClaim[]): string {
+  const language = campaign.gameSettings.tableLanguage;
+  const afterPublicCheck = language === "chinese" && claims.some((claim) => claim.kind === "aside") &&
+    turnRolls(turn).some((roll) => roll.visibility === "public" && (roll.kind === "skill_check" || roll.kind === "ability_check"));
+  return withoutOrphanClosers(withoutAsides(prose, claims, language, afterPublicCheck));
+}
+
 // Each call's text reaches the table's draft bubble as it streams
 // (dm_delta), before the turn has read it. Some of it is then withheld from
 // the narration: the narrator's asides or a reply that was only a plan,
@@ -1371,9 +1380,7 @@ async function runAdvance(context: TurnContext, turn: DmTurn) {
     // reads, and the echoed message keeps the reply whole for the model's
     // own context. The final call's prose was not read above, so its asides
     // are read on their own: it goes to the table as it is.
-    const narration = withoutOrphanClosers(
-      withoutAsides(prose, read ? claims : finalCall && prose ? await readAsides(campaign, sheets, turn, prose) : [], campaign.gameSettings.tableLanguage),
-    );
+    const narration = storyAfterAsides(campaign, turn, prose, read ? claims : finalCall && prose ? await readAsides(campaign, sheets, turn, prose) : []);
     // Nothing of the story left: the reply was only the model's plan. Beside
     // tool calls nothing of it is kept, and the turn owes the narration of
     // what those calls did (needsFollowUp below); with none, it is sent back
@@ -2774,7 +2781,7 @@ async function narrateAfterToolLeak(context: TurnContext, turn: DmTurn, repeated
   // Read for the narrator's asides like the final call: a reply that was
   // only a plan keeps nothing, and finalize writes the empty-turn line
   // rather than the plan. There is no second rescue.
-  const read = prose ? withoutOrphanClosers(withoutAsides(prose, await readAsides(campaign, sheets, turn, prose), campaign.gameSettings.tableLanguage)) : "";
+  const read = prose ? storyAfterAsides(campaign, turn, prose, await readAsides(campaign, sheets, turn, prose)) : "";
   // An earlier passage said again is no narration of this turn (issue 942).
   const again = Boolean(read) && repeatsEarlierNarration(read, recentGmNarrations(campaignId));
   const narration = again ? "" : read;

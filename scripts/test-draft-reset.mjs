@@ -139,6 +139,54 @@ await test("A line of closers nobody opened never reaches the draft, and the dra
   assert.equal(draft.replace(/\s+/g, " ").trim(), story.join(" "));
 });
 
+await test("A Chinese Perception check keeps the result in the draft and transcript when the reader flags a sentence in each paragraph.", async () => {
+  const { updateGameSettings } = await import("../src/lib/db/campaigns.ts");
+  updateGameSettings(world.campaignId, { tableLanguage: "chinese" });
+  const roll = call("request_roll", { characterId: kara.id, kind: "skill_check", skill: "perception", dc: 8, reason: "听门外的动静" });
+  const before = "门外有两名守卫。";
+  const result = "你听见风声。门外没有脚步声！";
+  const choice = "走廊里亮起了灯。你们要开门吗？";
+  const first = "我先查看检定结果。";
+  const second = "我会更新记录。";
+  model.script([reply({ text: before, calls: [roll] }), reply({ text: first + result + "\n\n" + second + choice })]);
+  model.claims([[aside(first), aside(second)]]);
+  const { message, draft } = await draftTurn("我仔细听听门外有什么动静。");
+  const story = result + "\n\n" + choice;
+  assert.equal(draft, story);
+  assert.equal(model.served(), 2);
+  assert.equal(message.content.match(/\[roll:/g)?.length, 1);
+  assert.equal(message.content.replace(/^\[roll:[^\]]+\]\s*/, ""), story);
+});
+
+await test("A public Survival check keeps the findings even if only the second paragraph is misread as an aside.", async () => {
+  const { updateGameSettings } = await import("../src/lib/db/campaigns.ts");
+  updateGameSettings(world.campaignId, { tableLanguage: "chinese" });
+  const roll = call("request_roll", { characterId: kara.id, kind: "skill_check", skill: "survival", dc: 8, reason: "寻找食物和水源" });
+  const scouting = "卡拉向东走到小溪边。岸边没有足迹。";
+  const findings = "她扒开了溪边的草丛。水面泛着油光，不能直接喝。草丛里没有能吃的果子。你们要继续往上游走吗？";
+  const story = scouting + "\n\n" + findings;
+  model.script([reply({ calls: [roll] }), reply({ text: story })]);
+  model.claims([[aside(findings)]]);
+  const { message, draft, resets } = await draftTurn("我独自向东侦察，再用求生寻找食物和饮水。");
+  assert.equal(model.served(), 2);
+  assert.deepEqual(resets, []);
+  assert.equal(draft, story);
+  assert.equal(message.content.match(/\[roll:/g)?.length, 1);
+  assert.equal(message.content.replace(/^\[roll:[^\]]+\]\s*/, ""), story);
+});
+
+await test("A silent check stores the table's language and never asks for a second roll.", async () => {
+  await import("../src/lib/i18n/zh-catalog.ts");
+  const { updateGameSettings } = await import("../src/lib/db/campaigns.ts");
+  updateGameSettings(world.campaignId, { tableLanguage: "chinese" });
+  model.script([reply({ calls: [climbRoll()] }), ...Array.from({ length: 8 }, () => reply({}))]);
+  model.claims([]);
+  const { message } = await draftTurn("我试着爬上石墙。");
+  assert.equal(message.content.match(/\[roll:/g)?.length, 1);
+  assert.match(message.content, /掷骰结果和变动已记录/);
+  assert.doesNotMatch(message.content, /no narration|Try again/);
+});
+
 model.close();
 world.close();
 finish();
