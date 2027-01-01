@@ -1,5 +1,8 @@
 import type { ChatMessage } from "@/lib/model-client";
 import { textKey } from "@/lib/language/text-logic";
+import { EMPTY_TURN_LINE, RESOLVED_TURN_LINE, TABLE_CHANGED_LINE } from "./empty-turn-lines.ts";
+
+export { EMPTY_TURN_LINE, RESOLVED_TURN_LINE, TABLE_CHANGED_LINE };
 
 // What the table reads when a DM turn ends with no narration at all.
 //
@@ -17,12 +20,6 @@ import { textKey } from "@/lib/language/text-logic";
 // fight opened, checks rolled, a thing handed over): "The GM had no answer to
 // that. Try again..." was read under three dice cards and a fight that had
 // just begun (issue 1108).
-
-export const EMPTY_TURN_LINE = "The moment hangs there, waiting on the party's next move.";
-export const RESOLVED_TURN_LINE =
-  "Your action went through, and its dice and changes are on the table, but the GM gave no narration for it. Go on with your next move.";
-export const TABLE_CHANGED_LINE =
-  "The GM's dice and changes are on the table, but it gave no narration for them. Go on with your next move.";
 
 // The calls whose going through the whole table sees: a fight opened or
 // closed, a thing or coin changing hands, time passing, the party moving.

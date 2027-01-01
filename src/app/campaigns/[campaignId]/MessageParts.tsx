@@ -22,6 +22,7 @@ import { useFaceSize } from "@/app/campaigns/[campaignId]/useFaceSize";
 import { copyText } from "@/lib/clipboard";
 import { cn } from "@/lib/cn";
 import { playedSentenceWords } from "@/lib/battlemap/played-sentence-words";
+import { conditionWord } from "@/lib/battlemap/hand-display";
 import { TURN_CHANGE_WORDS } from "@/lib/dm/turn-rows-logic";
 import { combatantName, contentName, partyIdentityName } from "@/lib/content/names";
 import { playerFaces } from "@/lib/speaker-faces";
@@ -158,6 +159,27 @@ function namesList(t: T, names: string): string {
   return names.replace(/ and (?=(?:(?! and ).)*$)/, () => t(" and "));
 }
 
+// whoGainsLongRest stores "name (reason)" for each hero. The zero-HP
+// reason itself contains a semicolon. Only a closing parenthesis separates
+// entries, and a shared reason need only be read once.
+function longRestMisses(t: T, who: string): string {
+  const fallback = "No benefit from it for {who}.";
+  if (!hasMessage(t.locale, fallback)) return t(fallback, { who });
+
+  const groups = new Map<string, string[]>();
+  for (const entry of who.split(/(?<=\)); /)) {
+    const at = entry.lastIndexOf(" (");
+    const key = `No benefit from it for {who}${entry.slice(at)}.`;
+    const known = at > 0 && hasMessage(t.locale, key);
+    const sentence = known ? key : fallback;
+    const names = groups.get(sentence) ?? [];
+    names.push(known ? entry.slice(0, at) : entry);
+    groups.set(sentence, names);
+  }
+  const list = new Intl.ListFormat(t.locale);
+  return Array.from(groups, ([key, names]) => t(key, { who: list.format(names) })).join(" ");
+}
+
 // A death save's running count, "1 success, 2 failures" (death.ts tally).
 function translateTally(t: T, tally: string): string {
   const m = /^(\d+) success(?:es)?, (\d+) failures?$/.exec(tally);
@@ -165,6 +187,39 @@ function translateTally(t: T, tally: string): string {
   const won = m[1] === "1" ? t("{n} success", { n: m[1] }) : t("{n} successes", { n: m[1] });
   const lost = m[2] === "1" ? t("{n} failure", { n: m[2] }) : t("{n} failures", { n: m[2] });
   return `${won}, ${lost}`;
+}
+
+// One clock tick can post several sentences together. Read each from the
+// original English before translated punctuation changes their boundaries.
+function translateClockEffects(t: T, raw: string): string {
+  if (!raw.includes("its course") && !raw.includes("comes round with")) return raw;
+  const locale = t.locale ?? "en";
+  return raw.replace(/[^.\s][^.\n]*(?:\.|$)/gm, (line) => {
+    const awake = /^(.+) comes round with (\d+) hit points?\.$/.exec(line);
+    if (awake) {
+      const [, name, hp] = awake;
+      return Number(hp) === 1
+        ? t("{name} comes round with {hp} hit point.", { name, hp })
+        : t("{name} comes round with {hp} hit points.", { name, hp });
+    }
+    const ended = /^(.+?) is no longer (.+) \(the effect ran its course\)\.$/.exec(line);
+    if (ended) {
+      const [, name, effect] = ended;
+      // The spell name alone would lose which direction the size changed.
+      if (effect === "enlarged") return t("{name} is no longer enlarged (the effect ran its course).", { name });
+      if (effect === "reduced") return t("{name} is no longer reduced (the effect ran its course).", { name });
+      return t("{name} is no longer {condition} (the effect ran its course).", {
+        name, condition: conditionWord(effect, t, locale),
+      });
+    }
+    const expired = /^(.+?)'s (.+) has run its course; (their concentration on it ends|the spell's effects end)\.$/.exec(line);
+    if (!expired) return line;
+    const [, name, spell, ending] = expired;
+    const vars = { name, spell: contentName("spells", spell, locale) };
+    return ending === "their concentration on it ends"
+      ? t("{name}'s {spell} has run its course; their concentration on it ends.", vars)
+      : t("{name}'s {spell} has run its course; the spell's effects end.", vars);
+  });
 }
 
 function translateConditionWord(t: T, word: string): string {
@@ -329,7 +384,7 @@ export function translateSystemNote(t: T, raw: string, calendar?: CalendarDefini
   if (m) {
     return t("{mount} goes down and {rider} falls with it.", { mount: m[1], rider: m[2] });
   }
-  let out = raw;
+  let out = translateClockEffects(t, raw);
   // Gated on the travel line alone: "Skipped enemy turns resolve
   // automatically:" is in every catalog (and is read further down for all of
   // them), so French read "The party travels for 3 jours" through this.
@@ -346,8 +401,8 @@ export function translateSystemNote(t: T, raw: string, calendar?: CalendarDefini
   out = out.replace(/^The party takes a long rest \(([^)]+)\)/, (_, dur) =>
     t("The party takes a long rest ({duration})", { duration: translateDuration(t, dur) }),
   );
-  out = out.replace(/ No benefit from it for ([^.\n]+)\./g, (_, who) =>
-    ` ${t("No benefit from it for {who}.", { who })}`,
+  out = out.replace(/ No benefit from it for ([^\n]+?\)|[^.\n]+)\./g, (_, who) =>
+    ` ${longRestMisses(t, who)}`,
   );
   // pass_time writes "1 hour passes" and "10 minutes pass" (world-tools.ts
   // passVerb), with the reason after a colon or none: the verb is kept as
@@ -422,11 +477,6 @@ export function translateSystemNote(t: T, raw: string, calendar?: CalendarDefini
   );
   out = out.replace(/([^.\s\n][^.\n]*?)'s rage ends: their turn passed with no attack made and no damage taken\./g, (_, name) =>
     t("{name}'s rage ends: their turn passed with no attack made and no damage taken.", { name: name.trim() }),
-  );
-  out = out.replace(/([^.\s\n][^.\n]*?) comes round with (\d+) hit points?\./g, (_, name, hp) =>
-    Number(hp) === 1
-      ? t("{name} comes round with {hp} hit point.", { name: name.trim(), hp })
-      : t("{name} comes round with {hp} hit points.", { name: name.trim(), hp }),
   );
   // Stand-still & skipped enemy lines (src/lib/dm/turn-lines-logic.ts)
   out = out.replace(/([^.\s\n][^.\n]*?) is ([^.\n]+?) and loses (its|their) turn\./g, (_, name, by, pron) =>

@@ -3,6 +3,7 @@
 import { ImageOff, Loader2 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { stripToolText } from "@/lib/dm/tool-text";
+import { translateEmptyTurn } from "@/lib/dm/empty-turn-lines";
 import { cardsOf, segmentsOf, type Speaker, type SpokenLine } from "@/lib/dm/speech";
 import type { CastMember } from "@/lib/dm/cast";
 import { speakerFaces } from "@/lib/speaker-faces";
@@ -116,6 +117,7 @@ export function DmContent({ content, rollsById, sheetsById, cast = [], lines, sp
 }) {
   // Older messages may still carry leaked "[request_roll ...]" tool text;
   // never render it.
+  const t = useT();
   const cleaned = stripToolText(content);
   const parts: Array<{ kind: "text"; text: string } | { kind: "roll"; roll: StoredRoll }> = [];
   let lastIndex = 0;
@@ -160,7 +162,7 @@ export function DmContent({ content, rollsById, sheetsById, cast = [], lines, sp
       {parts.map((part, index) =>
         part.kind === "text" ? (
           <div key={index} className="space-y-2">
-            {cardsOf(segmentsOf(part.text.trim(), faced)).map((card, at) =>
+            {cardsOf(segmentsOf(translateEmptyTurn(part.text.trim(), t), faced)).map((card, at) =>
               card.kind === "speech" ? (
                 <SpeechLine key={at} speaker={card.speaker} cast={cast} faces={speakerFaces(card.speaker, sheetsById)}>
                   {/* The tag that split the line stays in it, set upright

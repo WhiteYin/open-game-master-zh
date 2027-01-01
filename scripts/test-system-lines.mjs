@@ -49,9 +49,22 @@ test("the recap keeps the words a stored line has always had", () => {
 // English when the French sync matched both verbs with one key.
 const { translateSystemNote } = await import("../src/app/campaigns/[campaignId]/MessageParts.tsx");
 const { translate } = await import("../src/lib/i18n/translate.ts");
+const { SEASONS_CALENDAR } = await import("../src/lib/dm/calendar.ts");
 await import("../src/lib/i18n/fr-catalog.ts");
+await import("../src/lib/i18n/zh-catalog.ts");
+const zh = Object.assign((key, vars) => translate("zh", key, vars), { locale: "zh" });
 const en = (key, vars) => translate("en", key, vars);
 const fr = (key, vars) => translate("fr", key, vars);
+const { translateEmptyTurn, TABLE_CHANGED_LINE, RESOLVED_TURN_LINE, EMPTY_TURN_LINE } = await import("../src/lib/dm/empty-turn-lines.ts");
+test("only the fixed English lines left behind after silent turns are translated", () => {
+  for (const line of [TABLE_CHANGED_LINE, RESOLVED_TURN_LINE, EMPTY_TURN_LINE]) {
+    assert.equal(translateEmptyTurn(line, en), line);
+    assert.match(translateEmptyTurn(line, zh), /\p{Script=Han}/u);
+  }
+  assert.match(translateEmptyTurn(TABLE_CHANGED_LINE, zh), /无需重复操作/);
+  assert.equal(translateEmptyTurn("Roll", () => assert.fail("free prose is not a message key")), "Roll");
+});
+
 const lines = [
   "1 hour passes: The storm blows itself out. It is now Firstday 3 Thaw, year 1492, morning, spring.",
   "10 minutes pass: They wait. It is now Firstday 3 Thaw, year 1492, morning, spring.",
@@ -72,6 +85,50 @@ test("an English table reads every system line exactly as the server wrote it", 
   for (const line of lines) {
     assert.equal(translateSystemNote(en, line), line);
   }
+});
+
+test("a stored long rest lists the names once per reason in the reader's language", () => {
+  const names = ["Mira", "Tovin", "Dr. Vale"];
+  const missed = names.map(name => `${name} (finished a long rest less than 24 hours ago)`).join("; ");
+  const line = `The party takes a long rest (8 hours). It is now Fourthday, Greening 2, year 1 (17:10), evening, spring. No benefit from it for ${missed}.`;
+  assert.equal(translateSystemNote(en, line), line);
+  const said = translateSystemNote(zh, line, SEASONS_CALENDAR);
+  assert.match(said, /Mira、Tovin和Dr\. Vale 距上次完成长休不足 24 小时，无法从本次长休中获益。$/);
+  assert.doesNotMatch(said, /finished|long rest|Greening|evening/);
+});
+
+test("a semicolon inside a long rest reason does not split the party list", () => {
+  const line = "The party takes a long rest (8 hours). No benefit from it for Mira (at 0 hit points; a long rest needs at least 1 to begin with); Tovin (dead); Vale (cursed: horrible images and dreams, no benefit from finishing a rest).";
+  assert.equal(translateSystemNote(en, line), line);
+  const said = translateSystemNote(zh, line);
+  assert.match(said, /Mira.*生命值为 0.*至少需要 1 点生命值.*Tovin 已死亡.*Vale 受诅咒影响.*噩梦/);
+  assert.doesNotMatch(said, /hit points|dead|cursed|rest/);
+});
+
+test("a single clock update can mix waking up, expired conditions and concentration", () => {
+  const line = [
+    "Mira comes round with 1 hit point.",
+    "Mira is no longer shepherded (the effect ran its course).",
+    "Mira is no longer enlarged (the effect ran its course).",
+    "Vale comes round with 2 hit points.",
+    "Tovin Grey's Guidance has run its course; their concentration on it ends.",
+    "O'Neil's Enlarge/Reduce has run its course; their concentration on it ends.",
+  ].join(" ");
+  assert.equal(translateSystemNote(en, line), line);
+  assert.equal(translateSystemNote(zh, line), [
+    "Mira 恢复了意识，剩余 1 点生命值。",
+    "Mira 的「群牧者庇护」效果已结束。",
+    "Mira 的变大效果已结束。",
+    "Vale 恢复了意识，剩余 2 点生命值。",
+    "Tovin Grey 施放的「神导术」持续时间已到，专注结束。",
+    "O'Neil 施放的「变巨术/缩小术」持续时间已到，专注结束。",
+  ].join(" "));
+});
+
+test("expired enemy spells and custom effects retain their own names", () => {
+  const line = "Vale is no longer Moonlit (the effect ran its course). Wolf's Silver Echo has run its course; the spell's effects end.";
+  assert.equal(translateSystemNote(en, line), line);
+  assert.equal(translateSystemNote(zh, line), "Vale 的「Moonlit」效果已结束。 Wolf 施放的「Silver Echo」持续时间已到，法术效果结束。");
 });
 
 test("a French table reads the clock, a death save, a split party and a fall from the saddle in French", () => {

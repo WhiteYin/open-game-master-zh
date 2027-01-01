@@ -57,6 +57,7 @@ const CONDITION_WORD: Record<string, string> = {
   levitating: "levitating",
   mazed: "mazed",
   mocked: "mocked",
+  shepherded: "shepherded",
   slowed: "slowed",
   suggested: "suggested",
   "aspect of the wyrm: frighten": "aspect of the wyrm: frighten",
