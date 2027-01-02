@@ -38,8 +38,8 @@ export function wordedCard(
   parts: WordedParts,
   expression: string,
   attacker: RollAttacker,
-  options?: RollOptions,
-): RollResult;
+  options?: RollOptions & { withRollId?: boolean },
+): RollResult & { rollId?: string };
 export function wordedCard(
   campaign: Pick<Campaign, "id">,
   turn: DmTurn | null,
@@ -58,13 +58,13 @@ export function wordedCard(
   parts: WordedParts,
   expression: string,
   attacker: RollAttacker | null,
-  options: RollOptions = {},
-): RollResult {
+  options: RollOptions & { withRollId?: boolean } = {},
+): RollResult & { rollId?: string } {
   const outcome = rollExpression(expression, undefined, options);
   if (!outcome.terms.some((term) => term.kind === "dice")) {
     return outcome;
   }
-  recordRoll({
+  const roll = recordRoll({
     campaignId: campaign.id,
     characterId,
     requestedBy: "dm",
@@ -75,7 +75,9 @@ export function wordedCard(
     turn,
     landing: null,
   });
-  return outcome;
+  // A caller landing these dice needs the exact card, even if another
+  // roll (a rider or a reroll) is recorded before the damage lands.
+  return options.withRollId ? { ...outcome, rollId: roll.id } : outcome;
 }
 
 // Who a character is, as a roll's attacker.

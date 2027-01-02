@@ -15,6 +15,8 @@ import { caster, closeTables, countDice, enemyOf, field, FIGHTER, invokeAsAi, ta
 const { test, finish } = suite("test-enforce-spell-riders");
 const { skipCurrentTurn } = await import("../src/lib/dm/encounter-tools.ts");
 const encounters = await import("../src/lib/db/encounters.ts");
+const { listRecentRolls } = await import("../src/lib/db/rolls.ts");
+const { campaignTallies } = await import("../src/lib/tallies.ts");
 const { spellMechanicsFor } = await import("../src/lib/content/index.ts");
 
 // ---- L1, L2: spells the prose misreads as damage or a condition ----
@@ -92,6 +94,59 @@ await test("Animal Friendship charms a beast for a day with no repeat save, and 
 });
 
 // ---- L6: Magic Missile's darts split across targets ----
+
+for (const [shares, expected] of [
+  [[3], [9]],
+  [[2, 1], [5, 4]],
+  [[1, 1, 1], [2, 3, 4]],
+]) {
+  await test(`Magic Missile credits the wizard once for each target's darts (${shares.join("+")})`, async () => {
+    const { world, sheets: [wizard], enemies } = await table([caster("wizard", "int", ["Magic Missile"])], shares.length);
+    const tally = () => campaignTallies(world.campaignId).characters.find((entry) => entry.id === wizard.id);
+    const before = tally();
+    const aim = shares.length === 1
+      ? { targetEnemyId: enemies[0].id }
+      : { targets: enemies.map((enemy, i) => ({ targetEnemyId: enemy.id, darts: shares[i] })) };
+    world.dice(1, 2, 3);
+    const out = await world.invoke("cast_at_enemy", { characterId: wizard.id, spell: "Magic Missile", level: 1, ...aim });
+    world.clearDice();
+    assert.equal(out.ok, true, out.error);
+    const losses = enemies.map((enemy) => enemy.currentHp - enemyOf(world, enemy.id).currentHp);
+    assert.deepEqual(losses, expected);
+    const rolls = listRecentRolls(world.campaignId).filter((roll) => roll.kind === "damage");
+    assert.equal(rolls.length, enemies.length);
+    for (const [i, enemy] of enemies.entries()) {
+      const roll = rolls.find((entry) => entry.applied && entry.targetEnemyId === enemy.id);
+      assert.equal(roll?.total, losses[i]);
+      assert.equal(roll.attacker.id, wizard.id);
+    }
+    const after = tally();
+    assert.equal(after.campaign.dealt - before.campaign.dealt, 9);
+    assert.equal(after.session.dealt - before.session.dealt, 9);
+    assert.equal(after.campaign.spells - before.campaign.spells, 1);
+    assert.deepEqual(tally(), after);
+  });
+}
+
+await test("Magic Missile's killing blow is already on the after-fight card", async () => {
+  const { world, sheets: [wizard], enemies: [foe] } = await table([caster("wizard", "int", ["Magic Missile"])], 1, { maxHp: 12 });
+  const fightId = world.encounter().id;
+  world.dice(3, 3, 3);
+  const out = await world.invoke("cast_at_enemy", { characterId: wizard.id, targetEnemyId: foe.id, spell: "Magic Missile", level: 1 });
+  world.clearDice();
+  assert.equal(out.ok, true, out.error);
+  const card = encounters.getEncounter(fightId).summaryCard;
+  assert.equal(card.fighters.find((fighter) => fighter.characterId === wizard.id).dealt, 12);
+  assert.equal(campaignTallies(world.campaignId).characters[0].campaign.downed, 1);
+});
+
+await test("Force immunity leaves Magic Missile's dice out of the wizard's damage tally", async () => {
+  const { world, sheets: [wizard], enemies: [foe] } = await table([caster("wizard", "int", ["Magic Missile"])], 1, { immune: "force" });
+  const out = await world.invoke("cast_at_enemy", { characterId: wizard.id, targetEnemyId: foe.id, spell: "Magic Missile", level: 1 });
+  assert.equal(out.ok, true, out.error);
+  assert.equal(enemyOf(world, foe.id).currentHp, foe.currentHp);
+  assert.equal(campaignTallies(world.campaignId).characters[0].campaign.dealt, 0);
+});
 
 await test("Magic Missile's three darts split two and one across two goblins for one slot", async () => {
   const { world, sheets: [wizard], enemies: [a, b] } = await table([caster("wizard", "int", ["Magic Missile"])], 2);

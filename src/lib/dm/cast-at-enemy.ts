@@ -600,7 +600,9 @@ export function handleCastAtEnemy(
   // A spell whose dice follow its target (Toll the Dead twinned at a wounded
   // creature and a whole one) rolls each creature its own: the first one's
   // roll may be of another die, or hold dice this one does not take.
-  const ownDice = Boolean(scaled?.wounded || scaled?.bonus);
+  // Each target's darts have their own dice count. Reusing the first
+  // target's total also left the middle target of a three-way split cardless.
+  const ownDice = Boolean(mech?.darts || scaled?.wounded || scaled?.bonus);
   const sharedRoll = ownDice ? undefined : openShare?.roll;
   const sharedSecond = ownDice ? undefined : openShare?.rollSecond;
   const landed = damageExpression
