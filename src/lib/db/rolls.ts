@@ -153,11 +153,12 @@ export function markRollApplied(rollId: string, targetEnemyId: string) {
 // Lands a damage roll with its stamp already on. The blow that ends a fight
 // is counted into the after-fight card inside `land`, so a stamp put on
 // afterwards left every killing blow off its wielder's line (issue 91: 0
-// dealt, 1 slain). A blow the engine refuses gives the stamp back.
+// dealt, 1 slain). A refused blow or one fully absorbed by immunity
+// gives the stamp back so its dice cannot count as damage dealt.
 export function landRoll<T extends object>(rollId: string, targetEnemyId: string, land: () => T): T {
   markRollApplied(rollId, targetEnemyId);
   const result = land();
-  if ("error" in result) {
+  if ("error" in result || ("damageApplied" in result && result.damageApplied === 0)) {
     getDatabase().prepare(`UPDATE rolls SET applied = 0, target_enemy_id = NULL WHERE id = ?`).run(rollId);
   }
   return result;

@@ -5,6 +5,7 @@
 // checked and paid for the cast and rolled the save before calling this.
 
 import { getSheetById } from "@/lib/db/sheets";
+import { landRoll } from "@/lib/db/rolls";
 import { markAffinityCast } from "@/lib/dm/affinity-cast";
 import { markSpellDamage } from "@/lib/dm/spell-damage-mark";
 import { spellBombardment } from "@/lib/dm/ar-ws-bombardment";
@@ -130,10 +131,13 @@ export function landSpellDamage(input: {
   const shared = sharedRoll !== undefined && !plantMaximum ? (parts.length > 1 && input.sharedSecond !== undefined ? [sharedRoll - input.sharedSecond, input.sharedSecond] : [sharedRoll]) : null;
   const rolls = !(shared || parts.every((part) => part.atMaximum));
   const empowered = rolls ? empoweredRoll(campaign, sheet.id) : {};
+  // A dart roll belongs to just this foe. An area's shared roll cannot
+  // be credited to its first target alone.
+  const withRollId = Boolean(mech?.darts);
   const outcome = !rolls
     ? null
     : // Empowered Spell paid for this cast throws its low dice again (mt-srd-metamagic.ts).
-      wordedCard(campaign, turn, sheet.id, "damage", castParts(spellName, foeTarget(enemy)), typedRollExpression(parts), { kind: "sheet", id: sheet.id, name: sheet.name }, empowered);
+      wordedCard(campaign, turn, sheet.id, "damage", castParts(spellName, foeTarget(enemy)), typedRollExpression(parts), { kind: "sheet", id: sheet.id, name: sheet.name }, { ...empowered, withRollId });
   if (outcome && empowered.empower) {
     base.empowered = empoweredLine(empowered.empower);
   }
@@ -146,11 +150,15 @@ export function landSpellDamage(input: {
   // Stone of the Magnum Opus: the Catalyst Stone thrown as a reroll of all
   // the formula's dice, the better total kept (genre-gb-alchemy.ts).
   let landed = burst?.outcome ?? outcome;
+  let rollId = outcome?.rollId;
   if (landed && catalystRerolls(holder)) {
     spendCatalystReroll(holder);
-    const again = wordedCard(campaign, turn, sheet.id, "damage", castParts(spellName, foeTarget(enemy)), typedRollExpression(parts), { kind: "sheet", id: sheet.id, name: sheet.name });
+    const again = wordedCard(campaign, turn, sheet.id, "damage", castParts(spellName, foeTarget(enemy)), typedRollExpression(parts), { kind: "sheet", id: sheet.id, name: sheet.name }, { withRollId });
     base.catalystStone = `Stone of the Magnum Opus: the dice thrown again, ${landed.total} then ${again.total}; ${again.total > landed.total ? "the second" : "the first"} kept.`;
-    landed = again.total > landed.total ? again : landed;
+    if (again.total > landed.total) {
+      landed = again;
+      rollId = again.rollId;
+    }
   }
   const shares = shared ?? typedShares(landed, parts);
   const rolledTotal = shares.reduce((sum, share) => sum + share, 0);
@@ -184,7 +192,7 @@ export function landSpellDamage(input: {
   if (damageDealt > 0) {
     // Power Surge reads it (spell-damage-mark.ts).
     markSpellDamage(campaign.id, sheet.id, enemy.id, spell, facts?.classes);
-    const applied = typedParts && harmFloor === null
+    const land = () => typedParts && harmFloor === null
       ? landTypedParts({
           campaign,
           turn,
@@ -202,6 +210,7 @@ export function landSpellDamage(input: {
           spell: true,
           ...(adept ? { ignoreResistance: true } : {}),
         });
+    const applied = rollId ? landRoll(rollId, enemy.id, land) : land();
     if (adept) {
       base.elementalAdept = `Elemental Adept: ${damageType} ignores resistance; every 1 on the dice counted as 2.`;
     } else if (secondAdept) {
