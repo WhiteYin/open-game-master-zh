@@ -24,6 +24,30 @@ else starts the same fix. Check its comments and linked pull requests first;
 if someone has already claimed it, ask them before you start. Link the pull
 request once it is open.
 
+## 汉化仓库的 Issue 与 PR 处理规范
+
+以下规则仅适用于 `WhiteYin/open-game-master-zh`。操作前核对目标仓库，
+不要假定 `origin` 指向汉化仓库。维护者授权的自动化助手按以下流程处理任务。
+
+1. **核对并认领 Issue。** 每次处理时检查标签、类别（Issue Type）、分配人、
+   Issue 的开放或关闭状态，以及可用的项目状态。可按问题内容、实际负责人和进度合理调整这些字段。
+   按上文要求先查看评论和关联 PR，尊重已有认领，再留言认领。
+2. **为自动回复署名。** GPT 在 Issue 下发布的每条回复，包括认领、进度、
+   PR 链接和结案说明，末尾都要另起一行写 `来源于 GPT 自动回复（模型版本）`。
+   将括号内的占位文字替换为当前会话可确认的模型名称和版本。例如，只能确认
+   GPT-6 时写 `来源于 GPT 自动回复（GPT-6）`。无法确认版本时写“版本未知”，
+   不猜测小版本或代号。
+3. **验证并提交修复。** 处理缺陷时先复现问题。确认后从汉化仓库最新的 `main` 创建分支，
+   补充回归测试，提交以该仓库 `main` 为目标的 PR，并立即在 Issue 下留言关联。
+4. **自行审查并合并。** 助手对自己为维护者提交的 PR 检查完整差异、测试结果、
+   CI 状态和审查意见，解决发现的问题。确认待合并的提交与审查版本一致，
+   且满足仓库合并要求后，自行将草稿转为待审并合并，无需再次请求维护者确认。
+   自审不能代替仓库要求的独立审批，不得绕过分支保护。
+5. **合并后再关闭 Issue。** 修复 PR 合并前保持 Issue 开放。遇到阻塞时说明原因。
+   可在 PR 描述中使用 `Fixes #编号`，由 GitHub 在合并到默认分支时自动关闭。
+   确认 PR 已合并且问题已解决后，核对 Issue 状态，必要时手动关闭为已完成，
+   并在 Issue 下回复修复结果、验证情况和 PR 链接。
+
 ## Token artwork
 
 Before creating or replacing monster, NPC or character artwork, read
